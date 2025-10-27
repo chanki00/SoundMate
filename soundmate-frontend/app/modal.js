@@ -14,7 +14,7 @@ export default function ModalScreen() {
   );
 }
 const styles = StyleSheet.create({
-  container: { flex:1, alignItems:'center', justifyContent:'center', padding:24 },
-  title: { fontSize:22, fontWeight:'bold', marginBottom:16 },
-  btn: { backgroundColor:'#5A45FF', paddingVertical:10, paddingHorizontal:16, borderRadius:8 }
+  container: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
+  title: { fontSize: 22, fontWeight: 'bold', marginBottom: 16 },
+  btn: { backgroundColor: '#5A45FF', paddingVertical: 10, paddingHorizontal: 16, borderRadius: 8 },
 });

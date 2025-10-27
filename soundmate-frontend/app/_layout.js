@@ -6,10 +6,7 @@ export default function RootLayout() {
     <PaperProvider>
       <Stack>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen
-        name="modal"
-        options={{ presentation: 'modal', title: '알림' }}
-        />
+        <Stack.Screen name="modal" options={{ presentation: 'modal', title: '알림' }} />
       </Stack>
     </PaperProvider>
   );

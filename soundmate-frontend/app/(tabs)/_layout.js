@@ -7,7 +7,7 @@ export default function TabLayout() {
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: '#5A45FF', // 활성 탭 색상
-        tabBarInactiveTintColor: '#aaa',   // 비활성 탭 색상
+        tabBarInactiveTintColor: '#aaa', // 비활성 탭 색상
         tabBarStyle: {
           backgroundColor: '#fff',
           borderTopWidth: 0.5,

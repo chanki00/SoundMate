@@ -27,6 +27,14 @@ export default function ReportScreen() {
 const styles = StyleSheet.create({
   container: { alignItems: 'center', paddingVertical: 20 },
   title: { fontSize: 28, fontWeight: 'bold', marginBottom: 16 },
-  card: { backgroundColor: '#f9f9f9', width: '88%', padding: 16, borderRadius: 12, marginBottom: 12, borderWidth: 1, borderColor: '#eee' },
+  card: {
+    backgroundColor: '#f9f9f9',
+    width: '88%',
+    padding: 16,
+    borderRadius: 12,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#eee',
+  },
   date: { fontWeight: 'bold', marginBottom: 6 },
 });
