@@ -1,2 +1,2 @@
-"""Pydantic schemas for request/response models"""
+"""소음 분류 스키마"""
 
