@@ -11,17 +11,16 @@ import java.util.List;
 public interface SoundDataRepository extends JpaRepository<SoundData, Long> {
     // 우리집 제외, 구간 시간내의 소음
     @Query("""
-        select sd
-        from SoundData sd
-        where sd.householdId <> :homeId
-          and (
-              (sd.startedAt <= :end and sd.endedAt >= :start)  /* 구간 겹침 */
-              or (sd.startedAt >= :start and sd.startedAt <= :end)
-          )
+    select sd
+    from SoundData sd
+    where sd.room.id <> :homeId
+      and (
+          (sd.startedAt <= :end and sd.endedAt >= :start)
+          or (sd.startedAt between :start and :end)
+      )
     """)
-    List<SoundData> findNeighborSounds(
-            @Param("homeId") Long homeId,
-            @Param("start") LocalDateTime start,
-            @Param("end") LocalDateTime end
-    );
+        List<SoundData> findNeighborSounds(@Param("homeId") Long homeId,
+                                           @Param("start") LocalDateTime start,
+                                           @Param("end") LocalDateTime end);
+
 }
