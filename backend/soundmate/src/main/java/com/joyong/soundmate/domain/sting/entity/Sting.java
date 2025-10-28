@@ -1,5 +1,6 @@
 package com.joyong.soundmate.domain.sting.entity;
 
+import com.joyong.soundmate.domain.room.entity.Room;
 import com.joyong.soundmate.domain.sting.enums.StingStatus;
 import jakarta.persistence.*;
 import lombok.*;
@@ -18,13 +19,15 @@ public class Sting {
     @Column(name = "string_list_id")
     private Long id;
 
-    // 찔림을 당한 세대(우리집 기준으로 소음이 크게 들린 대상)
-    @Column(name = "room_id", nullable = false)
-    private Long victimRoomId;
+    /** 찔림을 당한 세대 (소음 발생 세대) */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "victim_room_id", nullable = false)
+    private Room victimRoom;
 
-    // 찌른 세대(우리집)
-    @Column(name = "sting_room_id", nullable = false)
-    private Long stingerRoomId;
+    /** 찌른 세대 (우리집) */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "stinger_room_id", nullable = false)
+    private Room stingerRoom;
 
     @Column(name = "avg_dB")
     private Integer avgDb;
