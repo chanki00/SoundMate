@@ -10,5 +10,5 @@ public record SoundDataIngestRequest(
         @NotNull LocalDateTime endedAt,
         @NotNull Integer startDb,
         @NotNull Integer avgDb,
-        @NotNull Integer peakDb
+        @NotNull Integer maxDb
 ) {}

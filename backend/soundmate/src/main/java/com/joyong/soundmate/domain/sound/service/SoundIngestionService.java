@@ -7,10 +7,12 @@ import com.joyong.soundmate.domain.sound.entity.SoundData;
 import com.joyong.soundmate.domain.sound.repository.SoundDataRepository;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class SoundIngestionService {
 
     private static final int THRESHOLD_DB = 100;
@@ -19,7 +21,7 @@ public class SoundIngestionService {
     public boolean isOverThreshold(SoundDataIngestRequest req) {
         return (req.avgDb() != null && req.avgDb() >= THRESHOLD_DB)
                 || (req.startDb() != null && req.startDb() >= THRESHOLD_DB)
-                || (req.peakDb() != null && req.peakDb() >= THRESHOLD_DB);
+                || (req.maxDb() != null && req.maxDb() >= THRESHOLD_DB);
     }
 
     @Transactional
@@ -31,10 +33,12 @@ public class SoundIngestionService {
                 .endedAt(req.endedAt())
                 .startdB(req.startDb())
                 .avgdB(req.avgDb())
-                .maxdB(req.peakDb())
+                .maxdB(req.maxDb())
                 .build();
 
         // SoundType은 GPU 서버 연동 후에 추가될 예정 (현재 null)
-        return soundDataRepository.save(soundData).getId();
+        Long id = soundDataRepository.save(soundData).getId();
+        log.info("Noise event persisted with id={}", id);
+        return id;
     }
 }
