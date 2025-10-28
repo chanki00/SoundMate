@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
 from app.schemas.noise_classify import NoiseClassifyResponse, NoiseClassifyResult
-from app.inference.engine_h5 import H5AudioClassifier
+from app.inference import NoiseClassifier
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
@@ -21,7 +21,7 @@ app.add_middleware(
 )
 
 # 모델을 서버 기동 시 1회 로드
-engine = H5AudioClassifier()
+model = NoiseClassifier()
 
 @app.get("/health")
 async def health_check():
@@ -40,7 +40,7 @@ async def noise_classify(
     - 출력: 예측된 소음 종류(label)와 확률(score)
     """
     audio_bytes = await file.read()
-    results = engine.predict(audio_bytes, top_k=5)
+    results = model.predict(audio_bytes, top_k=5)
 
     response = NoiseClassifyResponse(
         room=room,
