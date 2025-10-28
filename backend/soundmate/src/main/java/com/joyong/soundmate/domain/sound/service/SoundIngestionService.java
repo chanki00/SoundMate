@@ -26,9 +26,9 @@ public class SoundIngestionService {
                 .householdId(req.householdId())
                 .startedAt(req.startedAt())
                 .endedAt(req.endedAt())
-                .startDb(req.startDb())
-                .avgDb(req.avgDb())
-                .peakDb(req.peakDb())
+                .startdB(req.startDb())
+                .avgdB(req.avgDb())
+                .maxdB(req.peakDb())
                 .build();
 
         // SoundType은 GPU 서버 연동 후에 추가될 예정 (현재 null)

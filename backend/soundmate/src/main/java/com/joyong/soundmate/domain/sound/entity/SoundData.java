@@ -17,26 +17,26 @@ public class SoundData {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "음성 데이터 아이디")
+    @Column(name = "sound_data_id")
     private Long id;
 
-    @Column(name = "세대 아이디", nullable = false)
+    @Column(name = "room_id", nullable = false)
     private Long householdId;
 
-    @Column(name = "시작시간")
+    @Column(name = "start_time")
     private LocalDateTime startedAt;
 
-    @Column(name = "끝시간")
+    @Column(name = "end_time")
     private LocalDateTime endedAt;
 
-    @Column(name = "이벤트 평균 데시벨")
-    private Integer avgDb;
+    @Column(name = "avg_dB")
+    private Integer avgdB;
 
-    @Column(name = "이벤트  시작 데시벨")
-    private Integer startDb;
+    @Column(name = "start_dB")
+    private Integer startdB;
 
-    @Column(name = "이벤트 최고 데시벨")
-    private Integer peakDb;
+    @Column(name = "max_dB")
+    private Integer maxdB;
 
     // 현재는 GPU 서버 연동 전이라 null 허용
     @OneToMany(mappedBy = "soundData", cascade = CascadeType.ALL, orphanRemoval = true)

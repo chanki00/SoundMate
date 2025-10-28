@@ -15,17 +15,17 @@ public class SoundType {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "음성 종류 아이디")
+    @Column(name = "sound_type_id")
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "음성 데이터 아이디", nullable = true) // GPU 서버 연동 전이라 null 허용
+    @JoinColumn(name = "sound_data_id", nullable = true) // GPU 서버 연동 전이라 null 허용
     private SoundData soundData;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "음성 종류명")
+    @Column(name = "type")
     private SoundLabel label;
 
-    @Column(name = "정확도")
+    @Column(name = "predicted_value")
     private Integer confidence;
 }
