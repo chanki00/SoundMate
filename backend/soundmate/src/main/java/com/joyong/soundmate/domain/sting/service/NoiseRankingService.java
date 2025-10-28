@@ -1,0 +1,178 @@
+package com.joyong.soundmate.domain.sting.service;
+
+import com.joyong.soundmate.domain.room.entity.Room;
+import com.joyong.soundmate.domain.room.repository.RoomRepository;
+import com.joyong.soundmate.domain.sound.entity.SoundData;
+import com.joyong.soundmate.domain.sound.entity.SoundType;
+import com.joyong.soundmate.domain.sound.enums.SoundLabel;
+import com.joyong.soundmate.domain.sound.repository.SoundDataRepository;
+import com.joyong.soundmate.domain.sting.dto.response.NoiseSourceCard;
+import com.joyong.soundmate.domain.sting.dto.response.NoiseChip;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+public class NoiseRankingService {
+
+    private final SoundDataRepository soundDataRepository;
+    private final RoomRepository roomRepository;
+
+    /**
+     * 우리집(myRoomId)을 기준으로 최근 windowMinutes 내의 이웃 소음들을
+     * 곱셈형 가중치로 점수화/정렬한 카드 리스트를 반환.
+     */
+    public List<NoiseSourceCard> rankByTodayTimeBand(Long myRoomId, String fromStr, String toStr, int topN) {
+        Room me = roomRepository.findById(myRoomId)
+                .orElseThrow(() -> new IllegalArgumentException("Room not found: " + myRoomId));
+
+        LocalTime from = LocalTime.parse(fromStr);
+        LocalTime to   = LocalTime.parse(toStr);
+        LocalDate today = LocalDate.now();
+
+        LocalDateTime startOfDay = today.atStartOfDay();
+        LocalDateTime endOfDay   = today.plusDays(1).atStartOfDay();
+
+        List<SoundData> raws = soundDataRepository.findNeighborSounds(myRoomId, startOfDay, endOfDay);
+
+        Map<Long, Ranked> bestByRoom = new HashMap<>();
+
+        for (SoundData sd : raws) {
+            if (!isInTodayTimeBand(sd.getStartedAt(), sd.getEndedAt(), from, to)) continue;
+
+            Long srcId = sd.getRoom() != null ? sd.getRoom().getId() : null;
+            if (srcId == null) continue;
+
+            Room src = roomRepository.findById(srcId)
+                    .orElseThrow(() -> new IllegalArgumentException("Room not found: " + srcId));
+
+            int dFloor = src.getFloor() - me.getFloor();
+            int dStack = src.getStack() - me.getStack();
+
+            double baseDb = sd.getMaxdB() != null ? sd.getMaxdB()
+                    : sd.getAvgdB() != null ? sd.getAvgdB() : 0.0;
+
+            LocalTime t = Optional.ofNullable(sd.getStartedAt())
+                    .map(LocalDateTime::toLocalTime)
+                    .orElse(LocalTime.now());
+
+            double wDistance = NoiseWeights.distanceWeight(dFloor, dStack);
+            double wTime     = NoiseWeights.timeWeight(t);
+            double wType     = typeWeightFrom(sd.getTypes());
+
+            double score = baseDb * wDistance * wTime * wType;
+
+            List<NoiseChip> chips = chipsFrom(sd.getTypes());
+
+            Ranked r = new Ranked(
+                    srcId,
+                    (int) Math.round(sd.getAvgdB() == null ? baseDb : sd.getAvgdB()),
+                    (int) Math.round(baseDb),
+                    chips,
+                    "거리 및 데시벨 기준 정렬",
+                    score
+            );
+
+            bestByRoom.merge(srcId, r, (a, b) -> a.score >= b.score ? a : b);
+        }
+
+        List<Ranked> ranked = bestByRoom.values().stream()
+                .sorted(Comparator.comparingDouble((Ranked r) -> r.score).reversed())
+                .limit(topN)
+                .toList();
+
+        AtomicInteger rank = new AtomicInteger(1);
+        return ranked.stream()
+                .map(r -> new NoiseSourceCard(rank.getAndIncrement(),
+                        r.roomId, r.avgDb, r.maxDb, r.chips, r.note, r.score))
+                .toList();
+    }
+
+
+    private static boolean isInTodayTimeBand(LocalDateTime s, LocalDateTime e, LocalTime from, LocalTime to) {
+        if (s == null || e == null) return false;
+        LocalTime startT = s.toLocalTime();
+        LocalTime endT = e.toLocalTime();
+
+        // 자정 넘기는 구간(22:00~06:00) 처리
+        boolean crossesMidnight = to.isBefore(from);
+
+        if (crossesMidnight) {
+            // 22:00~24:00 or 00:00~06:00 중 하나라도 겹치면 true
+            return ( !startT.isBefore(from) || !endT.isAfter(to) );
+        } else {
+            // 일반 구간 (예: 09:00~18:00)
+            return !endT.isBefore(from) && !startT.isAfter(to);
+        }
+    }
+
+    private double typeWeightFrom(List<SoundType> types) {
+        if (types == null || types.isEmpty()) return 1.0;
+        // 신뢰도 가장 높은 1개만 사용 (원하면 가중 평균으로 바꿀 수 있음)
+        SoundType best = types.stream()
+                .max(Comparator.comparingInt(st -> Optional.ofNullable(st.getConfidence()).orElse(0)))
+                .orElse(null);
+        SoundLabel label = best == null ? null : best.getLabel();
+        return NoiseTypeWeights.weightOf(label);
+    }
+
+
+    private List<NoiseChip> chipsFrom(List<SoundType> types) {
+        if (types == null || types.isEmpty()) return List.of();
+        // confidence 합을 100%로 정규화, 상위 3개
+        List<SoundType> sorted = types.stream()
+                .sorted(Comparator.comparingInt((SoundType st) -> Optional.ofNullable(st.getConfidence()).orElse(0)).reversed())
+                .limit(3)
+                .toList();
+
+        int sum = sorted.stream().mapToInt(st -> Optional.ofNullable(st.getConfidence()).orElse(0)).sum();
+        if (sum == 0) {
+            // confidence 없으면 100%를 균등 배분
+            int each = (int)Math.floor(100.0 / Math.max(1, sorted.size()));
+            return sorted.stream()
+                    .map(st -> new NoiseChip(korLabel(st.getLabel()), each))
+                    .toList();
+        }
+        return sorted.stream()
+                .map(st -> {
+                    int p = (int)Math.round( (Optional.ofNullable(st.getConfidence()).orElse(0) * 100.0) / sum );
+                    return new NoiseChip(korLabel(st.getLabel()), Math.min(p, 100));
+                })
+                .toList();
+    }
+
+    // 한국어 라벨(프론트 칩 텍스트)
+    private String korLabel(SoundLabel label) {
+        if (label == null) return "미분류";
+        return switch (label) {
+            case ADULT_FOOTSTEP -> "어른 발소리";
+            case CHILD_FOOTSTEP -> "아이 발소리";
+            case HAMMER -> "망치 소리";
+            case FURNITURE_DRAG -> "가구 이동";
+            case DOOR_CLOSE -> "문 여닫음";
+            case TREADMILL_RUN -> "런닝머신";
+            case GOLF_PUTT -> "골프 퍼팅";
+            case TOILET_FLUSH -> "물 내림";
+            case SHOWER -> "샤워 물소리";
+            case WASHER_DRUM -> "드럼 세탁기";
+            case WASHER_IMPELLER -> "통돌이 세탁기";
+            case VACUUM -> "진공청소기";
+            case DISHWASHER -> "식기세척기";
+            case VIOLIN -> "바이올린";
+            case PIANO -> "피아노";
+            case DOG_BARK -> "강아지";
+            case CAT_MEOW -> "고양이";
+            default -> label.name();
+        };
+    }
+
+    private record Ranked(Long roomId, int avgDb, int maxDb,
+                          List<NoiseChip> chips, String note, double score) {}
+}
