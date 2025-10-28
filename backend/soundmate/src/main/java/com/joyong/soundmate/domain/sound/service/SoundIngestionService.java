@@ -1,5 +1,7 @@
 package com.joyong.soundmate.domain.sound.service;
 
+import com.joyong.soundmate.domain.room.entity.Room;
+import com.joyong.soundmate.domain.room.repository.RoomRepository;
 import com.joyong.soundmate.domain.sound.dto.request.SoundDataIngestRequest;
 import com.joyong.soundmate.domain.sound.entity.SoundData;
 import com.joyong.soundmate.domain.sound.repository.SoundDataRepository;
@@ -15,7 +17,7 @@ public class SoundIngestionService {
 
     private static final int THRESHOLD_DB = 100;
     private final SoundDataRepository soundDataRepository;
-
+    private final RoomRepository roomRepository;
     public boolean isOverThreshold(SoundDataIngestRequest req) {
         return (req.avgDb() != null && req.avgDb() >= THRESHOLD_DB)
                 || (req.startDb() != null && req.startDb() >= THRESHOLD_DB)
@@ -24,10 +26,9 @@ public class SoundIngestionService {
 
     @Transactional
     public Long saveNoiseEvent(SoundDataIngestRequest req) {
-        log.info("Persisting noise event: householdId={}, start={}, end={}, avgDb={}, maxDb={}",
-                req.householdId(), req.startedAt(), req.endedAt(), req.avgDb(), req.maxDb());
+        Room room = roomRepository.getReferenceById(req.roomId());
         SoundData soundData = SoundData.builder()
-                .householdId(req.householdId())
+                .room(room)
                 .startedAt(req.startedAt())
                 .endedAt(req.endedAt())
                 .startdB(req.startDb())

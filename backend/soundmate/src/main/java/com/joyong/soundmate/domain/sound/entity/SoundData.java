@@ -1,5 +1,6 @@
 package com.joyong.soundmate.domain.sound.entity;
 
+import com.joyong.soundmate.domain.room.entity.Room;
 import jakarta.persistence.*;
 import lombok.*;
 import java.time.LocalDateTime;
@@ -20,8 +21,9 @@ public class SoundData {
     @Column(name = "sound_data_id")
     private Long id;
 
-    @Column(name = "room_id", nullable = false)
-    private Long householdId;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "room_id", nullable = false)
+    private Room room;
 
     @Column(name = "start_time")
     private LocalDateTime startedAt;
