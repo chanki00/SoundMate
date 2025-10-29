@@ -37,15 +37,25 @@ public class ReportService {
         return new LocalDateTime[]{from, to};
     }
 
+    private LocalDateTime[] resolveRange(LocalDateTime from, LocalDateTime to) {
+        if (from != null && to != null) {
+            return new LocalDateTime[]{from, to};
+        }
+        return weekRangeNow();
+    }
+
     public WeeklyData getWeeklyData(Long roomId) {
         var range = weekRangeNow();
+        return getWeeklyData(roomId, range[0], range[1]);
+    }
 
-        Map<String,Object> a = projection.weeklyAvgAndMax(roomId, range[0], range[1]);
+    public WeeklyData getWeeklyData(Long roomId, LocalDateTime from, LocalDateTime to) {
+        Map<String,Object> a = projection.weeklyAvgAndMax(roomId, from, to);
         int weeklyAvg = ((Number)a.getOrDefault("weekly_avg", 0)).intValue();
         int weeklyMax = ((Number)a.getOrDefault("weekly_max", 0)).intValue();
 
-        long sting = ((Number)projection.countSting(roomId, range[0], range[1]).getOrDefault("c", 0)).longValue();
-        long stung = ((Number)projection.countStung(roomId, range[0], range[1]).getOrDefault("c", 0)).longValue();
+        long sting = ((Number)projection.countSting(roomId, from, to).getOrDefault("c", 0)).longValue();
+        long stung = ((Number)projection.countStung(roomId, from, to).getOrDefault("c", 0)).longValue();
 
         return WeeklyData.builder()
                 .weeklyAvgDb(weeklyAvg)
@@ -127,11 +137,8 @@ public class ReportService {
     }
 
     public GenerateAck generateWeeklyReport(ReportGenerateRequest req) {
-        LocalDateTime[] range = (req.getFrom() != null && req.getTo() != null)
-                ? new LocalDateTime[]{req.getFrom(), req.getTo()}
-                : weekRangeNow();
-
-        WeeklyData data = getWeeklyData(req.getRoomId());
+        LocalDateTime[] range = resolveRange(req.getFrom(), req.getTo());
+        WeeklyData data = getWeeklyData(req.getRoomId(), range[0], range[1]);
         Report saved = reportRepository.save(
                 Report.builder()
                         .roomId(req.getRoomId())

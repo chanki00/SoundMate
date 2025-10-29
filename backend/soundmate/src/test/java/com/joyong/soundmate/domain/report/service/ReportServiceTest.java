@@ -25,11 +25,14 @@ import org.slf4j.LoggerFactory;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -43,6 +46,7 @@ class ReportServiceTest {
 
     private static final Logger log = LoggerFactory.getLogger(ReportServiceTest.class);
     private static final Long ROOM_ID = 123L;
+    private static final LocalDate ANY_MONDAY = LocalDate.of(2024, 9, 2);
     private static final ObjectMapper mapper = new ObjectMapper();
 
     @Mock
@@ -113,37 +117,33 @@ class ReportServiceTest {
     @Test
     @DisplayName("주간 비교는 granularity에 따라 데이터를 가공해 반환한다")
     void getWeeklyCompare_returnsTransformedSeries() {
-        Map<String, Object> dayOne = new HashMap<>();
-        dayOne.put("bucket", "2024-09-01");
-        dayOne.put("hd_avg", 61);
-        dayOne.put("hd_max", 95);
-        dayOne.put("bd_avg", 58);
-        dayOne.put("bd_max", 89);
-
-        Map<String, Object> dayTwo = new HashMap<>();
-        dayTwo.put("bucket", "2024-09-02");
-        dayTwo.put("hd_avg", null);
-        dayTwo.put("hd_max", null);
-        dayTwo.put("bd_avg", 55);
-        dayTwo.put("bd_max", 88);
+        List<Map<String, Object>> week = createWeeklyDailyRows();
 
         when(projection.dailyCompare(eq(ROOM_ID), any(), any()))
-                .thenReturn(List.of(dayOne, dayTwo));
+                .thenReturn(week);
 
         WeeklyCompare compare = reportService.getWeeklyCompare(ROOM_ID, "DAY");
-        log.info("WeeklyCompare => granularity={}, householdPoints={}, buildingPoints={}",
+        log.info("WeeklyCompare => granularity={}, roomPoints={}, buildingPoints={}",
                 compare.getGranularity(),
                 compare.getHousehold().size(),
                 compare.getBuilding().size());
 
         assertThat(compare.getGranularity()).isEqualTo("DAY");
-        assertThat(compare.getHousehold()).hasSize(2);
-        assertThat(compare.getHousehold().get(0).getAvgDb()).isEqualTo(61);
-        assertThat(compare.getHousehold().get(1).getAvgDb()).isNull();
+        assertThat(compare.getHousehold()).hasSize(7);
+        assertThat(compare.getBuilding()).hasSize(7);
 
-        assertThat(compare.getBuilding()).hasSize(2);
-        assertThat(compare.getBuilding().get(0).getMaxDb()).isEqualTo(89);
-        assertThat(compare.getBuilding().get(1).getAvgDb()).isEqualTo(55);
+        WeeklyCompare.Point monday = compare.getHousehold().get(0);
+        WeeklyCompare.Point wednesday = compare.getHousehold().get(2);
+        WeeklyCompare.Point fridayBuilding = compare.getBuilding().get(4);
+        WeeklyCompare.Point sundayBuilding = compare.getBuilding().get(6);
+
+        assertThat(monday.getBucket()).isEqualTo(ANY_MONDAY.toString());
+        assertThat(monday.getAvgDb()).isEqualTo(61);
+        assertThat(monday.getMaxDb()).isEqualTo(95);
+        assertThat(wednesday.getAvgDb()).isNull();
+        assertThat(fridayBuilding.getAvgDb()).isNull();
+        assertThat(fridayBuilding.getMaxDb()).isEqualTo(93);
+        assertThat(sundayBuilding.getBucket()).isEqualTo(ANY_MONDAY.plusDays(6).toString());
     }
 
     @Test
@@ -278,5 +278,65 @@ class ReportServiceTest {
         assertThat(stored.getStungCount()).isEqualTo(7);
         assertThat(stored.getStatus()).isEqualTo("GENERATED");
         assertThat(stored.getRead()).isFalse();
+    }
+
+    @Test
+    @DisplayName("리포트 생성 요청에 기간이 주어지면 해당 범위로 소음 데이터를 집계한다")
+    void generateWeeklyReport_usesCustomRangeWhenProvided() {
+        LocalDateTime from = LocalDateTime.of(2024, 8, 12, 0, 0);
+        LocalDateTime to = from.plusWeeks(1);
+
+        when(projection.weeklyAvgAndMax(eq(ROOM_ID), eq(from), eq(to)))
+                .thenReturn(Map.of("weekly_avg", 55, "weekly_max", 90));
+        when(projection.countSting(eq(ROOM_ID), eq(from), eq(to)))
+                .thenReturn(Map.of("c", 1));
+        when(projection.countStung(eq(ROOM_ID), eq(from), eq(to)))
+                .thenReturn(Map.of("c", 2));
+        when(reportRepository.save(any(Report.class)))
+                .thenAnswer(invocation -> {
+                    Report toSave = invocation.getArgument(0);
+                    return Report.builder()
+                            .id(100L)
+                            .roomId(toSave.getRoomId())
+                            .weeklyAvgDb(toSave.getWeeklyAvgDb())
+                            .weeklyMaxDb(toSave.getWeeklyMaxDb())
+                            .stingCount(toSave.getStingCount())
+                            .stungCount(toSave.getStungCount())
+                            .status(toSave.getStatus())
+                            .read(toSave.getRead())
+                            .build();
+                });
+
+        ReportGenerateRequest request = ReportGenerateRequest.builder()
+                .roomId(ROOM_ID)
+                .from(from)
+                .to(to)
+                .build();
+
+        reportService.generateWeeklyReport(request);
+
+        verify(projection).weeklyAvgAndMax(eq(ROOM_ID), eq(from), eq(to));
+        verify(projection).countSting(eq(ROOM_ID), eq(from), eq(to));
+        verify(projection).countStung(eq(ROOM_ID), eq(from), eq(to));
+    }
+
+    private List<Map<String, Object>> createWeeklyDailyRows() {
+        return IntStream.range(0, 7)
+                .mapToObj(i -> {
+                    LocalDate date = ANY_MONDAY.plusDays(i);
+                    Map<String, Object> row = new HashMap<>();
+                    Integer hdAvg = i == 2 ? null : 61 + i;
+                    Integer hdMax = i == 2 ? null : 95 + i;
+                    Integer bdAvg = i == 4 ? null : 58 + i;
+                    Integer bdMax = 89 + i;
+
+                    row.put("bucket", date.toString());
+                    row.put("hd_avg", hdAvg);
+                    row.put("hd_max", hdMax);
+                    row.put("bd_avg", bdAvg);
+                    row.put("bd_max", bdMax);
+                    return row;
+                })
+                .collect(Collectors.toList());
     }
 }

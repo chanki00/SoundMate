@@ -9,6 +9,8 @@ import com.joyong.soundmate.domain.sound.repository.SoundDataRepository;
 import com.joyong.soundmate.domain.sting.dto.response.NoiseSourceCard;
 import com.joyong.soundmate.domain.sting.dto.response.NoiseChip;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -21,6 +23,8 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class NoiseRankingService {
+
+    private static final Logger log = LoggerFactory.getLogger(NoiseRankingService.class);
 
     private final SoundDataRepository soundDataRepository;
     private final RoomRepository roomRepository;
@@ -68,6 +72,8 @@ public class NoiseRankingService {
             double wType     = typeWeightFrom(sd.getTypes());
 
             double score = baseDb * wDistance * wTime * wType;
+            log.info("Candidate roomId={} baseDb={} distanceW={} timeW={} typeW={} => score={}",
+                    srcId, baseDb, wDistance, wTime, wType, score);
 
             List<NoiseChip> chips = chipsFrom(sd.getTypes());
 
@@ -75,6 +81,10 @@ public class NoiseRankingService {
                     srcId,
                     (int) Math.round(sd.getAvgdB() == null ? baseDb : sd.getAvgdB()),
                     (int) Math.round(baseDb),
+                    baseDb,
+                    wDistance,
+                    wTime,
+                    wType,
                     chips,
                     "거리 및 데시벨 기준 정렬",
                     score
@@ -89,10 +99,22 @@ public class NoiseRankingService {
                 .toList();
 
         AtomicInteger rank = new AtomicInteger(1);
-        return ranked.stream()
-                .map(r -> new NoiseSourceCard(rank.getAndIncrement(),
-                        r.roomId, r.avgDb, r.maxDb, r.chips, r.note, r.score))
-                .toList();
+        List<NoiseSourceCard> cards = new ArrayList<>();
+        for (Ranked r : ranked) {
+            int currentRank = rank.getAndIncrement();
+            log.info("Rank {} -> roomId={} avgDb={} maxDb={} baseDb={} weights(distance={}, time={}, type={}) score={}",
+                    currentRank, r.roomId, r.avgDb, r.maxDb, r.baseDb, r.distanceWeight, r.timeWeight, r.typeWeight, r.score);
+            cards.add(new NoiseSourceCard(
+                    currentRank,
+                    r.roomId,
+                    r.avgDb,
+                    r.maxDb,
+                    r.chips,
+                    r.note,
+                    r.score
+            ));
+        }
+        return cards;
     }
 
 
@@ -174,5 +196,6 @@ public class NoiseRankingService {
     }
 
     private record Ranked(Long roomId, int avgDb, int maxDb,
+                          double baseDb, double distanceWeight, double timeWeight, double typeWeight,
                           List<NoiseChip> chips, String note, double score) {}
 }
