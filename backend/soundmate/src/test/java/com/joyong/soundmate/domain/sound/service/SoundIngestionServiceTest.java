@@ -3,6 +3,8 @@ package com.joyong.soundmate.domain.sound.service;
 import com.joyong.soundmate.domain.sound.dto.request.SoundDataIngestRequest;
 import com.joyong.soundmate.domain.sound.entity.SoundData;
 import com.joyong.soundmate.domain.sound.repository.SoundDataRepository;
+import com.joyong.soundmate.domain.room.entity.Room;
+import com.joyong.soundmate.domain.room.repository.RoomRepository;
 import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -29,11 +31,20 @@ class SoundIngestionServiceTest {
     @Autowired
     private SoundDataRepository soundDataRepository;
 
+    @Autowired
+    private RoomRepository roomRepository;
+
     @Test
     void saveNoiseEvent_persistsEntityWhenThresholdReached() {
+        Room room = roomRepository.save(Room.builder()
+                .label("101호")
+                .floor(1)
+                .stack(1)
+                .build());
+
         LocalDateTime now = LocalDateTime.now();
         SoundDataIngestRequest request = new SoundDataIngestRequest(
-                42L,
+                room.getId(),
                 now.minusMinutes(10),
                 now,
                 101,
@@ -48,10 +59,10 @@ class SoundIngestionServiceTest {
         assertThat(all).hasSize(1);
 
         SoundData saved = all.get(0);
-        log.info("Retrieved persisted entity id={}, householdId={}, avgDb={}, maxDb={}",
-                saved.getId(), saved.getHouseholdId(), saved.getAvgdB(), saved.getMaxdB());
+        log.info("Retrieved persisted entity id={}, roomId={}, avgDb={}, maxDb={}",
+                saved.getId(), saved.getRoom().getId(), saved.getAvgdB(), saved.getMaxdB());
         assertThat(saved.getId()).isEqualTo(savedId);
-        assertThat(saved.getHouseholdId()).isEqualTo(42L);
+        assertThat(saved.getRoom().getId()).isEqualTo(room.getId());
         assertThat(saved.getStartedAt()).isEqualTo(request.startedAt());
         assertThat(saved.getEndedAt()).isEqualTo(request.endedAt());
         assertThat(saved.getStartdB()).isEqualTo(request.startDb());
