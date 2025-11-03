@@ -1,5 +1,6 @@
 package com.joyong.soundmate.domain.report.entity;
 
+import com.joyong.soundmate.domain.report.enums.ReportStatus;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -16,20 +17,21 @@ public class Report {
     @Column(name = "room_id", nullable = false)
     private Long roomId;
 
-    @Column(name = "status")       // ENUM → DB에선 VARCHAR 권장
-    private String status;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status")
+    private ReportStatus status;
 
     @Column(name = "avg_dB")
-    private Integer weeklyAvgDb;
+    private Long weeklyAvgDb;
 
     @Column(name = "max_dB")
-    private Integer weeklyMaxDb;
+    private Long weeklyMaxDb;
 
     @Column(name = "sting_cnt")
-    private Integer stingCount;
+    private Long stingCount;
 
     @Column(name = "stung_cnt")
-    private Integer stungCount;
+    private Long stungCount;
 
     @Column(name = "read")
     private Boolean read;

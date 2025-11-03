@@ -7,8 +7,8 @@ public class ReportResponse {
 
     @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
     public static class WeeklyData {
-        private int weeklyAvgDb;  // 주 평균 dB
-        private int weeklyMaxDb;  // 주 최대 dB
+        private long weeklyAvgDb;  // 주 평균 dB
+        private long weeklyMaxDb;  // 주 최대 dB
         private long stungCount;  // 찔린 횟수
         private long stingCount;  // 찌른 횟수
     }

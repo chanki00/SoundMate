@@ -32,13 +32,13 @@ public class SoundData {
     private LocalDateTime endedAt;
 
     @Column(name = "avg_dB")
-    private Integer avgdB;
+    private Long avgdB;
 
     @Column(name = "start_dB")
-    private Integer startdB;
+    private Long startdB;
 
     @Column(name = "max_dB")
-    private Integer maxdB;
+    private Long maxdB;
 
     // 현재는 GPU 서버 연동 전이라 null 허용
     @OneToMany(mappedBy = "soundData", cascade = CascadeType.ALL, orphanRemoval = true)

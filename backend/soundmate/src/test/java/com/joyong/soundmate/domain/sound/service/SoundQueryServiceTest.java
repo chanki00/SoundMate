@@ -1,6 +1,8 @@
 package com.joyong.soundmate.domain.sound.service;
 
+import com.joyong.soundmate.domain.room.entity.Apt;
 import com.joyong.soundmate.domain.room.entity.Room;
+import com.joyong.soundmate.domain.room.repository.AptRepository;
 import com.joyong.soundmate.domain.room.repository.RoomRepository;
 import com.joyong.soundmate.domain.sound.dto.response.NoiseEventResponse;
 import com.joyong.soundmate.domain.sound.entity.SoundData;
@@ -40,12 +42,18 @@ class SoundQueryServiceTest {
     @Autowired
     private RoomRepository roomRepository;
 
+    @Autowired
+    private AptRepository aptRepository;
+
     @Test
     void getMyNoiseEvents_returnsEventsWithinRequestedRange() {
+        Apt apt = aptRepository.save(Apt.builder().build());
+
         Room myRoom = roomRepository.save(Room.builder()
                 .label("202호")
                 .floor(2)
                 .stack(2)
+                .apartment(apt)
                 .build());
 
         LocalDateTime base = LocalDateTime.now().withNano(0);
@@ -56,13 +64,13 @@ class SoundQueryServiceTest {
                 .room(myRoom)
                 .startedAt(base.minusMinutes(30))
                 .endedAt(base.minusMinutes(10))
-                .startdB(95)
-                .avgdB(100)
-                .maxdB(110)
+                .startdB(95L)
+                .avgdB(100L)
+                .maxdB(110L)
                 .build();
         recentEvent.addType(SoundType.builder()
                 .label(SoundLabel.HAMMER)
-                .confidence(80)
+                .confidence(80L)
                 .build());
         recentEvent = soundDataRepository.save(recentEvent);
         log.info("Saved recentEvent id={} start={} end={} avgDb={} maxDb={}",
@@ -77,9 +85,9 @@ class SoundQueryServiceTest {
                         .room(myRoom)
                         .startedAt(base.minusHours(3))
                         .endedAt(base.minusHours(2))
-                        .startdB(70)
-                        .avgdB(75)
-                        .maxdB(82)
+                        .startdB(70L)
+                        .avgdB(75L)
+                        .maxdB(82L)
                         .build()
         );
         log.info("Saved olderEvent id={} start={} end={} avgDb={} maxDb={}",
@@ -94,9 +102,9 @@ class SoundQueryServiceTest {
                         .room(myRoom)
                         .startedAt(base.minusHours(6))
                         .endedAt(base.minusHours(5))
-                        .startdB(50)
-                        .avgdB(55)
-                        .maxdB(60)
+                        .startdB(50L)
+                        .avgdB(55L)
+                        .maxdB(60L)
                         .build()
         );
         log.info("Saved ignoredEvent id={} start={} end={} avgDb={} maxDb={}",

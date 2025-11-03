@@ -8,8 +8,8 @@ public record NoiseEventResponse(
         Long roomId,
         LocalDateTime startedAt,
         LocalDateTime endedAt,
-        Integer startDb,
-        Integer avgDb,
-        Integer maxDb,
+        Long startDb,
+        Long avgDb,
+        Long maxDb,
         List<NoiseEventTypeResponse> types
 ) {}

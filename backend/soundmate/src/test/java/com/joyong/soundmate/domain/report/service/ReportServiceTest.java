@@ -9,6 +9,7 @@ import com.joyong.soundmate.domain.report.dto.response.ReportResponse.WeeklyData
 import com.joyong.soundmate.domain.report.dto.response.ReportResponse.WeeklyNoiseType;
 import com.joyong.soundmate.domain.report.dto.response.ReportResponse.WeeklyStatus;
 import com.joyong.soundmate.domain.report.entity.Report;
+import com.joyong.soundmate.domain.report.enums.ReportStatus;
 import com.joyong.soundmate.domain.report.repository.ReportRepository;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
@@ -276,7 +277,7 @@ class ReportServiceTest {
         assertThat(stored.getWeeklyMaxDb()).isEqualTo(97);
         assertThat(stored.getStingCount()).isEqualTo(5);
         assertThat(stored.getStungCount()).isEqualTo(7);
-        assertThat(stored.getStatus()).isEqualTo("GENERATED");
+        assertThat(stored.getStatus()).isEqualTo(ReportStatus.GENERATED);
         assertThat(stored.getRead()).isFalse();
     }
 

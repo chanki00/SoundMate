@@ -8,7 +8,7 @@ public record SoundDataIngestRequest(
         @NotNull Long roomId,
         @NotNull LocalDateTime startedAt,
         @NotNull LocalDateTime endedAt,
-        @NotNull Integer startDb,
-        @NotNull Integer avgDb,
-        @NotNull Integer maxDb
+        @NotNull Long startDb,
+        @NotNull Long avgDb,
+        @NotNull Long maxDb
 ) {}

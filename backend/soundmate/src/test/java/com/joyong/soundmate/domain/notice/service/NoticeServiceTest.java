@@ -4,7 +4,9 @@ import com.joyong.soundmate.domain.notice.dto.request.NoticeCreateRequest;
 import com.joyong.soundmate.domain.notice.dto.response.NoticeResponse;
 import com.joyong.soundmate.domain.notice.entity.Notice;
 import com.joyong.soundmate.domain.notice.repository.NoticeRepository;
+import com.joyong.soundmate.domain.room.entity.Apt;
 import com.joyong.soundmate.domain.room.entity.Room;
+import com.joyong.soundmate.domain.room.repository.AptRepository;
 import com.joyong.soundmate.domain.room.repository.RoomRepository;
 import com.joyong.soundmate.domain.notice.enums.NoiseLevel;
 import org.junit.jupiter.api.Test;
@@ -40,6 +42,9 @@ class NoticeServiceTest {
 
     @Autowired
     private RoomRepository roomRepository;
+
+    @Autowired
+    private AptRepository aptRepository;
 
     @Test
     void createNotice_buildingLevel_succeeds() {
@@ -82,10 +87,13 @@ class NoticeServiceTest {
 
     @Test
     void getNotices_returnsRoomSpecificAndBuildingNotices() {
+        Apt apt = aptRepository.save(Apt.builder().build());
+
         Room room = roomRepository.save(Room.builder()
                 .label("202호")
                 .floor(2)
                 .stack(2)
+                .apartment(apt)
                 .build());
 
         Notice buildingNotice = noticeRepository.save(Notice.builder()

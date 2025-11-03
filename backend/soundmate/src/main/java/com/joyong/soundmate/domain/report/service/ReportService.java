@@ -3,6 +3,7 @@ package com.joyong.soundmate.domain.report.service;
 import com.joyong.soundmate.domain.report.dto.request.ReportGenerateRequest;
 import com.joyong.soundmate.domain.report.dto.response.ReportResponse.*;
 import com.joyong.soundmate.domain.report.entity.Report;
+import com.joyong.soundmate.domain.report.enums.ReportStatus;
 import com.joyong.soundmate.domain.report.repository.ReportRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -51,8 +52,8 @@ public class ReportService {
 
     public WeeklyData getWeeklyData(Long roomId, LocalDateTime from, LocalDateTime to) {
         Map<String,Object> a = projection.weeklyAvgAndMax(roomId, from, to);
-        int weeklyAvg = ((Number)a.getOrDefault("weekly_avg", 0)).intValue();
-        int weeklyMax = ((Number)a.getOrDefault("weekly_max", 0)).intValue();
+        long weeklyAvg = ((Number)a.getOrDefault("weekly_avg", 0)).longValue();
+        long weeklyMax = ((Number)a.getOrDefault("weekly_max", 0)).longValue();
 
         long sting = ((Number)projection.countSting(roomId, from, to).getOrDefault("c", 0)).longValue();
         long stung = ((Number)projection.countStung(roomId, from, to).getOrDefault("c", 0)).longValue();
@@ -144,9 +145,9 @@ public class ReportService {
                         .roomId(req.getRoomId())
                         .weeklyAvgDb(data.getWeeklyAvgDb())
                         .weeklyMaxDb(data.getWeeklyMaxDb())
-                        .stungCount((int) data.getStungCount())
-                        .stingCount((int) data.getStingCount())
-                        .status("GENERATED")
+                        .stungCount(data.getStungCount())
+                        .stingCount(data.getStingCount())
+                        .status(ReportStatus.GENERATED)
                         .read(Boolean.FALSE)
 //                        .periodStart(range[0])
 //                        .periodEnd(range[1])
