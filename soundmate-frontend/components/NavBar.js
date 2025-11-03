@@ -6,10 +6,10 @@ import { Badge, IconButton } from 'react-native-paper';
 
 const COLORS = {
   text: '#242424',
-  icon: '#111',
-  border: '#E6E8EC',
+  icon: '#242424',
+  border: '#BFBFBF',
   bg: '#FFFFFF',
-  primary: '#5A45FF',
+  primary: '#F77735',
 };
 
 export default function NavBar({
@@ -37,10 +37,13 @@ function NavIcon({ name, onPress, count = 0, accessibilityLabel }) {
   return (
     <View style={styles.iconWrap}>
       <IconButton
-        icon={(props) => <MaterialCommunityIcons name={name} color={COLORS.icon} size={22} {...props} />}
+        icon={({ size }) => (
+          <MaterialCommunityIcons name={name} size={size ?? 22} color={COLORS.icon} />
+        )}
         size={26}
         onPress={onPress}
         accessibilityLabel={accessibilityLabel}
+        // iconColor={COLORS.icon} // ← 이 줄만으로도 OK (v5)
       />
       {count > 0 && (
         <Badge style={styles.badge} size={16}>
@@ -50,6 +53,7 @@ function NavIcon({ name, onPress, count = 0, accessibilityLabel }) {
     </View>
   );
 }
+
 
 const styles = StyleSheet.create({
   container: {
