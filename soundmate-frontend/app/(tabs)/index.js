@@ -1,55 +1,75 @@
-import React, { useState } from 'react';
-import { View, Text } from '../../components/Themed'; // 프로젝트 테마 컴포넌트 유지
-import { StyleSheet } from 'react-native';
-import BaseButton from '../../components/BaseButton';
+// app/index.js  (또는 src/index.js)
+// 홈에서 PopUp 동작 테스트
 
-export default function HomeScreen() {
-  const [disabled, setDisabled] = useState(true);
+import React, { useMemo, useState } from 'react';
+import { SafeAreaView, View, StyleSheet } from 'react-native';
+import { Text } from '../../components/Themed';                  // ✅ 경로 확인
+import BaseButton from '../../components/BaseButton';            // ✅ 경로 확인
+import PopUp from '../../components/PopUp';                      // ✅ 경로 확인
+
+const nowLabel = () => {
+  const d = new Date();
+  const mon = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()];
+  const h12 = ((d.getHours() + 11) % 12) + 1;
+  const ap = d.getHours() >= 12 ? 'PM' : 'AM';
+  const mm = String(d.getMinutes()).padStart(2,'0');
+  return `${mon}.${d.getDate()},${d.getFullYear()} ${h12}:${mm} ${ap}`;
+};
+
+export default function Index() {
+  const [open, setOpen] = useState(false);
+  const timeLabel = useMemo(() => nowLabel(), [open]); // 열릴 때마다 현재시간 갱신
 
   return (
-    <View style={[styles.container, styles.bg]}>
-      <Text style={styles.title}>안녕하세요 SoundMate!</Text>
-      <Text style={styles.subtitle}>Welcome to the Noise Analysis App</Text>
-
-      <View style={styles.row}>
-        <BaseButton variant="secondary" onPress={() => console.log('선택 취소')} bgTone="warm">
-          선택 취소
-        </BaseButton>
+    <SafeAreaView style={styles.container}>
+      <View style={styles.wrap}>
+        <Text style={styles.title}>홈 화면</Text>
+        <Text style={styles.desc}>아래 버튼을 눌러 팝업을 테스트하세요.</Text>
 
         <BaseButton
+          title="테스트 팝업 열기"
           variant="primary"
-          disabled={disabled}
-          onPress={() => console.log('찌르기 요청')}
-          width={200}
-        >
-          {disabled ? '찌르기 요청(비활성)' : '찌르기 요청'}
-        </BaseButton>
+          onPress={() => setOpen(true)}
+          style={{ marginTop: 20, width: '100%' }}
+          accessibilityLabel="테스트 팝업 열기"
+        />
       </View>
 
-      {/* 상태 토글용 */}
-      <BaseButton
-        variant="secondary"
-        onPress={() => setDisabled(v => !v)}
-        style={{ marginTop: 16 }}
-      >
-        {disabled ? 'Primary 활성화로 보기' : 'Primary 비활성로 보기'}
-      </BaseButton>
-    </View>
+      {/* PopUp 테스트 */}
+      <PopUp
+        visible={open}
+        onClose={() => setOpen(false)}
+        onConfirm={() => {
+          // TODO: "내 소리 확인" 액션 연결 (예: navigation.navigate('MySound'))
+          setOpen(false);
+        }}
+        timeLabel={timeLabel}
+        title="찌르기 알림"
+        message="특정 세대에서 조용히 해줄 것을 요청했어요 !"
+        confirmText="내 소리 확인"
+        cancelText="닫기"
+      />
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  bg: {
-    backgroundColor: '#FCF5EF', // 연한 주황 배경
-  },
-  container: {
+  container: { flex: 1 },
+  wrap: {
     flex: 1,
-    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingTop: 24,
     justifyContent: 'center',
-    gap: 12,
-    paddingHorizontal: 24,
   },
-  title: { fontSize: 22, marginBottom: 4 },
-  subtitle: { fontSize: 16, marginBottom: 18, opacity: 0.85 },
-  row: { flexDirection: 'row', gap: 12 },
+  title: {
+    fontSize: 22,
+    fontWeight: '800',
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+  desc: {
+    textAlign: 'center',
+    fontSize: 14,
+    opacity: 0.7,
+  },
 });
