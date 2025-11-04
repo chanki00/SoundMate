@@ -91,27 +91,30 @@ class NoticeServiceTest {
 
         Room room = roomRepository.save(Room.builder()
                 .label("202호")
-                .floor(2)
-                .stack(2)
+                .floor(2L)
+                .stack(2L)
                 .apartment(apt)
                 .build());
 
+        LocalDate buildingStartDate = LocalDate.of(2025, 11, 3);
+        LocalDate buildingEndDate = LocalDate.of(2025, 11, 5);
         Notice buildingNotice = noticeRepository.save(Notice.builder()
                 .content("모든 세대 공지")
-                .startDate(LocalDate.of(2025, 11, 3))
-                .endDate(LocalDate.of(2025, 11, 5))
-                .startTime(LocalTime.of(9, 0))
-                .endTime(LocalTime.of(21, 0))
+                .startDate(buildingStartDate.atStartOfDay())
+                .endDate(buildingEndDate.atStartOfDay())
+                .startTime(buildingStartDate.atTime(LocalTime.of(9, 0)))
+                .endTime(buildingEndDate.atTime(LocalTime.of(21, 0)))
                 .noiseLevel(NoiseLevel.VERYHIGH)
                 .build());
 
+        LocalDate roomNoticeDate = LocalDate.of(2025, 11, 4);
         Notice roomNotice = noticeRepository.save(Notice.builder()
                 .room(room)
                 .content("202호 전용 공지")
-                .startDate(LocalDate.of(2025, 11, 4))
-                .endDate(LocalDate.of(2025, 11, 4))
-                .startTime(LocalTime.of(10, 0))
-                .endTime(LocalTime.of(12, 0))
+                .startDate(roomNoticeDate.atStartOfDay())
+                .endDate(roomNoticeDate.atStartOfDay())
+                .startTime(roomNoticeDate.atTime(LocalTime.of(10, 0)))
+                .endTime(roomNoticeDate.atTime(LocalTime.of(12, 0)))
                 .noiseLevel(null)
                 .build());
 
@@ -168,12 +171,13 @@ class NoticeServiceTest {
 
     @Test
     void deleteNotice_removesExistingNotice() {
+        LocalDate noticeDate = LocalDate.of(2025, 11, 3);
         Notice notice = noticeRepository.save(Notice.builder()
                 .content("삭제 테스트 공지")
-                .startDate(LocalDate.of(2025, 11, 3))
-                .endDate(LocalDate.of(2025, 11, 3))
-                .startTime(LocalTime.of(9, 0))
-                .endTime(LocalTime.of(10, 0))
+                .startDate(noticeDate.atStartOfDay())
+                .endDate(noticeDate.atStartOfDay())
+                .startTime(noticeDate.atTime(LocalTime.of(9, 0)))
+                .endTime(noticeDate.atTime(LocalTime.of(10, 0)))
                 .noiseLevel(NoiseLevel.HIGH)
                 .build());
 

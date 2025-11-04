@@ -57,8 +57,13 @@ public class NoiseRankingService {
             Room src = roomRepository.findById(srcId)
                     .orElseThrow(() -> new IllegalArgumentException("Room not found: " + srcId));
 
-            int dFloor = src.getFloor() - me.getFloor();
-            int dStack = src.getStack() - me.getStack();
+            long srcFloor = Optional.ofNullable(src.getFloor()).orElse(0L);
+            long meFloor = Optional.ofNullable(me.getFloor()).orElse(0L);
+            long srcStack = Optional.ofNullable(src.getStack()).orElse(0L);
+            long meStack = Optional.ofNullable(me.getStack()).orElse(0L);
+
+            int dFloor = Math.toIntExact(srcFloor - meFloor);
+            int dStack = Math.toIntExact(srcStack - meStack);
 
             double baseDb = Optional.ofNullable(sd.getMaxdB())
                     .map(Long::doubleValue)
@@ -80,12 +85,10 @@ public class NoiseRankingService {
 
             List<NoiseChip> chips = chipsFrom(sd.getTypes());
 
-            int avgDb = Optional.ofNullable(sd.getAvgdB())
-                    .map(Math::toIntExact)
-                    .orElse((int) Math.round(baseDb));
-            int maxDb = Optional.ofNullable(sd.getMaxdB())
-                    .map(Math::toIntExact)
-                    .orElse((int) Math.round(baseDb));
+            long avgDb = Optional.ofNullable(sd.getAvgdB())
+                    .orElse(Math.round(baseDb));
+            long maxDb = Optional.ofNullable(sd.getMaxdB())
+                    .orElse(Math.round(baseDb));
 
             Ranked r = new Ranked(
                     srcId,
@@ -209,7 +212,7 @@ public class NoiseRankingService {
         };
     }
 
-    private record Ranked(Long roomId, int avgDb, int maxDb,
+    private record Ranked(Long roomId, long avgDb, long maxDb,
                           double baseDb, double distanceWeight, double timeWeight, double typeWeight,
                           List<NoiseChip> chips, String note, double score) {}
 }

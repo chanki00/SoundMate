@@ -1,7 +1,7 @@
 package com.joyong.soundmate.domain.room.repository;
 
-import com.joyong.soundmate.domain.room.entity.TokenType;
 import com.joyong.soundmate.domain.room.entity.UserToken;
+import com.joyong.soundmate.domain.room.enums.TokenType;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;

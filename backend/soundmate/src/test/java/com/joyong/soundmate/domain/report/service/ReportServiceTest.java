@@ -139,11 +139,11 @@ class ReportServiceTest {
         WeeklyCompare.Point sundayBuilding = compare.getBuilding().get(6);
 
         assertThat(monday.getBucket()).isEqualTo(ANY_MONDAY.toString());
-        assertThat(monday.getAvgDb()).isEqualTo(61);
-        assertThat(monday.getMaxDb()).isEqualTo(95);
+        assertThat(monday.getAvgDb()).isEqualTo(61L);
+        assertThat(monday.getMaxDb()).isEqualTo(95L);
         assertThat(wednesday.getAvgDb()).isNull();
         assertThat(fridayBuilding.getAvgDb()).isNull();
-        assertThat(fridayBuilding.getMaxDb()).isEqualTo(93);
+        assertThat(fridayBuilding.getMaxDb()).isEqualTo(93L);
         assertThat(sundayBuilding.getBucket()).isEqualTo(ANY_MONDAY.plusDays(6).toString());
     }
 
@@ -326,10 +326,10 @@ class ReportServiceTest {
                 .mapToObj(i -> {
                     LocalDate date = ANY_MONDAY.plusDays(i);
                     Map<String, Object> row = new HashMap<>();
-                    Integer hdAvg = i == 2 ? null : 61 + i;
-                    Integer hdMax = i == 2 ? null : 95 + i;
-                    Integer bdAvg = i == 4 ? null : 58 + i;
-                    Integer bdMax = 89 + i;
+                    Long hdAvg = i == 2 ? null : 61L + i;
+                    Long hdMax = i == 2 ? null : 95L + i;
+                    Long bdAvg = i == 4 ? null : 58L + i;
+                    Long bdMax = 89L + i;
 
                     row.put("bucket", date.toString());
                     row.put("hd_avg", hdAvg);

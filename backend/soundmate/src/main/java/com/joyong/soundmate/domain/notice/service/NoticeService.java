@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 
@@ -59,13 +60,18 @@ public class NoticeService {
             ensureNoiseLevelProvided(request.noiseLevel());
         }
 
+        LocalDateTime startDate = request.startDate().atStartOfDay();
+        LocalDateTime endDate = request.endDate().atStartOfDay();
+        LocalDateTime startTime = request.startDate().atTime(request.startTime());
+        LocalDateTime endTime = request.endDate().atTime(request.endTime());
+
         Notice notice = Notice.builder()
                 .room(room)
                 .content(request.content())
-                .startDate(request.startDate())
-                .endDate(request.endDate())
-                .startTime(request.startTime())
-                .endTime(request.endTime())
+                .startDate(startDate)
+                .endDate(endDate)
+                .startTime(startTime)
+                .endTime(endTime)
                 .noiseLevel(request.noiseLevel())
                 .build();
 

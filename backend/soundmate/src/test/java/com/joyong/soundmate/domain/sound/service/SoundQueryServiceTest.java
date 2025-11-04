@@ -51,8 +51,8 @@ class SoundQueryServiceTest {
 
         Room myRoom = roomRepository.save(Room.builder()
                 .label("202호")
-                .floor(2)
-                .stack(2)
+                .floor(2L)
+                .stack(2L)
                 .apartment(apt)
                 .build());
 

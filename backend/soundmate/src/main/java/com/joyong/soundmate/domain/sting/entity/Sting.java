@@ -22,12 +22,12 @@ public class Sting {
     /** 찔림을 당한 세대 (소음 발생 세대) */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "room_id", nullable = false)
-    private Room reportedRoom;
+    private Room victimRoom;
 
     /** 찌른 세대 (우리집) */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "sting_room_id", nullable = true)
-    private Room stingRoom;
+    private Room stingerRoom;
 
     @Column(name = "avg_dB")
     private Long avgDb;

@@ -105,10 +105,10 @@ public class ReportService {
         List<WeeklyCompare.Point> bd = new ArrayList<>();
         for (var r : rows) {
             String bucket = (String) r.get("bucket");
-            Integer hdAvg = r.get("hd_avg") == null ? null : ((Number)r.get("hd_avg")).intValue();
-            Integer hdMax = r.get("hd_max") == null ? null : ((Number)r.get("hd_max")).intValue();
-            Integer bdAvg = r.get("bd_avg") == null ? null : ((Number)r.get("bd_avg")).intValue();
-            Integer bdMax = r.get("bd_max") == null ? null : ((Number)r.get("bd_max")).intValue();
+            Long hdAvg = r.get("hd_avg") == null ? null : ((Number) r.get("hd_avg")).longValue();
+            Long hdMax = r.get("hd_max") == null ? null : ((Number) r.get("hd_max")).longValue();
+            Long bdAvg = r.get("bd_avg") == null ? null : ((Number) r.get("bd_avg")).longValue();
+            Long bdMax = r.get("bd_max") == null ? null : ((Number) r.get("bd_max")).longValue();
 
             hh.add(WeeklyCompare.Point.builder().bucket(bucket).avgDb(hdAvg).maxDb(hdMax).build());
             bd.add(WeeklyCompare.Point.builder().bucket(bucket).avgDb(bdAvg).maxDb(bdMax).build());

@@ -8,8 +8,8 @@ public record StingResponse(
         String victimRoomLabel,
         Long stingerRoomId,
         String stingerRoomLabel,
-        Integer avgDb,
-        Integer maxDb,
+        Long avgDb,
+        Long maxDb,
         String noiseType,
         String status,
         LocalDateTime createdAt

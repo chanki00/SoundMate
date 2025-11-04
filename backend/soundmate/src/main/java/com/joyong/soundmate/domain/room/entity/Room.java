@@ -27,8 +27,8 @@ public class Room {
     private String label;
 
     @Column(name = "floor")
-    private Integer floor;   // 2
+    private Long floor;   // 2
 
     @Column(name = "stack")
-    private Integer stack;   // 2 (= 02호 라인, 중간에 엘리베이터 같은 거 있어서 떨어져 있는거 방지용)
+    private Long stack;   // 2 (= 02호 라인, 중간에 엘리베이터 같은 거 있어서 떨어져 있는거 방지용)
 }

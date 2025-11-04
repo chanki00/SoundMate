@@ -45,8 +45,8 @@ class SoundIngestionServiceTest {
 
         Room room = roomRepository.save(Room.builder()
                 .label("101호")
-                .floor(1)
-                .stack(1)
+                .floor(1L)
+                .stack(1L)
                 .apartment(apt)
                 .build());
 

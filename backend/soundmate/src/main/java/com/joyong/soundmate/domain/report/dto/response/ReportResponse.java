@@ -31,8 +31,8 @@ public class ReportResponse {
         @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
         public static class Point {
             private String bucket; // "YYYY-MM-DD HH:00" or "YYYY-MM-DD"
-            private Integer avgDb; // 구간 평균
-            private Integer maxDb; // 구간 최대
+            private Long avgDb; // 구간 평균
+            private Long maxDb; // 구간 최대
         }
 
         private String granularity;       // HOUR | DAY

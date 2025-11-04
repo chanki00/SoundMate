@@ -3,10 +3,10 @@ package com.joyong.soundmate.domain.room.controller;
 
 import com.joyong.soundmate.domain.room.dto.request.RegisterTokenRequest;
 import com.joyong.soundmate.domain.room.entity.Room;
-import com.joyong.soundmate.domain.room.entity.TokenType;
 import com.joyong.soundmate.domain.room.entity.UserToken;
-import com.joyong.soundmate.domain.room.repository.UserTokenRepository;
+import com.joyong.soundmate.domain.room.enums.TokenType;
 import com.joyong.soundmate.domain.room.repository.RoomRepository;
+import com.joyong.soundmate.domain.room.repository.UserTokenRepository;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/room")
 @RequiredArgsConstructor
-public class    UserTokenController {
+public class UserTokenController {
 
     private final RoomRepository roomRepository;
     private final UserTokenRepository tokenRepository;
