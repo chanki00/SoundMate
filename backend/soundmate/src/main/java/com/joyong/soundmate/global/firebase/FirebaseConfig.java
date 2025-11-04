@@ -11,7 +11,7 @@ import org.springframework.context.annotation.Configuration;
 
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileNotFoundException;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 
 @Configuration
 public class FirebaseConfig {
@@ -40,28 +40,8 @@ public class FirebaseConfig {
 
     /** 🔑 여기! FirebaseMessaging 빈을 노출해야 @Autowired 가능 */
     @Bean
-    public FirebaseMessaging firebaseMessaging(FirebaseApp firebaseApp) {
-        return FirebaseMessaging.getInstance(firebaseApp);
+    public FirebaseMessaging firebaseMessaging(FirebaseApp app) {
+        return FirebaseMessaging.getInstance(app);
     }
-//    @PostConstruct
-//    public void init() {
-//        try {
-//            File file = new File(firebaseConfigPath);
-//            if (!file.exists()) {
-//                throw new FileNotFoundException("Firebase key file not found: " + firebaseConfigPath);
-//            }
-//
-//            FileInputStream serviceAccount = new FileInputStream(file);
-//
-//            FirebaseOptions options = FirebaseOptions.builder()
-//                    .setCredentials(GoogleCredentials.fromStream(serviceAccount))
-//                    .build();
-//
-//            if (FirebaseApp.getApps().isEmpty()) {
-//                FirebaseApp.initializeApp(options);
-//            }
-//        } catch (Exception e) {
-//            throw new IllegalStateException("Firebase initialization failed", e);
-//        }
-//    }
+
 }

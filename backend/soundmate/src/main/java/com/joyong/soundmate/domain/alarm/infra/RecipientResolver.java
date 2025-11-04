@@ -1,15 +1,19 @@
 package com.joyong.soundmate.domain.alarm.infra;
 
 import com.joyong.soundmate.domain.alarm.port.out.ResolveRecipientsPort;
+import com.joyong.soundmate.domain.room.enums.TokenType;
+import com.joyong.soundmate.domain.room.repository.UserTokenRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
 
-@Service
+@Service @RequiredArgsConstructor
 public class RecipientResolver implements ResolveRecipientsPort {
-    @Override public String resolveTopicForRoom(Long roomId) { return "room-" + roomId; }
-    @Override public List<String> resolveTokensForUser(Long userId) {
-        // DeviceTokenRepository 등에서 조회
-        return List.of(); // 구현부
+    private final UserTokenRepository repo;
+
+    @Override
+    public List<String> resolveTokensForRoom(Long roomId) {
+        return repo.findTokensByRoomIdAndType(roomId, TokenType.FIREBASE);
     }
 }
