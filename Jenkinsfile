@@ -79,57 +79,126 @@ pipeline {
     }
 
     // === 여기부터 CD (로컬 배포) ===
-    stage('Deploy (local)') {
+    stage('Deploy') {
       steps {
         script {
-          // 1) 최신 이미지 pull (브랜치별)
-          sh '''
-            docker pull "$DOCKERHUB_USER/$IMAGE:$LATEST_TAG"
-          '''
+          withCredentials([
+            string(credentialsId: 'GMS_KEY',              variable: 'GMS_KEY'),
+            string(credentialsId: 'DB_USER_NAME',         variable: 'DB_USERNAME'),
+            string(credentialsId: 'DB_PASSWORD',          variable: 'DB_PASSWORD'),
+            string(credentialsId: 'FIREBASE_CONFIG_PATH', variable: 'FIREBASE_CONFIG_PATH')
+          ]) {
+            sh '''
+              set -Eeuo pipefail
 
-          // 2) 이전 컨테이너 스냅샷(옵션) — 실패해도 진행
-          sh '''
-            docker ps -q --filter "name=soundmate" && docker commit soundmate soundmate-backup:prev || true
-          '''
+              : "${DOCKERHUB_USER:?DOCKERHUB_USER not set}"
+              : "${IMAGE:?IMAGE not set}"
+              : "${LATEST_TAG:?LATEST_TAG not set}"
 
-          // 3) 재기동 (idemopotent)
-          sh '''
-            docker rm -f soundmate || true
-            docker run -d --name soundmate -p 8080:8080 \
-              --restart=always \
-              "$DOCKERHUB_USER/$IMAGE:$LATEST_TAG"
-          '''
+              NEW_IMAGE="$DOCKERHUB_USER/$IMAGE:$LATEST_TAG"
+              echo "🔎 New image: $NEW_IMAGE"
 
-          // 4) 헬스체크 (최대 60초)
-          sh '''
-            ok=""
+              # 0) 현재 실행 중 컨테이너 이미지 기록 (롤백용)
+              CUR_IMAGE="$(docker inspect --format='{{.Config.Image}}' soundmate 2>/dev/null || true)"
+              if [ -n "$CUR_IMAGE" ]; then
+                echo "$CUR_IMAGE" > prev-image.txt
+                echo "📌 Saved current image for rollback: $CUR_IMAGE"
+              else
+                : > prev-image.txt
+                echo "ℹ️ No running container, nothing to save for rollback."
+              fi
+
+              # 1) 최신 이미지 pull
+              docker pull "$NEW_IMAGE"
+
+              # 2) 기존 컨테이너 종료/삭제 (idempotent)
+              docker rm -f soundmate || true
+
+              # 3) 재기동 (Firebase 키 경로 마운트 + 각종 비밀 주입)
+              #    - EC2에 /keys/soundmate-firebase-key.json 가 있어야 함
+              docker run -d --name soundmate -p 8080:8080 \
+                -v /keys:/keys:ro \
+                -e FIREBASE_CONFIG_PATH="${FIREBASE_CONFIG_PATH:-/keys/soundmate-firebase-key.json}" \
+                -e GMS_KEY="$GMS_KEY" \
+                -e DB_USERNAME="$DB_USERNAME" \
+                -e DB_PASSWORD="$DB_PASSWORD" \
+                --restart=always \
+                "$NEW_IMAGE"
+
+              # 4) 헬스체크 (최대 60초) — HTTP 우선, 실패 시 TCP 포트 개방 확인
+              ok=""
               for i in $(seq 1 60); do
-                # bash의 /dev/tcp를 이용해 TCP 연결만 확인(HTTP 응답 불필요)
-                if bash -lc '>/dev/tcp/127.0.0.1/8080'; then
-                  ok=1; break
+                if command -v curl >/dev/null 2>&1; then
+                  if curl -fsS http://127.0.0.1:8080/actuator/health >/dev/null 2>&1 || \
+                    curl -fsS http://127.0.0.1:8080/ >/dev/null 2>&1; then
+                    ok=1; break
+                  fi
+                else
+                  # curl 없으면 TCP 체크
+                  if bash -lc '>/dev/tcp/127.0.0.1/8080'; then
+                    ok=1; break
+                  fi
                 fi
                 sleep 2
               done
-              [ "$ok" = "1" ] || (echo "Port 8080 not accepting TCP - Healthcheck failed" && exit 1)
-          ''' 
+
+              if [ "$ok" != "1" ]; then
+                echo "❌ Healthcheck failed"
+                exit 1
+              fi
+
+              echo "✅ Deploy OK"
+            '''
+          }
         }
       }
       post {
         failure {
-          echo "⚠️ Deploy failed. Printing logs and rolling back..."
-          sh '''
-            # 실패 원인 파악용 로그
-            docker logs --tail=200 soundmate || true
+          // 실패 시 로그 출력 + 같은 환경변수로 롤백도 해야 하므로 withCredentials 재적용
+          withCredentials([
+            string(credentialsId: 'GMS_KEY',              variable: 'GMS_KEY'),
+            string(credentialsId: 'DB_USER_NAME',         variable: 'DB_USERNAME'),
+            string(credentialsId: 'DB_PASSWORD',          variable: 'DB_PASSWORD'),
+            string(credentialsId: 'FIREBASE_CONFIG_PATH', variable: 'FIREBASE_CONFIG_PATH')
+          ]) {
+            sh '''
+              set -Eeuo pipefail
 
-            # 이전 이미지로 롤백
-            PREV_IMAGE=$(cat prev-image.txt 2>/dev/null || true)
-            if [ -n "$PREV_IMAGE" ]; then
-              echo "Rollback to $PREV_IMAGE"
-              docker rm -f soundmate || true
-              docker run -d --name soundmate -p 8080:8080 --restart=always "$PREV_IMAGE" || true
-            else
-              echo "No previous image recorded. Nothing to roll back to."
-            fi
+              echo "⚠️ Deploy failed. Printing logs and rolling back..."
+              docker logs --tail=200 soundmate || true
+
+              PREV_IMAGE="$(cat prev-image.txt || true)"
+              if [ -n "$PREV_IMAGE" ]; then
+                echo "🔁 Rolling back to $PREV_IMAGE"
+                docker rm -f soundmate || true
+                docker run -d --name soundmate -p 8080:8080 \
+                  -v /keys:/keys:ro \
+                  -e FIREBASE_CONFIG_PATH="${FIREBASE_CONFIG_PATH:-/keys/soundmate-firebase-key.json}" \
+                  -e GMS_KEY="$GMS_KEY" \
+                  -e DB_USERNAME="$DB_USERNAME" \
+                  -e DB_PASSWORD="$DB_PASSWORD" \
+                  --restart=always \
+                  "$PREV_IMAGE" || true
+
+                # 롤백 후 간단 헬스체크
+                if command -v curl >/dev/null 2>&1; then
+                  if curl -fsS http://127.0.0.1:8080/actuator/health >/dev/null 2>&1 || \
+                    curl -fsS http://127.0.0.1:8080/ >/dev/null 2>&1; then
+                    echo "✅ Rolled back successfully."
+                  else
+                    echo "❗ Rolled back but healthcheck still failing."
+                  fi
+                fi
+              else
+                echo "ℹ️ No previous image recorded. Nothing to roll back to."
+              fi
+            '''
+          }
+        }
+        success {
+          sh '''
+            # 선택: 디스크 청소
+            docker image prune -f >/dev/null 2>&1 || true
           '''
         }
       }
