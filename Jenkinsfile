@@ -116,8 +116,9 @@ pipeline {
 
               # 3) 재기동 (Firebase 키 경로 마운트 + 각종 비밀 주입)
               #    - EC2에 /keys/soundmate-firebase-key.json 가 있어야 함
-              docker run -d --name soundmate -p 8080:8080 \
-                -v /keys:/keys:ro \
+              docker run -d --name soundmate \
+                --network app-net \
+                -p 8080:8080 \
                 -e FIREBASE_CONFIG_PATH="${FIREBASE_CONFIG_PATH:-/keys/soundmate-firebase-key.json}" \
                 -e GMS_KEY="$GMS_KEY" \
                 -e DB_USERNAME="$DB_USERNAME" \
