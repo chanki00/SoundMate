@@ -1,12 +1,19 @@
 import React, { useState } from 'react';
 import { FlatList, View } from 'react-native';
 import { Text } from 'react-native-paper';
+import DateTimePicker from '../../components/DateTimePicker.js';
 import ListCard from '../../components/ListCard.js'; // ShellCard → Card로 변경
 import ToggleButton from '../../components/ToggleButton.js';
 
 export default function ExampleScreen() {
   const [sort, setSort] = useState('date');
   const [tab, setTab] = useState('all');
+
+  // DateTimePicker 상태
+  const [startDate, setStartDate] = useState(null);
+  const [endDate, setEndDate] = useState(null);
+  const [startTime, setStartTime] = useState(null);
+  const [endTime, setEndTime] = useState(null);
 
   // 테스트용 소음 일정 데이터
   const noiseData = [
@@ -44,6 +51,23 @@ export default function ExampleScreen() {
 
   return (
     <View style={{ padding: 20 }}>
+      {/* DateTimePicker 테스트 */}
+      <View style={{ marginTop: 40, marginBottom: 24 }}>
+        <Text style={{ fontSize: 18, fontWeight: '700', marginBottom: 16 }}>
+          DateTimePicker 테스트
+        </Text>
+        <DateTimePicker
+          startDate={startDate}
+          endDate={endDate}
+          startTime={startTime}
+          endTime={endTime}
+          onStartDateChange={setStartDate}
+          onEndDateChange={setEndDate}
+          onStartTimeChange={setStartTime}
+          onEndTimeChange={setEndTime}
+        />
+      </View>
+
       {/* 2개짜리 토글 */}
       <ToggleButton
         options={[
