@@ -7,14 +7,13 @@ pipeline {
     DOCKERHUB_USER = "rbtjd0312"
     REGISTRY       = "docker.io/${DOCKERHUB_USER}"
     REG_CRED_ID    = "dockerhub-credentials"
-    
+
     // === 이미지/태깅 ===
     IMAGE       = "soundmate-backend"                    // Docker Hub repo 이름(소문자 권장)
     TAG         = "${env.BRANCH_NAME}-${env.GIT_COMMIT.take(7)}"   // 불변 태그
     LATEST_TAG  = "latest-${env.BRANCH_NAME}"                        // 브랜치 최신 포인터
     FULL_IMAGE  = "${REGISTRY}/${IMAGE}"
   }
-
   stages {
     stage('Checkout') {
       steps { checkout scm }
@@ -50,16 +49,16 @@ pipeline {
             passwordVariable: 'REG_PASS'
           )]) {
             sh '''
-              echo "$REG_PASS" | docker login "$REGISTRY" -u "$REG_USER" --password-stdin
+              echo "$REG_PASS" | docker login -u "$REG_USER" --password-stdin
             '''
           }
-          sh '''
-            docker tag "$IMAGE:$TAG" "$FULL_IMAGE:$TAG"
-            docker tag "$IMAGE:$TAG" "$FULL_IMAGE:$LATEST_TAG"
+            sh '''
+              docker tag "$IMAGE:$TAG" "$DOCKERHUB_USER/$IMAGE:$TAG"
+              docker tag "$IMAGE:$TAG" "$DOCKERHUB_USER/$IMAGE:$LATEST_TAG"
 
-            docker push "$FULL_IMAGE:$TAG"
-            docker push "$FULL_IMAGE:$LATEST_TAG"
-          '''
+              docker push "$DOCKERHUB_USER/$IMAGE:$TAG"
+              docker push "$DOCKERHUB_USER/$IMAGE:$LATEST_TAG"
+            '''
         }
       }
     }
