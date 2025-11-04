@@ -1,8 +1,9 @@
-// components/NavBar.js (전체 붙여넣기 안전본)
+// components/NavBar.js
 import React from 'react';
-import { StyleSheet, View, Text as RNText } from 'react-native';
+import { StyleSheet, View, Image, Pressable } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Badge, IconButton } from 'react-native-paper';
+import { Text } from './Themed';
 
 const COLORS = {
   text: '#242424',
@@ -19,31 +20,67 @@ export default function NavBar({
   bellCount = 0,
   reportCount = 0,
   showBottomBorder = true,
+  textColor = COLORS.text,
+  iconColor = COLORS.icon,
+  bgColor = COLORS.bg,
+
+  // ⬇️ 추가: 왼쪽 로고 관련 prop
+  leftLogoSource,            // 예: require('../../assets/images/logo_black.png')
+  onPressLeftLogo,           // 로고 눌렀을 때 (옵션)
+  leftLogoStyle,             // 개별 페이지에서 사이즈 조절하고 싶으면
 }) {
   return (
-    <View style={[styles.container, showBottomBorder && styles.bottomBorder]}>
-      <View style={styles.rightWrap}>
-        {/* ✅ 안전핀: Pretendard 강제 */}
-        <RNText style={styles.title}>{title}</RNText>
+    <View
+      style={[
+        styles.container,
+        { backgroundColor: bgColor },
+        showBottomBorder && { borderBottomWidth: 1, borderBottomColor: COLORS.border },
+      ]}
+    >
+      {/* 왼쪽: 로고 (있으면 렌더링) */}
+      <View style={styles.leftWrap}>
+        {leftLogoSource ? (
+          <Pressable onPress={onPressLeftLogo} hitSlop={8} disabled={!onPressLeftLogo}>
+            <Image
+              source={leftLogoSource}
+              style={[styles.logo, leftLogoStyle]}
+              resizeMode="contain"
+            />
+          </Pressable>
+        ) : null}
+      </View>
 
-        <NavIcon name="bell-outline" onPress={onPressBell} count={bellCount} accessibilityLabel="알림" />
-        <NavIcon name="file-document-outline" onPress={onPressReport} count={reportCount} accessibilityLabel="리포트" />
+      {/* 오른쪽: 타이틀 + 아이콘들 */}
+      <View style={styles.rightWrap}>
+        <Text style={[styles.title, { color: textColor }]}>{title}</Text>
+
+        <NavIcon
+          name="bell-outline"
+          onPress={onPressBell}
+          count={bellCount}
+          accessibilityLabel="알림"
+          iconColor={iconColor}
+        />
+        <NavIcon
+          name="file-document-outline"
+          onPress={onPressReport}
+          count={reportCount}
+          accessibilityLabel="리포트"
+          iconColor={iconColor}
+        />
       </View>
     </View>
   );
 }
 
-function NavIcon({ name, onPress, count = 0, accessibilityLabel }) {
+function NavIcon({ name, onPress, count = 0, accessibilityLabel, iconColor }) {
   return (
     <View style={styles.iconWrap}>
       <IconButton
-        icon={({ size }) => (
-          <MaterialCommunityIcons name={name} size={size ?? 22} color={COLORS.icon} />
-        )}
+        icon={({ size }) => <MaterialCommunityIcons name={name} size={size ?? 22} color={iconColor} />}
         size={26}
         onPress={onPress}
         accessibilityLabel={accessibilityLabel}
-        // iconColor={COLORS.icon} // ← 이 줄만으로도 OK (v5)
       />
       {count > 0 && (
         <Badge style={styles.badge} size={16}>
@@ -54,19 +91,21 @@ function NavIcon({ name, onPress, count = 0, accessibilityLabel }) {
   );
 }
 
-
 const styles = StyleSheet.create({
   container: {
     height: 56,
-    backgroundColor: COLORS.bg,
     paddingHorizontal: 16,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'flex-end',
+    justifyContent: 'space-between', // 좌: 로고 / 우: 타이틀+아이콘
   },
-  bottomBorder: {
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
+  leftWrap: {
+    minWidth: 80,             // 로고 없을 때도 레이아웃 안정화
+    justifyContent: 'center',
+  },
+  logo: {
+    width: 80,
+    height: 28,
   },
   rightWrap: {
     flexDirection: 'row',
@@ -74,9 +113,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   title: {
-    fontFamily: 'Pretendard',    // ✅ 여기서 강제
     fontWeight: '600',
-    color: COLORS.text,          // ✅ #242424
     marginRight: 4,
   },
   iconWrap: {

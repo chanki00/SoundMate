@@ -1,13 +1,15 @@
+// app/(tabs)/_layout.js
 import { Tabs } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 export default function TabLayout() {
   return (
     <Tabs
+      initialRouteName="home"
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: '#F77735', // 활성 탭 색상
-        tabBarInactiveTintColor: '#BFBFBF', // 비활성 탭 색상
+        tabBarActiveTintColor: '#F77735',
+        tabBarInactiveTintColor: '#BFBFBF',
         tabBarStyle: {
           backgroundColor: '#fff',
           borderTopWidth: 0.5,
@@ -21,8 +23,9 @@ export default function TabLayout() {
         },
       }}
     >
+      {/* 🏠 홈 */}
       <Tabs.Screen
-        name="index"
+        name="home"
         options={{
           title: '홈',
           tabBarLabel: 'Home',
@@ -32,6 +35,7 @@ export default function TabLayout() {
         }}
       />
 
+      {/* 📊 리포트 */}
       <Tabs.Screen
         name="report"
         options={{
@@ -39,6 +43,42 @@ export default function TabLayout() {
           tabBarLabel: 'Report',
           tabBarIcon: ({ color, size }) => (
             <MaterialCommunityIcons name="chart-line" color={color} size={size + 2} />
+          ),
+        }}
+      />
+
+      {/* 🔊 내 소리 이벤트 */}
+      <Tabs.Screen
+        name="sound"
+        options={{
+          title: '내 소리',
+          tabBarLabel: 'My Sound',
+          tabBarIcon: ({ color, size }) => (
+            <MaterialCommunityIcons name="chart-timeline-variant" color={color} size={size + 2} />
+          ),
+        }}
+      />
+
+      {/* ✋ 찌르기 */}
+      <Tabs.Screen
+        name="sting"
+        options={{
+          title: '찌르기',
+          tabBarLabel: 'Sting',
+          tabBarIcon: ({ color, size }) => (
+            <MaterialCommunityIcons name="hand-pointing-right" color={color} size={size + 2} />
+          ),
+        }}
+      />
+
+      {/* 📢 이벤트 공지 */}
+      <Tabs.Screen
+        name="notice"
+        options={{
+          title: '공지',
+          tabBarLabel: 'Notice',
+          tabBarIcon: ({ color, size }) => (
+            <MaterialCommunityIcons name="forum-outline" color={color} size={size + 2} />
           ),
         }}
       />

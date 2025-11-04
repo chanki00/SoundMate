@@ -1,17 +1,15 @@
+// app/_layout.js (최종본)
 import * as Font from 'expo-font';
-import { Stack, usePathname } from 'expo-router';
+import { Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { SafeAreaView, View, Text as RNText, Platform } from 'react-native';
+import { SafeAreaView, View, Platform } from 'react-native';
 import {
   Provider as PaperProvider,
   MD3LightTheme,
   configureFonts,
 } from 'react-native-paper';
-import NavBar from '../components/NavBar'; // 폴더명 맞게 수정해줘!
 
 export default function RootLayout() {
-  const pathname = usePathname();
-  const hideNavOnModal = pathname?.startsWith('/modal');
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -20,24 +18,11 @@ export default function RootLayout() {
         Pretendard: require('../assets/fonts/PretendardVariable.ttf'),
         'IBM Plex Sans': require('../assets/fonts/IBMPlexSans-Regular.ttf'),
       });
-
-      console.log('✅ Pretendard & IBM Plex Sans loaded');
-
-      // RN Text 기본 전역 폰트 설정
-      if (!RNText.defaultProps) RNText.defaultProps = {};
-      RNText.defaultProps.style = [
-        RNText.defaultProps.style,
-        {
-          fontFamily: 'Pretendard',
-          color: '#242424',
-        },
-      ];
-
       setReady(true);
     })();
   }, []);
 
-  // Paper 폰트 설정
+  // react-native-paper 폰트 테마만 Pretendard로 설정
   const fontConfig = {
     web: {
       regular: { fontFamily: 'Pretendard', fontWeight: '400' },
@@ -79,42 +64,21 @@ export default function RootLayout() {
           <style>{`
             :root {
               --font-kr: Pretendard, -apple-system, BlinkMacSystemFont,
-                        'Segoe UI', Roboto, 'Helvetica Neue', Arial,
-                        'Apple SD Gothic Neo','Noto Sans KR', sans-serif;
+                'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+                'Apple SD Gothic Neo','Noto Sans KR', sans-serif;
               --font-en: 'IBM Plex Sans', sans-serif;
-              --text-color: #242424;
             }
-
-            html, body, #root {
-              font-family: var(--font-kr);
-              color: var(--text-color);
-            }
-
-            /* 영어(라틴문자)만 IBM Plex Sans */
-            [role="text"], * {
-              color: var(--text-color);
-              font-family: var(--font-kr);
-            }
-
-            /* 영어 영역만 감지해서 별도 폰트로 덮기 */
-            /* 오탐 방지: 영어 단어로만 구성된 경우만 IBM Plex Sans 적용 */
-            [lang="en"] {
-              font-family: var(--font-en) !important;
-            }
-
-            /* Pretendard 기본값 유지 */
-            html, body, #root, [role="text"] {
-              font-family: var(--font-kr) !important;
-              color: var(--text-color);
-            }
-
-            }
+            html, body, #root { font-family: var(--font-kr); }
+            [lang="en"] { font-family: var(--font-en) !important; }
           `}</style>
         )}
 
-        {!hideNavOnModal && <NavBar title="101호" showBottomBorder />}
+        {/* ✅ 전역 NavBar 제거: 각 화면에서 필요 시 직접 렌더 */}
         <View style={{ flex: 1 }}>
           <Stack screenOptions={{ headerShown: false }}>
+            {/* / → 메인(탭/헤더 없음, MainPage가 자체 NavBar 사용) */}
+            <Stack.Screen name="index" options={{ headerShown: false }} />
+            {/* /(tabs) → 탭 그룹(하단 탭 표시) */}
             <Stack.Screen name="(tabs)" />
             <Stack.Screen
               name="modal"
