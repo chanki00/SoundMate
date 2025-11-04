@@ -1,9 +1,6 @@
 package com.joyong.soundmate.domain.alarm.infra;
 
-import com.google.firebase.messaging.FirebaseMessaging;
-import com.google.firebase.messaging.Message;
-import com.google.firebase.messaging.MulticastMessage;
-import com.google.firebase.messaging.Notification;
+import com.google.firebase.messaging.*;
 import com.joyong.soundmate.domain.alarm.port.out.SendPushPort;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
@@ -31,5 +28,19 @@ public class FirebasePushAdapter implements SendPushPort {
         } catch (Exception e) {
             e.printStackTrace();
         }
+    }
+    @Override
+    public void sendDataToTokens(List<String> tokens, Map<String, String> data) {
+        // ✅ 포그라운드용 data-only
+        var msg = MulticastMessage.builder()
+                .addAllTokens(tokens)
+                .putAllData(data) // Notification 미포함!
+                .setAndroidConfig(AndroidConfig.builder()
+                        .setPriority(AndroidConfig.Priority.HIGH)
+                        .setTtl(10_000) // 10s
+                        .setDirectBootOk(true)
+                        .build())
+                .build();
+        messaging.sendMulticastAsync(msg);
     }
 }
