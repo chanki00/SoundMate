@@ -3,17 +3,18 @@ pipeline {
   options { timestamps() }
 
   environment {
-    // === Docker Hub 설정 ===
+    // === Docker Hub ===
     DOCKERHUB_USER = "rbtjd0312"
     REGISTRY       = "docker.io/${DOCKERHUB_USER}"
     REG_CRED_ID    = "dockerhub-credentials"
 
-    // === 이미지/태깅 ===
-    IMAGE       = "soundmate-backend"                    // Docker Hub repo 이름(소문자 권장)
-    TAG         = "${env.BRANCH_NAME}-${env.GIT_COMMIT.take(7)}"   // 불변 태그
-    LATEST_TAG  = "latest-${env.BRANCH_NAME}"                        // 브랜치 최신 포인터
-    FULL_IMAGE  = "${REGISTRY}/${IMAGE}"
+    // === 태깅 ===
+    IMAGE       = "soundmate-backend"
+    TAG         = "${env.BRANCH_NAME}-${env.GIT_COMMIT.take(7)}" // 불변
+    LATEST_TAG  = "latest-${env.BRANCH_NAME}"                    // 브랜치 최신 포인터
+    FULL_IMAGE  = "${REGISTRY}/${IMAGE}"                         // docker.io/<user>/<image>
   }
+
   stages {
     stage('Checkout') {
       steps { checkout scm }
@@ -52,13 +53,13 @@ pipeline {
               echo "$REG_PASS" | docker login -u "$REG_USER" --password-stdin
             '''
           }
-            sh '''
-              docker tag "$IMAGE:$TAG" "$DOCKERHUB_USER/$IMAGE:$TAG"
-              docker tag "$IMAGE:$TAG" "$DOCKERHUB_USER/$IMAGE:$LATEST_TAG"
+          sh '''
+            docker tag "$IMAGE:$TAG" "$DOCKERHUB_USER/$IMAGE:$TAG"
+            docker tag "$IMAGE:$TAG" "$DOCKERHUB_USER/$IMAGE:$LATEST_TAG"
 
-              docker push "$DOCKERHUB_USER/$IMAGE:$TAG"
-              docker push "$DOCKERHUB_USER/$IMAGE:$LATEST_TAG"
-            '''
+            docker push "$DOCKERHUB_USER/$IMAGE:$TAG"
+            docker push "$DOCKERHUB_USER/$IMAGE:$LATEST_TAG"
+          '''
         }
       }
     }
@@ -76,10 +77,52 @@ pipeline {
         }
       }
     }
+
+    // === 여기부터 CD (로컬 배포) ===
+    stage('Deploy (local)') {
+      steps {
+        script {
+          // 1) 최신 이미지 pull (브랜치별)
+          sh '''
+            docker pull "$DOCKERHUB_USER/$IMAGE:$LATEST_TAG"
+          '''
+
+          // 2) 이전 컨테이너 스냅샷(옵션) — 실패해도 진행
+          sh '''
+            docker ps -q --filter "name=soundmate" && docker commit soundmate soundmate-backup:prev || true
+          '''
+
+          // 3) 재기동 (idemopotent)
+          sh '''
+            docker rm -f soundmate || true
+            docker run -d --name soundmate -p 8080:8080 \
+              --restart=always \
+              "$DOCKERHUB_USER/$IMAGE:$LATEST_TAG"
+          '''
+
+          // 4) 헬스체크 (최대 60초)
+          sh '''
+            for i in $(seq 1 30); do
+              curl -fsS http://localhost:8080/ && ok=1 && break || sleep 2
+            done
+            [ "$ok" = "1" ] || (echo "Healthcheck failed" && exit 1)
+          ''' 
+        }
+      }
+      post {
+        failure {
+          echo "⚠️ Deploy failed. Rolling back..."
+          sh '''
+            docker rm -f soundmate || true
+            docker run -d --name soundmate -p 8080:8080 --restart=always soundmate-backup:prev || true
+          '''
+        }
+      }
+    }
   }
 
   post {
-    success { echo "✅ Build & Push SUCCESS: $FULL_IMAGE:$TAG (and $LATEST_TAG)" }
-    failure { echo "❌ Build/Push FAILED" }
+    success { echo "✅ Build, Push & Deploy SUCCESS: $FULL_IMAGE:$TAG (and $LATEST_TAG)" }
+    failure { echo "❌ Pipeline FAILED" }
   }
 }
