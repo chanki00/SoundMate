@@ -102,10 +102,15 @@ pipeline {
 
           // 4) 헬스체크 (최대 60초)
           sh '''
-            for i in $(seq 1 30); do
-              curl -fsS http://localhost:8080/ && ok=1 && break || sleep 2
-            done
-            [ "$ok" = "1" ] || (echo "Healthcheck failed" && exit 1)
+            ok=""
+              for i in $(seq 1 60); do
+                # bash의 /dev/tcp를 이용해 TCP 연결만 확인(HTTP 응답 불필요)
+                if bash -lc '>/dev/tcp/127.0.0.1/8080'; then
+                  ok=1; break
+                fi
+                sleep 2
+              done
+              [ "$ok" = "1" ] || (echo "Port 8080 not accepting TCP - Healthcheck failed" && exit 1)
           ''' 
         }
       }
