@@ -123,7 +123,10 @@ pipeline {
                 --network app-net \
                 -p 8080:8080 \
                 -v /keys:/keys:ro \
-                -e FIREBASE_CONFIG_PATH="${FIREBASE_CONFIG_PATH:-/keys/soundmate-firebase-key.json}" \
+                # 실제 파일명과 일치시킵니다 (선택: 남겨야 한다면 이 값이어야 함)
+                -e FIREBASE_CONFIG_PATH="/keys/serviceAccount.json" \
+                # 표준 환경변수도 함께 전달 (라이브러리 기본 경로)
+                -e GOOGLE_APPLICATION_CREDENTIALS="/keys/serviceAccount.json" \
                 -e SPRING_DATASOURCE_URL="jdbc:postgresql://postgres:5432/soundmate" \
                 -e SPRING_DATASOURCE_USERNAME="$DB_USERNAME" \
                 -e SPRING_DATASOURCE_PASSWORD="$DB_PASSWORD" \
