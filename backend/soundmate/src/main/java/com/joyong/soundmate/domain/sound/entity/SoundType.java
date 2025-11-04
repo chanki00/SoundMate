@@ -19,7 +19,7 @@ public class SoundType {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "sound_data_id", nullable = true) // GPU 서버 연동 전이라 null 허용
+    @JoinColumn(name = "sound_data_id", nullable = false)
     private SoundData soundData;
 
     @Enumerated(EnumType.STRING)
@@ -27,5 +27,5 @@ public class SoundType {
     private SoundLabel label;
 
     @Column(name = "predicted_value")
-    private Integer confidence;
+    private Long confidence;
 }

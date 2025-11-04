@@ -7,8 +7,8 @@ public class ReportResponse {
 
     @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
     public static class WeeklyData {
-        private int weeklyAvgDb;  // 주 평균 dB
-        private int weeklyMaxDb;  // 주 최대 dB
+        private long weeklyAvgDb;  // 주 평균 dB
+        private long weeklyMaxDb;  // 주 최대 dB
         private long stungCount;  // 찔린 횟수
         private long stingCount;  // 찌른 횟수
     }
@@ -31,8 +31,8 @@ public class ReportResponse {
         @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
         public static class Point {
             private String bucket; // "YYYY-MM-DD HH:00" or "YYYY-MM-DD"
-            private Integer avgDb; // 구간 평균
-            private Integer maxDb; // 구간 최대
+            private Long avgDb; // 구간 평균
+            private Long maxDb; // 구간 최대
         }
 
         private String granularity;       // HOUR | DAY

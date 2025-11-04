@@ -19,8 +19,23 @@ public interface SoundDataRepository extends JpaRepository<SoundData, Long> {
           or (sd.startedAt between :start and :end)
       )
     """)
-        List<SoundData> findNeighborSounds(@Param("homeId") Long homeId,
-                                           @Param("start") LocalDateTime start,
-                                           @Param("end") LocalDateTime end);
+    List<SoundData> findNeighborSounds(@Param("homeId") Long homeId,
+                                       @Param("start") LocalDateTime start,
+                                       @Param("end") LocalDateTime end);
+
+    @Query("""
+    select distinct sd
+    from SoundData sd
+    left join fetch sd.types st
+    where sd.room.id = :roomId
+      and (
+          (sd.startedAt <= :end and sd.endedAt >= :start)
+          or (sd.startedAt between :start and :end)
+      )
+    order by sd.startedAt desc
+    """)
+    List<SoundData> findMyNoiseEvents(@Param("roomId") Long roomId,
+                                      @Param("start") LocalDateTime start,
+                                      @Param("end") LocalDateTime end);
 
 }

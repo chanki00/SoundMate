@@ -1,5 +1,6 @@
 package com.joyong.soundmate.domain.room.entity;
 
+import com.joyong.soundmate.domain.room.enums.TokenType;
 import com.joyong.soundmate.domain.room.entity.Room;
 import jakarta.persistence.*;
 import lombok.*;
@@ -17,7 +18,7 @@ public class UserToken {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "user_token_id")
+    @Column(name = "device_token_id")
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY)

@@ -1,6 +1,6 @@
 package com.joyong.soundmate.domain.room.dto.request;
 
-import com.joyong.soundmate.domain.room.entity.TokenType;
+import com.joyong.soundmate.domain.room.enums.TokenType;
 import jakarta.validation.constraints.NotNull;
 
 public record RegisterTokenRequest(

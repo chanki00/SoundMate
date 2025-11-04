@@ -13,6 +13,6 @@ public record SoundTypeUpsertRequest(
 ) {
     public static record TypeItem(
             @NotNull SoundLabel label,
-            @Min(0) @Max(100) Integer confidence
+            @Min(0) @Max(100) Long confidence
     ) {}
 }

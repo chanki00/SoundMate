@@ -3,7 +3,9 @@ package com.joyong.soundmate.domain.sound.service;
 import com.joyong.soundmate.domain.sound.dto.request.SoundDataIngestRequest;
 import com.joyong.soundmate.domain.sound.entity.SoundData;
 import com.joyong.soundmate.domain.sound.repository.SoundDataRepository;
+import com.joyong.soundmate.domain.room.entity.Apt;
 import com.joyong.soundmate.domain.room.entity.Room;
+import com.joyong.soundmate.domain.room.repository.AptRepository;
 import com.joyong.soundmate.domain.room.repository.RoomRepository;
 import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
@@ -34,12 +36,18 @@ class SoundIngestionServiceTest {
     @Autowired
     private RoomRepository roomRepository;
 
+    @Autowired
+    private AptRepository aptRepository;
+
     @Test
     void saveNoiseEvent_persistsEntityWhenThresholdReached() {
+        Apt apt = aptRepository.save(Apt.builder().build());
+
         Room room = roomRepository.save(Room.builder()
                 .label("101호")
-                .floor(1)
-                .stack(1)
+                .floor(1L)
+                .stack(1L)
+                .apartment(apt)
                 .build());
 
         LocalDateTime now = LocalDateTime.now();
@@ -47,9 +55,9 @@ class SoundIngestionServiceTest {
                 room.getId(),
                 now.minusMinutes(10),
                 now,
-                101,
-                105,
-                110
+                101L,
+                105L,
+                110L
         );
 
         log.info("Running persistence test with request={}", request);
@@ -77,9 +85,9 @@ class SoundIngestionServiceTest {
                 1L,
                 now.minusMinutes(5),
                 now,
-                90,
-                80,
-                95
+                90L,
+                80L,
+                95L
         );
 
         log.info("Validating threshold check with request={}", request);
