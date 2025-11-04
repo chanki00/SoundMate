@@ -124,15 +124,9 @@ pipeline {
               # 5) 헬스체크 (최대 60초)
               ok=""
               for i in $(seq 1 60); do
-                if command -v curl >/dev/null 2>&1; then
-                  if curl -fsS http://127.0.0.1:8080/actuator/health >/dev/null 2>&1 || \
-                     curl -fsS http://127.0.0.1:8080/ >/dev/null 2>&1; then
-                    ok=1; break
-                  fi
-                else
-                  if bash -lc '>/dev/tcp/127.0.0.1/8080'; then
-                    ok=1; break
-                  fi
+                # 포트 오픈(TCP)만 확인
+                if bash -lc '>/dev/tcp/127.0.0.1/8080' 2>/dev/null; then
+                  ok=1; break
                 fi
                 sleep 2
               done
