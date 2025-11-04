@@ -116,10 +116,20 @@ pipeline {
       }
       post {
         failure {
-          echo "⚠️ Deploy failed. Rolling back..."
+          echo "⚠️ Deploy failed. Printing logs and rolling back..."
           sh '''
-            docker rm -f soundmate || true
-            docker run -d --name soundmate -p 8080:8080 --restart=always soundmate-backup:prev || true
+            # 실패 원인 파악용 로그
+            docker logs --tail=200 soundmate || true
+
+            # 이전 이미지로 롤백
+            PREV_IMAGE=$(cat prev-image.txt 2>/dev/null || true)
+            if [ -n "$PREV_IMAGE" ]; then
+              echo "Rollback to $PREV_IMAGE"
+              docker rm -f soundmate || true
+              docker run -d --name soundmate -p 8080:8080 --restart=always "$PREV_IMAGE" || true
+            else
+              echo "No previous image recorded. Nothing to roll back to."
+            fi
           '''
         }
       }
