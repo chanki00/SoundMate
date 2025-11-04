@@ -1,4 +1,4 @@
-package com.joyong.soundmate.domain.alarm.application;
+package com.joyong.soundmate.domain.alarm.service;
 
 import com.joyong.soundmate.domain.alarm.application.event.AlarmCreatedEvent;
 import com.joyong.soundmate.domain.alarm.entity.Alarm;
