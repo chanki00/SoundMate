@@ -16,7 +16,7 @@ public class Sting {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "string_list_id")
+    @Column(name = "sting_list_id")
     private Long id;
 
     /** 찔림을 당한 세대 (소음 발생 세대) */
