@@ -167,23 +167,35 @@ pipeline {
               echo "⚠️ Deploy failed. Printing logs and rolling back..."
               docker logs --tail=200 soundmate || true
 
-              PREV_IMAGE="$(cat prev-image.txt || true)"
+              PREV_IMAGE="$(cat prev-image.txt 2>/dev/null || true)"
               if [ -n "$PREV_IMAGE" ]; then
                 echo "🔁 Rolling back to $PREV_IMAGE"
+
+                # 네트워크 보장 및 DB 컨테이너 연결 보정(있으면 통과)
+                docker network inspect app-net >/dev/null 2>&1 || docker network create app-net
+                docker network connect app-net postgres 2>/dev/null || true
+
                 docker rm -f soundmate || true
-                docker run -d --name soundmate -p 8080:8080 \
+                docker run -d --name soundmate \
+                  --network app-net \
+                  -p 8080:8080 \
                   -v /keys:/keys:ro \
                   -e FIREBASE_CONFIG_PATH="${FIREBASE_CONFIG_PATH:-/keys/soundmate-firebase-key.json}" \
+                  -e SPRING_DATASOURCE_URL="${DB_URL:-jdbc:postgresql://postgres:5432/soundmate}" \
+                  -e SPRING_DATASOURCE_USERNAME="$DB_USERNAME" \
+                  -e SPRING_DATASOURCE_PASSWORD="$DB_PASSWORD" \
                   -e GMS_KEY="$GMS_KEY" \
-                  -e DB_USERNAME="$DB_USERNAME" \
-                  -e DB_PASSWORD="$DB_PASSWORD" \
                   --restart=always \
                   "$PREV_IMAGE" || true
 
-                # 롤백 후 간단 헬스체크
+                # 롤백 후 간단 헬스체크 (최대 ~60초)
                 if command -v curl >/dev/null 2>&1; then
-                  if curl -fsS http://127.0.0.1:8080/actuator/health >/dev/null 2>&1 || \
-                    curl -fsS http://127.0.0.1:8080/ >/dev/null 2>&1; then
+                  ok=""
+                  for i in $(seq 1 30); do
+                    curl -fsS http://127.0.0.1:8080/actuator/health >/dev/null 2>&1 && { ok=1; break; }
+                    sleep 2
+                  done
+                  if [ -n "$ok" ]; then
                     echo "✅ Rolled back successfully."
                   else
                     echo "❗ Rolled back but healthcheck still failing."
@@ -202,6 +214,7 @@ pipeline {
           '''
         }
       }
+
     }
   }
 
