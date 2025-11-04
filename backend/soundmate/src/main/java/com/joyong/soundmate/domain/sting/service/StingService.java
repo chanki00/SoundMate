@@ -12,8 +12,10 @@ import com.joyong.soundmate.domain.sting.dto.response.StingResponse;
 import com.joyong.soundmate.domain.sting.dto.response.StingWarningResponse;
 import com.joyong.soundmate.domain.sting.entity.Sting;
 import com.joyong.soundmate.domain.sting.enums.StingStatus;
+import com.joyong.soundmate.domain.sting.event.StingCreatedEvent;
 import com.joyong.soundmate.domain.sting.repository.StingRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,6 +37,7 @@ public class StingService {
     private final ManagerRepository managerRepository;
     private final ManagerReportRepository managerReportRepository;
 
+    private final ApplicationEventPublisher eventPublisher;
     @Transactional
     public List<StingResponse> createAll(List<StingCreateRequest> requests) {
         // 1) 필요한 room을 한 번에 로드(존재 검증)
@@ -65,13 +68,16 @@ public class StingService {
                 ).toList()
         );
 
-        // 3) 트랜잭션 안에서 DTO로 매핑(프록시 초기화 안전)
+        // 3) 🔔 알림: 트랜잭션 커밋 후 alarm 모듈이 처리하도록 이벤트 발행
+        eventPublisher.publishEvent(new StingCreatedEvent(saved));
+
+        // 4) 응답 DTO 매핑
         return saved.stream().map(s -> new StingResponse(
                 s.getId(),
                 s.getVictimRoom().getId(),
                 s.getVictimRoom().getLabel(),
-                s.getStingerRoom().getId(),
-                s.getStingerRoom().getLabel(),
+                s.getStingerRoom() != null ? s.getStingerRoom().getId() : null,
+                s.getStingerRoom() != null ? s.getStingerRoom().getLabel() : null,
                 s.getAvgDb(),
                 s.getMaxDb(),
                 s.getNoiseType(),

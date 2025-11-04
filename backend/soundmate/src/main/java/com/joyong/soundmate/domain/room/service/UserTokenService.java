@@ -82,5 +82,25 @@ public class UserTokenService {
             }
         }
         throw new IllegalStateException("Failed to generate unique registration code");
+@Service
+@RequiredArgsConstructor
+public class UserTokenService {
+    private final UserTokenRepository repo;
+    private final RoomRepository roomRepository;
+
+    @Transactional
+    public void register(Long roomId, TokenType tokenType, String token) {
+        if (repo.existsByRoom_IdAndTokenTypeAndToken(roomId, tokenType, token)) return;
+        Room roomRef = roomRepository.getReferenceById(roomId); // 프록시 참조로 insert 성능 OK
+        repo.save(UserToken.builder()
+                .room(roomRef)
+                .tokenType(tokenType) // FIREBASE
+                .token(token)
+                .build());
+    }
+
+    @Transactional
+    public void unregister(String token) {
+        repo.deleteByToken(token);
     }
 }
