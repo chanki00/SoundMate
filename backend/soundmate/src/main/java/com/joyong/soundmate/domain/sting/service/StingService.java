@@ -1,9 +1,15 @@
 package com.joyong.soundmate.domain.sting.service;
 
+import com.joyong.soundmate.domain.manager.entity.Manager;
+import com.joyong.soundmate.domain.manager.entity.ManagerReport;
+import com.joyong.soundmate.domain.manager.repository.ManagerReportRepository;
+import com.joyong.soundmate.domain.manager.repository.ManagerRepository;
 import com.joyong.soundmate.domain.room.entity.Room;
 import com.joyong.soundmate.domain.room.repository.RoomRepository;
 import com.joyong.soundmate.domain.sting.dto.request.StingCreateRequest;
+import com.joyong.soundmate.domain.sting.dto.request.StingWarningRequest;
 import com.joyong.soundmate.domain.sting.dto.response.StingResponse;
+import com.joyong.soundmate.domain.sting.dto.response.StingWarningResponse;
 import com.joyong.soundmate.domain.sting.entity.Sting;
 import com.joyong.soundmate.domain.sting.enums.StingStatus;
 import com.joyong.soundmate.domain.sting.repository.StingRepository;
@@ -26,6 +32,8 @@ import static java.util.stream.Collectors.toSet;
 public class StingService {
     private final StingRepository stingRepository;
     private final RoomRepository roomRepository;
+    private final ManagerRepository managerRepository;
+    private final ManagerReportRepository managerReportRepository;
 
     @Transactional
     public List<StingResponse> createAll(List<StingCreateRequest> requests) {
@@ -70,5 +78,53 @@ public class StingService {
                 s.getStatus().name(),
                 s.getCreatedAt()
         )).toList();
+    }
+
+    @Transactional
+    public StingWarningResponse createWarning(StingWarningRequest request) {
+        Room victimRoom = roomRepository.findById(request.victimRoomId())
+                .orElseThrow(() -> new IllegalArgumentException("Victim room not found: id=" + request.victimRoomId()));
+
+        Room stingerRoom = null;
+        if (request.stingerRoomId() != null) {
+            stingerRoom = roomRepository.findById(request.stingerRoomId())
+                    .orElseThrow(() -> new IllegalArgumentException("Stinger room not found: id=" + request.stingerRoomId()));
+        }
+
+        Sting sting = stingRepository.save(Sting.builder()
+                .victimRoom(victimRoom)
+                .stingerRoom(stingerRoom)
+                .avgDb(request.avgDb())
+                .maxDb(request.maxDb())
+                .noiseType(request.noiseType())
+                .createdAt(LocalDateTime.now())
+                .status(StingStatus.WARNING)
+                .build());
+
+        Manager manager = managerRepository.findByAptId(victimRoom.getApartment().getId())
+                .orElseThrow(() -> new IllegalArgumentException("Manager not found for apt: id=" + victimRoom.getApartment().getId()));
+
+        if (managerReportRepository.existsBySting(sting)) {
+            throw new IllegalStateException("Manager report already exists for sting: id=" + sting.getId());
+        }
+
+        ManagerReport managerReport = managerReportRepository.save(ManagerReport.builder()
+                .manager(manager)
+                .sting(sting)
+                .build());
+
+        return new StingWarningResponse(
+                managerReport.getId(),
+                sting.getId(),
+                manager.getId(),
+                victimRoom.getId(),
+                victimRoom.getLabel(),
+                stingerRoom != null ? stingerRoom.getId() : null,
+                sting.getNoiseType(),
+                sting.getAvgDb(),
+                sting.getMaxDb(),
+                sting.getStatus().name(),
+                sting.getCreatedAt()
+        );
     }
 }
