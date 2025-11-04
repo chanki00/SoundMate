@@ -17,7 +17,9 @@ pipeline {
 
   stages {
     stage('Checkout') {
-      steps { checkout scm }
+      steps {
+        checkout scm
+      }
     }
 
     stage('Build JAR') {
@@ -117,9 +119,6 @@ pipeline {
               docker rm -f soundmate || true
 
               # 4) 재기동
-              #    - 반드시 app-net에 붙이고
-              #    - Spring이 인식하는 키( SPRING_DATASOURCE_* )로 DB 자격증명 전달
-              #    - Firebase 키 경로가 로컬 /keys에 있다는 가정으로 read-only 마운트 추가
               docker run -d --name soundmate \
                 --network app-net \
                 -p 8080:8080 \
@@ -137,7 +136,7 @@ pipeline {
               for i in $(seq 1 60); do
                 if command -v curl >/dev/null 2>&1; then
                   if curl -fsS http://127.0.0.1:8080/actuator/health >/dev/null 2>&1 || \
-                    curl -fsS http://127.0.0.1:8080/ >/dev/null 2>&1; then
+                     curl -fsS http://127.0.0.1:8080/ >/dev/null 2>&1; then
                     ok=1; break
                   fi
                 else
@@ -215,9 +214,14 @@ pipeline {
         }
       }
     }
+  }
 
   post {
-    success { echo "✅ Build, Push & Deploy SUCCESS: $FULL_IMAGE:$TAG (and $LATEST_TAG)" }
-    failure { echo "❌ Pipeline FAILED" }
+    success {
+      echo "✅ Build, Push & Deploy SUCCESS: $FULL_IMAGE:$TAG (and $LATEST_TAG)"
+    }
+    failure {
+      echo "❌ Pipeline FAILED"
+    }
   }
 }
