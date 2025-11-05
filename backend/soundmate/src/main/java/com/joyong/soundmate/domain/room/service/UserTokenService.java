@@ -27,7 +27,7 @@ public class UserTokenService {
     private final RandomCodeGenerator randomCodeGenerator;
     private final Clock clock;
 
-    // 8자리 숫자 코드, 3분 만료 정책을 고정값으로 사용한다.
+    // 등록 코드는 8자리 숫자, 만료 시간은 3분으로 고정한다.
     private static final int REGISTRATION_CODE_LENGTH = 8;
     private static final long REGISTRATION_TTL_SECONDS = 180L;
 
@@ -71,6 +71,22 @@ public class UserTokenService {
         userToken.consumeRegistrationToken(request.registrationCode(), request.deviceToken(), clock);
     }
 
+    public void register(Long roomId, TokenType tokenType, String deviceToken) {
+        if (userTokenRepository.existsByRoom_IdAndTokenTypeAndDeviceToken(roomId, tokenType, deviceToken)) {
+            return;
+        }
+        Room roomRef = roomRepository.getReferenceById(roomId);
+        userTokenRepository.save(UserToken.builder()
+                .room(roomRef)
+                .tokenType(tokenType)
+                .deviceToken(deviceToken)
+                .build());
+    }
+
+    public void unregister(String deviceToken) {
+        userTokenRepository.deleteByDeviceToken(deviceToken);
+    }
+
     private String generateUniqueCode() {
         for (int attempts = 0; attempts < 20; attempts++) {
             String candidate = randomCodeGenerator.generateNumericCode(REGISTRATION_CODE_LENGTH);
@@ -82,25 +98,5 @@ public class UserTokenService {
             }
         }
         throw new IllegalStateException("Failed to generate unique registration code");
-@Service
-@RequiredArgsConstructor
-public class UserTokenService {
-    private final UserTokenRepository repo;
-    private final RoomRepository roomRepository;
-
-    @Transactional
-    public void register(Long roomId, TokenType tokenType, String token) {
-        if (repo.existsByRoom_IdAndTokenTypeAndToken(roomId, tokenType, token)) return;
-        Room roomRef = roomRepository.getReferenceById(roomId); // 프록시 참조로 insert 성능 OK
-        repo.save(UserToken.builder()
-                .room(roomRef)
-                .tokenType(tokenType) // FIREBASE
-                .token(token)
-                .build());
-    }
-
-    @Transactional
-    public void unregister(String token) {
-        repo.deleteByToken(token);
     }
 }
