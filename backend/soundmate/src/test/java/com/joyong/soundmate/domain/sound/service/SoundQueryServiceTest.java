@@ -70,7 +70,7 @@ class SoundQueryServiceTest {
                 .build();
         recentEvent.addType(SoundType.builder()
                 .label(SoundLabel.HAMMER)
-                .confidence(80L)
+                .confidence(80.0)
                 .build());
         recentEvent = soundDataRepository.save(recentEvent);
         log.info("Saved recentEvent id={} start={} end={} avgDb={} maxDb={}",
