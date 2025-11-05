@@ -1,7 +1,9 @@
 package com.joyong.soundmate.domain.sting.controller;
 
 import com.joyong.soundmate.domain.sting.dto.request.StingCreateRequest;
+import com.joyong.soundmate.domain.sting.dto.request.StingWarningRequest;
 import com.joyong.soundmate.domain.sting.dto.response.StingResponse;
+import com.joyong.soundmate.domain.sting.dto.response.StingWarningResponse;
 import com.joyong.soundmate.domain.sting.entity.Sting;
 import com.joyong.soundmate.domain.sting.service.StingService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -13,7 +15,7 @@ import java.util.List;
 
 @Tag(name = "NoiseSting", description = "찌르기 등록 API")
 @RestController
-@RequestMapping("/api/noise")
+@RequestMapping({"/api/noise", "/api/sting"})
 @RequiredArgsConstructor
 public class StingController {
 
@@ -23,5 +25,11 @@ public class StingController {
     @PostMapping("/sting")
     public List<StingResponse> createAll(@RequestBody List<StingCreateRequest> requests) {
         return stingService.createAll(requests);
+    }
+
+    @Operation(summary = "경고 스팅 생성", description = "status가 WARNING인 찌르기를 생성하고 관리자 신고 목록에 추가합니다.")
+    @PostMapping("/warning")
+    public StingWarningResponse createWarning(@RequestBody StingWarningRequest request) {
+        return stingService.createWarning(request);
     }
 }

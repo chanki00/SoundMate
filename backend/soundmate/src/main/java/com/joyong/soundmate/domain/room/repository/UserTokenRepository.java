@@ -5,13 +5,20 @@ import com.joyong.soundmate.domain.room.enums.TokenType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
 public interface UserTokenRepository extends JpaRepository<UserToken, Long> {
 
-//    List<UserToken> findByRoom_IdAndTokenType(Long roomId, TokenType tokenType);
+    Optional<UserToken> findByRegistrationCodeAndTokenTypeAndRegistrationConsumedAtIsNull(
+            String registrationCode,
+            TokenType tokenType
+    );
 
+    List<UserToken> findAllByRegistrationExpiresAtBefore(LocalDateTime threshold);
+
+    Optional<UserToken> findFirstByRoom_IdAndTokenTypeAndRegistrationConsumedAtIsNull(Long roomId, TokenType tokenType);
     boolean existsByRoom_IdAndTokenTypeAndToken(Long roomId, TokenType tokenType, String token);
 
     // 발송용: roomId + tokenType 로 "문자열 토큰"만 바로 꺼내기
