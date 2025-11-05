@@ -19,13 +19,13 @@ public interface UserTokenRepository extends JpaRepository<UserToken, Long> {
     List<UserToken> findAllByRegistrationExpiresAtBefore(LocalDateTime threshold);
 
     Optional<UserToken> findFirstByRoom_IdAndTokenTypeAndRegistrationConsumedAtIsNull(Long roomId, TokenType tokenType);
-    boolean existsByRoom_IdAndTokenTypeAndToken(Long roomId, TokenType tokenType, String token);
+    boolean existsByRoom_IdAndTokenTypeAndDeviceToken(Long roomId, TokenType tokenType, String deviceToken);
 
     // 발송용: roomId + tokenType 로 "문자열 토큰"만 바로 꺼내기
-    @Query("select ut.token from UserToken ut where ut.room.id = :roomId and ut.tokenType = :tokenType")
+    @Query("select ut.deviceToken from UserToken ut where ut.room.id = :roomId and ut.tokenType = :tokenType")
     List<String> findTokensByRoomIdAndType(Long roomId, TokenType tokenType);
 
     // 정리/조회용
-    Optional<UserToken> findByToken(String token);
-    void deleteByToken(String token);
+    Optional<UserToken> findByDeviceToken(String deviceToken);
+    void deleteByDeviceToken(String deviceToken);
 }
