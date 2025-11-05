@@ -113,7 +113,7 @@ class NoiseRankingServiceTest {
                         sd.getAvgdB(),
                         sd.getMaxdB(),
                         sd.getTypes().stream()
-                                .map(st -> "%s:%d".formatted(st.getLabel(), st.getConfidence()))
+                                .map(st -> "%s:%.2f".formatted(st.getLabel(), st.getConfidence()))
                                 .toList()
                 ));
 
@@ -246,7 +246,7 @@ class NoiseRankingServiceTest {
         return soundDataRepository.save(data);
     }
 
-    private SoundType type(SoundLabel label, long confidence) {
+    private SoundType type(SoundLabel label, double confidence) {
         return SoundType.builder()
                 .label(label)
                 .confidence(confidence)
