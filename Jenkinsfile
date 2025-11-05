@@ -88,7 +88,8 @@ pipeline {
             string(credentialsId: 'GMS_KEY',              variable: 'GMS_KEY'),
             string(credentialsId: 'DB_USER_NAME',         variable: 'DB_USERNAME'),
             string(credentialsId: 'DB_PASSWORD',          variable: 'DB_PASSWORD'),
-            string(credentialsId: 'FIREBASE_CONFIG_PATH', variable: 'FIREBASE_CONFIG_PATH')
+            string(credentialsId: 'FIREBASE_CONFIG_PATH', variable: 'FIREBASE_CONFIG_PATH'),
+            string(credentialsId: 'APP_REGISTRATION_JWT_SECRET',  variable: 'APP_REGISTRATION_JWT_SECRET')
           ]) {
             sh '''
               set -Eeuo pipefail
@@ -119,7 +120,7 @@ pipeline {
               docker rm -f soundmate || true
 
               # 4) 재기동
-              docker run -d --name soundmate --network app-net -p 8080:8080 -v /keys:/keys:ro -e FIREBASE_CONFIG_PATH="/keys/serviceAccount.json" -e GOOGLE_APPLICATION_CREDENTIALS="/keys/serviceAccount.json" -e SPRING_DATASOURCE_URL="jdbc:postgresql://postgres:5432/soundmate" -e SPRING_DATASOURCE_USERNAME="$DB_USERNAME" -e SPRING_DATASOURCE_PASSWORD="$DB_PASSWORD" -e GMS_KEY="$GMS_KEY" --restart=always "$NEW_IMAGE"
+              docker run -d --name soundmate --network app-net -p 8080:8080 -v /keys:/keys:ro -e FIREBASE_CONFIG_PATH="/keys/serviceAccount.json" -e GOOGLE_APPLICATION_CREDENTIALS="/keys/serviceAccount.json" -e SPRING_DATASOURCE_URL="jdbc:postgresql://postgres:5432/soundmate" -e SPRING_DATASOURCE_USERNAME="$DB_USERNAME" -e SPRING_DATASOURCE_PASSWORD="$DB_PASSWORD" -e GMS_KEY="$GMS_KEY" -e APP_REGISTRATION_JWT_SECRET="$APP_REGISTRATION_JWT_SECRET" --restart=always "$NEW_IMAGE"
 
               # 5) 헬스체크 (최대 60초)
               ok=""
@@ -147,7 +148,9 @@ pipeline {
             string(credentialsId: 'GMS_KEY',              variable: 'GMS_KEY'),
             string(credentialsId: 'DB_USER_NAME',         variable: 'DB_USERNAME'),
             string(credentialsId: 'DB_PASSWORD',          variable: 'DB_PASSWORD'),
-            string(credentialsId: 'FIREBASE_CONFIG_PATH', variable: 'FIREBASE_CONFIG_PATH')
+            string(credentialsId: 'FIREBASE_CONFIG_PATH', variable: 'FIREBASE_CONFIG_PATH'),
+            string(credentialsId: 'APP_REGISTRATION_JWT_SECRET',  variable: 'APP_REGISTRATION_JWT_SECRET')
+
           ]) {
             sh '''
               set -Eeuo pipefail
@@ -171,6 +174,7 @@ pipeline {
                   -e SPRING_DATASOURCE_USERNAME="$DB_USERNAME" \
                   -e SPRING_DATASOURCE_PASSWORD="$DB_PASSWORD" \
                   -e GMS_KEY="$GMS_KEY" \
+                  -e APP_REGISTRATION_JWT_SECRET="$APP_REGISTRATION_JWT_SECRET" \
                   --restart=always \
                   "$PREV_IMAGE" || true
 
