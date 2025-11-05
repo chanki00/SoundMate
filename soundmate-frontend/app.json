@@ -40,8 +40,9 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "a491319e-3252-4254-8bdd-d3df1c212d29"
+        "projectId": "20472a9a-69ba-4e8a-82d8-9fc68bc614a1"
       }
-    }
+    },
+    "owner": "yunjeong_11"
   }
 }
