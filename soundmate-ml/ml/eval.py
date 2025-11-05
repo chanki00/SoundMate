@@ -5,6 +5,7 @@ from pathlib import Path
 import numpy as np
 import tensorflow as tf
 from sklearn.metrics import classification_report, confusion_matrix
+from learn import collect_segments_for_split
 import matplotlib.pyplot as plt
 import matplotlib.font_manager as fm
 
@@ -13,28 +14,6 @@ plt.rcParams['font.family'] = 'NanumGothic'  # 또는 'Malgun Gothic', 'AppleGot
 
 # 음수 기호 깨짐 방지
 plt.rcParams['axes.unicode_minus'] = False
-
-# 선택 의존성: 없으면 시각화만 건너뜀
-try:
-    import pandas as pd
-except Exception:
-    pd = None
-
-try:
-    import matplotlib.pyplot as plt
-    import seaborn as sns
-except Exception:
-    plt = None
-    sns = None
-
-# ✅ 학습 코드의 수집 함수 재사용
-#   - 학습 파일명을 learn_normal.py로 저장했다면 아래 임포트를 우선 사용
-#   - 그렇지 않으면 learn.py에서 가져오도록 폴백
-try:
-    from learn_normal import collect_segments_for_split
-except Exception:
-    from learn import collect_segments_for_split
-
 
 # ==============================
 # 폴더 자동 탐색 유틸
@@ -45,7 +24,6 @@ def load_latest_run_dir(base="saved_model_normal"):
     latest = runs[-1]
     print(f"[Auto] 가장 최근 학습 결과 선택됨 → {latest.name}")
     return latest
-
 
 def load_labels(run_dir: Path):
     labels_path = run_dir / "labels.txt"
@@ -59,7 +37,7 @@ def load_labels(run_dir: Path):
 
 
 # ==============================
-# 시각화 (가능할 때만)
+# 시각화
 # ==============================
 def plot_confusion_matrix(cm, labels, out_path: Path):
     if plt is None or sns is None:
@@ -83,8 +61,7 @@ def plot_confusion_matrix(cm, labels, out_path: Path):
 def evaluate_model(run_dir: Path):
     print(f"\n[+] 평가 시작: {run_dir}")
 
-    # ✅ 이 학습 코드 산출물: yamnet_head_segment.h5 (best 모델은 없음)
-    model_path = run_dir / "yamnet_head_segment.h5"
+    model_path = run_dir / "best_val_loss.h5"
     assert model_path.exists(), f"[!] 모델 파일이 없습니다: {model_path}"
 
     # Validation 임베딩 수집 (학습과 동일 파이프라인)

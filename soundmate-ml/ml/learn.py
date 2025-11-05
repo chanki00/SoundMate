@@ -117,10 +117,17 @@ def json_to_wav_path(json_path: Path, label_root: Path, raw_root: Path,
 # 2) 오디오/세그먼트 유틸
 # ==============================
 def load_audio_16k(path: Path) -> np.ndarray:
+    """
+    YAMNet 규격에 맞춰 16kHz 모노로 로드
+    """
     y, _ = librosa.load(str(path), sr=SR, mono=True)
     return y.astype(np.float32)
 
 def slice_wave(y: np.ndarray, st: float, ed: float) -> Optional[np.ndarray]:
+    """
+    json에 적힌 startTime, endTime을 기준으로 오디오 자르기
+    MIN_DUR, MAX_DUR 범위 초과시 자르기 -> 너무 길면 노이즈를 학습할 수 있음
+    """
     dur = float(ed - st)
     if dur < MIN_DUR:
         return None
@@ -136,6 +143,10 @@ def slice_wave(y: np.ndarray, st: float, ed: float) -> Optional[np.ndarray]:
 # 3) split별: JSON 구간 → YAMNet 임베딩
 # ==============================
 def collect_segments_for_split(split: str):
+    """
+    학습을위한 데이터셋 전처리
+    json 파일에 따라 오디오 임베딩 벡터(1024) 생성 및 라벨 매핑
+    """
     raw_root, label_root, label_prefix, source_prefix = split_paths(split)
 
     print(f"[dbg] {split} RAW_ROOT   = {raw_root} (exists={raw_root.exists()})")
@@ -151,14 +162,14 @@ def collect_segments_for_split(split: str):
         _, embeds, _ = yamnet(tf.convert_to_tensor(seg, tf.float32))
         return tf.reduce_mean(embeds, axis=0).numpy()  # (1024,)
 
-    X, y_names = [], []
-    log_rows: List[List[str]] = []
+    X, y_names = [], [] # X: 오디오 임베딩 벡터 데이터, y_names: 각 벡터의 라벨 이름
+    log_rows: List[List[str]] = [] # log_rows: 로그 데이터
 
     iterator = json_files
     if tqdm is not None:
         iterator = tqdm(json_files, desc=f"{split} JSON", unit="json")
 
-    for jf in json_files:
+    for jf in iterator:
         wav_path, match_status, reason = json_to_wav_path(
             jf, label_root, raw_root, label_prefix, source_prefix
         )
@@ -180,6 +191,7 @@ def collect_segments_for_split(split: str):
             log_rows.append([str(jf), str(wav_path), "skip", f"json_load_fail:{e}", "", "", ""])
             continue
 
+        # json 파일의 annotation 부분 추출
         anns = data.get("annotation", [])
         if not anns:
             log_rows.append([str(jf), str(wav_path), "skip", "no_annotation", "", "", ""])
@@ -197,6 +209,7 @@ def collect_segments_for_split(split: str):
                 log_rows.append([str(jf), str(wav_path), "skip_seg", "length_filter", label, f"{st}", f"{ed}"])
                 continue
 
+            # 오디오 임베딩 벡터 생성
             emb = to_embed(seg)
             X.append(emb)
             y_names.append(label)
@@ -230,11 +243,12 @@ def train():
     X_val, ynames_val, log_val = collect_segments_for_split("Validation")
     print(f"[+] (Validation) 세그먼트 수: {len(X_val)}")
 
-    # 라벨 매핑
+    # 라벨 인덱스 (Training 기준)
     labels = sorted(set(ynames_tr))
     lab2id = {n: i for i, n in enumerate(labels)}
     y_tr = np.array([lab2id[n] for n in ynames_tr], dtype=np.int64)
 
+    # Validation 라벨 정리 (훈련에 없는 라벨은 스킵)
     X_val_kept, y_val_kept, skipped_val = [], [], 0
     for n, emb in zip(ynames_val, X_val):
         if n in lab2id:
@@ -257,6 +271,7 @@ def train():
         for i, n in enumerate(labels):
             f.write(f"{i}\t{n}\n")
 
+    # 빈 데이터 방지
     if X_tr.shape[0] == 0 or X_val.shape[0] == 0:
         print("[!] 학습/검증에 사용할 샘플이 부족합니다. 데이터/매칭 로그를 확인하세요.")
         return
@@ -299,7 +314,7 @@ def train():
 
     print("[+] 저장 완료:")
     print("   -", out / "yamnet_head_segment.h5")      # 마지막 epoch 기준
-    print("   -", out / "best_val_loss.h5")            # ✅ 가장 좋은 val_loss 가중치
+    print("   -", out / "best_val_loss.h5")            # 가장 좋은 val_loss 가중치
     print("   -", out / "labels.txt")
     print("   -", out / "train_log.csv")
     print("   -", out / "train_match_log.csv")
