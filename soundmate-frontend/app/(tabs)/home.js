@@ -1,32 +1,35 @@
 // app/(tabs)/home.js
-import React from 'react';
-import { View, Image, StyleSheet, Pressable, useWindowDimensions } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { Text } from '../../components/Themed';
+import React from 'react';
+import { Image, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import NavBar from '../../components/NavBar';
-
+import { Text } from '../../components/Themed';
 
 // ⬇️ 로고 경로 선택: 실제 위치에 맞춰 하나로 바꿔주세요.
 // const LOGO = require('../../images/logo_white.png');            // 예: /images 폴더에 있을 때
-const LOGO = require('../../assets/images/logo_white.png');        // 예: /assets/images 폴더에 있을 때
-; 
-
+const LOGO = require('../../assets/images/logo_white.png'); // 예: /assets/images 폴더에 있을 때
 export default function Home() {
-  const { width } = useWindowDimensions();
-  const isWide = width >= 720;
-  const logoW = Math.min(width * (isWide ? 0.42 : 0.68), 540); // 화면폭 기준 가변
-  const logoRatio = 2.2; // 가로:세로 비율(대략)
+  const { width, height } = useWindowDimensions();
+  const isWide = width >= 420; // 갤럭시 탭 (태블릿)
+  const isS10 = width < 420; // 갤럭시 S10 (모바일) - 420px 미만
+  // 갤럭시 S10: 로고 크기를 240*200으로 고정
+  // 갤럭시 탭: 기존 반응형 크기 유지
+  const logoW = isS10 ? 240 : Math.min(width * 0.32, 400);
+  const logoH = isS10 ? 200 : undefined; // S10일 때만 높이 지정
+  const logoRatio = isS10 ? undefined : 2.2; // S10은 width/height 직접 지정, 탭은 aspectRatio 사용
 
   return (
     <LinearGradient
       colors={['#F77735', '#E4A148']}
-      start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
       style={styles.gradient}
     >
       {/* 상단 NavBar (화이트 모드) */}
-      <View style={{ paddingTop: 8 }}>
+      {/* 갤럭시 S10일 때만 네비게이션 바 위치 15px 아래로 */}
+      <View style={{ paddingTop: isS10 ? 19 : 4 }}>
         <NavBar
           title="101 호"
           showBottomBorder={false}
@@ -42,10 +45,16 @@ export default function Home() {
         <View style={[styles.left, isWide ? styles.leftWide : styles.leftNarrow]}>
           <Image
             source={LOGO}
-            style={[styles.logo, { width: logoW, aspectRatio: logoRatio }]}  // 가로:세로 비율 유지
+            style={[
+              // 갤럭시 S10: 120*100 고정 크기
+              // 갤럭시 탭: width와 aspectRatio 사용
+              isS10 ? { width: logoW, height: logoH } : { width: logoW, aspectRatio: logoRatio },
+              isS10 ? { marginBottom: -8, marginTop: -8 } : { marginBottom: -12, marginTop: -12 },
+            ]} // 갤럭시 S10일 때만 여백 조정
             resizeMode="contain"
           />
-          <View style={{ height: 16 }} />
+          {/* 갤럭시 S10 기준: 로고와 텍스트 간격 조정 */}
+          <View style={{ height: 12 }} />
           <Text style={styles.copyHeader}>더 나은 삶을 위해</Text>
           <Text style={styles.copyBody}>소음을 기록하고, 평화를 설계합니다.</Text>
         </View>
@@ -85,10 +94,18 @@ export default function Home() {
 /** ---------- 재사용 버튼 ---------- */
 function MenuButton({ icon, title, subtitle, onPress }) {
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.card, pressed && { opacity: 0.9 }]}>
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [styles.card, pressed && { opacity: 0.9 }]}
+    >
       <View style={styles.cardInner}>
         <View style={styles.iconCircle}>
-          <MaterialCommunityIcons name={icon} size={28} color="#FFFFFF" style={{ tintColor: '#FFFFFF' }} />
+          <MaterialCommunityIcons
+            name={icon}
+            size={28}
+            color="#FFFFFF"
+            style={{ tintColor: '#FFFFFF' }}
+          />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.cardTitle}>{title}</Text>
@@ -101,7 +118,8 @@ function MenuButton({ icon, title, subtitle, onPress }) {
 
 /** ---------- 스타일 ---------- */
 const styles = StyleSheet.create({
-  gradient: { flex: 1, paddingHorizontal: 20, paddingBottom: 24 },
+  // 갤럭시 S10 기준: 하단 패딩 조정 (탭바와 겹치지 않도록)
+  gradient: { flex: 1, paddingHorizontal: 20, paddingBottom: 20 },
 
   content: { flex: 1, gap: 24 },
   contentWide: { flexDirection: 'row', alignItems: 'center' },
@@ -118,7 +136,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingLeft: 24,   // 태블릿에서 살짝 여백
+    paddingLeft: 24, // 태블릿에서 살짝 여백
     paddingRight: 24,
     paddingTop: 0,
   },
@@ -127,11 +145,12 @@ const styles = StyleSheet.create({
   },
 
   // ✅ 로고는 사이즈를 동적으로 주므로 고정 크기 제거
-  logo: { marginBottom: -20, marginTop: -20 },
+  // 로고 세로 크기 축소: 갤럭시 S10일 때만 여백 조정
+  // logo 스타일은 동적으로 적용됨 (아래에서 처리)
 
-  // 텍스트 (로고 바로 아래)
-  copyHeader: { color: '#FFFFFF', fontSize: 22, fontWeight: '700', marginBottom: 6 },
-  copyBody: { color: '#FFFFFF', fontSize: 20, opacity: 0.95 },
+  // 텍스트 (로고 바로 아래) - 갤럭시 S10 기준: 폰트 크기 조정
+  copyHeader: { color: '#FFFFFF', fontSize: 20, fontWeight: '700', marginBottom: 4 },
+  copyBody: { color: '#FFFFFF', fontSize: 18, opacity: 0.95 },
 
   // 오른쪽 영역 기존 유지
   right: { gap: 14 },
@@ -151,7 +170,9 @@ const styles = StyleSheet.create({
   },
   cardInner: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   iconCircle: {
-    width: 52, height: 52, borderRadius: 26,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
     backgroundColor: '#F77735',
     alignItems: 'center',
     justifyContent: 'center',

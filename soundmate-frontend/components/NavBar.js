@@ -1,7 +1,7 @@
 // components/NavBar.js
-import React from 'react';
-import { StyleSheet, View, Image, Pressable } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import React from 'react';
+import { Image, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Badge, IconButton } from 'react-native-paper';
 import { Text } from './Themed';
 
@@ -25,15 +25,22 @@ export default function NavBar({
   bgColor = COLORS.bg,
 
   // ⬇️ 추가: 왼쪽 로고 관련 prop
-  leftLogoSource,            // 예: require('../../assets/images/logo_black.png')
-  onPressLeftLogo,           // 로고 눌렀을 때 (옵션)
-  leftLogoStyle,             // 개별 페이지에서 사이즈 조절하고 싶으면
+  leftLogoSource, // 예: require('../../assets/images/logo_black.png')
+  onPressLeftLogo, // 로고 눌렀을 때 (옵션)
+  leftLogoStyle, // 개별 페이지에서 사이즈 조절하고 싶으면
 }) {
+  const { width } = useWindowDimensions();
+  const isS10 = width < 420; // 갤럭시 S10 (모바일) - 420px 미만
+
   return (
     <View
       style={[
         styles.container,
-        { backgroundColor: bgColor },
+        {
+          backgroundColor: bgColor,
+          height: isS10 ? 52 : 56, // 갤럭시 S10일 때만 높이 52px
+          marginTop: isS10 ? 20 : 0, // 갤럭시 S10일 때만 상단 마진 20px 추가
+        },
         showBottomBorder && { borderBottomWidth: 1, borderBottomColor: COLORS.border },
       ]}
     >
@@ -77,7 +84,9 @@ function NavIcon({ name, onPress, count = 0, accessibilityLabel, iconColor }) {
   return (
     <View style={styles.iconWrap}>
       <IconButton
-        icon={({ size }) => <MaterialCommunityIcons name={name} size={size ?? 22} color={iconColor} />}
+        icon={({ size }) => (
+          <MaterialCommunityIcons name={name} size={size ?? 22} color={iconColor} />
+        )}
         size={26}
         onPress={onPress}
         accessibilityLabel={accessibilityLabel}
@@ -93,14 +102,14 @@ function NavIcon({ name, onPress, count = 0, accessibilityLabel, iconColor }) {
 
 const styles = StyleSheet.create({
   container: {
-    height: 56,
+    // 높이는 동적으로 적용됨 (isS10 조건에 따라)
     paddingHorizontal: 16,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between', // 좌: 로고 / 우: 타이틀+아이콘
   },
   leftWrap: {
-    minWidth: 80,             // 로고 없을 때도 레이아웃 안정화
+    minWidth: 80, // 로고 없을 때도 레이아웃 안정화
     justifyContent: 'center',
   },
   logo: {
