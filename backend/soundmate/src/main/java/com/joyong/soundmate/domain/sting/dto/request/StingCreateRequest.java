@@ -5,7 +5,7 @@ import jakarta.validation.constraints.NotNull;
 public record StingCreateRequest(
         @NotNull Long victimRoomId,
         @NotNull Long stingerRoomId,
-        @NotNull Integer avgDb,
-        @NotNull Integer maxDb,
+        @NotNull Long avgDb,
+        @NotNull Long maxDb,
         @NotNull String noiseType
 ) {}

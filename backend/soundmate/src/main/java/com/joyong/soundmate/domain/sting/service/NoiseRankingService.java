@@ -57,11 +57,19 @@ public class NoiseRankingService {
             Room src = roomRepository.findById(srcId)
                     .orElseThrow(() -> new IllegalArgumentException("Room not found: " + srcId));
 
-            int dFloor = src.getFloor() - me.getFloor();
-            int dStack = src.getStack() - me.getStack();
+            long srcFloor = Optional.ofNullable(src.getFloor()).orElse(0L);
+            long meFloor = Optional.ofNullable(me.getFloor()).orElse(0L);
+            long srcStack = Optional.ofNullable(src.getStack()).orElse(0L);
+            long meStack = Optional.ofNullable(me.getStack()).orElse(0L);
 
-            double baseDb = sd.getMaxdB() != null ? sd.getMaxdB()
-                    : sd.getAvgdB() != null ? sd.getAvgdB() : 0.0;
+            int dFloor = Math.toIntExact(srcFloor - meFloor);
+            int dStack = Math.toIntExact(srcStack - meStack);
+
+            double baseDb = Optional.ofNullable(sd.getMaxdB())
+                    .map(Long::doubleValue)
+                    .orElseGet(() -> Optional.ofNullable(sd.getAvgdB())
+                            .map(Long::doubleValue)
+                            .orElse(0.0));
 
             LocalTime t = Optional.ofNullable(sd.getStartedAt())
                     .map(LocalDateTime::toLocalTime)
@@ -77,10 +85,15 @@ public class NoiseRankingService {
 
             List<NoiseChip> chips = chipsFrom(sd.getTypes());
 
+            long avgDb = Optional.ofNullable(sd.getAvgdB())
+                    .orElse(Math.round(baseDb));
+            long maxDb = Optional.ofNullable(sd.getMaxdB())
+                    .orElse(Math.round(baseDb));
+
             Ranked r = new Ranked(
                     srcId,
-                    (int) Math.round(sd.getAvgdB() == null ? baseDb : sd.getAvgdB()),
-                    (int) Math.round(baseDb),
+                    avgDb,
+                    maxDb,
                     baseDb,
                     wDistance,
                     wTime,
@@ -139,7 +152,7 @@ public class NoiseRankingService {
         if (types == null || types.isEmpty()) return 1.0;
         // 신뢰도 가장 높은 1개만 사용 (원하면 가중 평균으로 바꿀 수 있음)
         SoundType best = types.stream()
-                .max(Comparator.comparingInt(st -> Optional.ofNullable(st.getConfidence()).orElse(0)))
+                .max(Comparator.comparingLong(st -> Optional.ofNullable(st.getConfidence()).orElse(0L)))
                 .orElse(null);
         SoundLabel label = best == null ? null : best.getLabel();
         return NoiseTypeWeights.weightOf(label);
@@ -150,11 +163,14 @@ public class NoiseRankingService {
         if (types == null || types.isEmpty()) return List.of();
         // confidence 합을 100%로 정규화, 상위 3개
         List<SoundType> sorted = types.stream()
-                .sorted(Comparator.comparingInt((SoundType st) -> Optional.ofNullable(st.getConfidence()).orElse(0)).reversed())
+                .sorted(Comparator.comparingLong(
+                        (SoundType st) -> Optional.ofNullable(st.getConfidence()).orElse(0L)).reversed())
                 .limit(3)
                 .toList();
 
-        int sum = sorted.stream().mapToInt(st -> Optional.ofNullable(st.getConfidence()).orElse(0)).sum();
+        long sum = sorted.stream()
+                .mapToLong(st -> Optional.ofNullable(st.getConfidence()).orElse(0L))
+                .sum();
         if (sum == 0) {
             // confidence 없으면 100%를 균등 배분
             int each = (int)Math.floor(100.0 / Math.max(1, sorted.size()));
@@ -164,7 +180,8 @@ public class NoiseRankingService {
         }
         return sorted.stream()
                 .map(st -> {
-                    int p = (int)Math.round( (Optional.ofNullable(st.getConfidence()).orElse(0) * 100.0) / sum );
+                    long conf = Optional.ofNullable(st.getConfidence()).orElse(0L);
+                    int p = (int)Math.round((conf * 100.0) / sum);
                     return new NoiseChip(korLabel(st.getLabel()), Math.min(p, 100));
                 })
                 .toList();
@@ -195,7 +212,7 @@ public class NoiseRankingService {
         };
     }
 
-    private record Ranked(Long roomId, int avgDb, int maxDb,
+    private record Ranked(Long roomId, long avgDb, long maxDb,
                           double baseDb, double distanceWeight, double timeWeight, double typeWeight,
                           List<NoiseChip> chips, String note, double score) {}
 }

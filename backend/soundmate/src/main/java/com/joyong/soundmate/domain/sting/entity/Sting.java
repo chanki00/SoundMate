@@ -16,24 +16,24 @@ public class Sting {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "string_list_id")
+    @Column(name = "sting_list_id")
     private Long id;
 
     /** 찔림을 당한 세대 (소음 발생 세대) */
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "victim_room_id", nullable = false)
+    @JoinColumn(name = "room_id", nullable = false)
     private Room victimRoom;
 
     /** 찌른 세대 (우리집) */
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "stinger_room_id", nullable = false)
+    @JoinColumn(name = "sting_room_id", nullable = true)
     private Room stingerRoom;
 
     @Column(name = "avg_dB")
-    private Integer avgDb;
+    private Long avgDb;
 
     @Column(name = "max_dB")
-    private Integer maxDb;
+    private Long maxDb;
 
     @Column(name = "noise_type")
     private String noiseType; // GPU 연동 전 임시 문자열

@@ -15,7 +15,7 @@ import org.springframework.stereotype.Service;
 @Slf4j
 public class SoundIngestionService {
 
-    private static final int THRESHOLD_DB = 100;
+    private static final long THRESHOLD_DB = 100L;
     private final SoundDataRepository soundDataRepository;
     private final RoomRepository roomRepository;
     public boolean isOverThreshold(SoundDataIngestRequest req) {

@@ -1,6 +1,8 @@
 package com.joyong.soundmate.domain.sting.service;
 
+import com.joyong.soundmate.domain.room.entity.Apt;
 import com.joyong.soundmate.domain.room.entity.Room;
+import com.joyong.soundmate.domain.room.repository.AptRepository;
 import com.joyong.soundmate.domain.room.repository.RoomRepository;
 import com.joyong.soundmate.domain.sound.entity.SoundData;
 import com.joyong.soundmate.domain.sound.entity.SoundType;
@@ -39,6 +41,9 @@ class NoiseRankingServiceTest {
     @Autowired
     private RoomRepository roomRepository;
 
+    @Autowired
+    private AptRepository aptRepository;
+
     private Room myRoom;
     private Room neighborAbove;
     private Room neighborNextDoor;
@@ -49,35 +54,41 @@ class NoiseRankingServiceTest {
     @BeforeEach
     void setUp() {
         today = LocalDate.now();
+        Apt apt = aptRepository.save(Apt.builder().build());
 
         myRoom = roomRepository.save(Room.builder()
                 .label("502호")
-                .floor(5)
-                .stack(2)
+                .floor(5L)
+                .stack(2L)
+                .apartment(apt)
                 .build());
 
         neighborAbove = roomRepository.save(Room.builder()
                 .label("602호")
-                .floor(6)
-                .stack(2)
+                .floor(6L)
+                .stack(2L)
+                .apartment(apt)
                 .build());
 
         neighborNextDoor = roomRepository.save(Room.builder()
                 .label("501호")
-                .floor(5)
-                .stack(1)
+                .floor(5L)
+                .stack(1L)
+                .apartment(apt)
                 .build());
 
         neighborDiagonal = roomRepository.save(Room.builder()
                 .label("601호")
-                .floor(6)
-                .stack(1)
+                .floor(6L)
+                .stack(1L)
+                .apartment(apt)
                 .build());
 
         neighborFar = roomRepository.save(Room.builder()
                 .label("802호")
-                .floor(8)
-                .stack(2)
+                .floor(8L)
+                .stack(2L)
+                .apartment(apt)
                 .build());
 
         seedSoundData();
@@ -136,8 +147,8 @@ class NoiseRankingServiceTest {
         NoiseSourceCard first = cards.get(0);
         assertThat(first.roomId()).isEqualTo(neighborAbove.getId());
         assertThat(first.rank()).isEqualTo(1);
-        assertThat(first.avgDb()).isEqualTo(82);
-        assertThat(first.maxDb()).isEqualTo(104);
+        assertThat(first.avgDb()).isEqualTo(82L);
+        assertThat(first.maxDb()).isEqualTo(104L);
         assertThat(first.chips()).containsExactly(
                 new NoiseChip("런닝머신", 90),
                 new NoiseChip("어른 발소리", 10)
@@ -146,8 +157,8 @@ class NoiseRankingServiceTest {
         NoiseSourceCard second = cards.get(1);
         assertThat(second.roomId()).isEqualTo(neighborNextDoor.getId());
         assertThat(second.rank()).isEqualTo(2);
-        assertThat(second.avgDb()).isEqualTo(76);
-        assertThat(second.maxDb()).isEqualTo(95);
+        assertThat(second.avgDb()).isEqualTo(76L);
+        assertThat(second.maxDb()).isEqualTo(95L);
         assertThat(second.chips()).containsExactly(
                 new NoiseChip("가구 이동", 70),
                 new NoiseChip("문 여닫음", 20),
@@ -157,8 +168,8 @@ class NoiseRankingServiceTest {
         NoiseSourceCard third = cards.get(2);
         assertThat(third.roomId()).isEqualTo(neighborDiagonal.getId());
         assertThat(third.rank()).isEqualTo(3);
-        assertThat(third.avgDb()).isEqualTo(68);
-        assertThat(third.maxDb()).isEqualTo(88);
+        assertThat(third.avgDb()).isEqualTo(68L);
+        assertThat(third.maxDb()).isEqualTo(88L);
         assertThat(third.chips()).containsExactly(
                 new NoiseChip("드럼 세탁기", 100)
         );
@@ -166,8 +177,8 @@ class NoiseRankingServiceTest {
         NoiseSourceCard fourth = cards.get(3);
         assertThat(fourth.roomId()).isEqualTo(neighborFar.getId());
         assertThat(fourth.rank()).isEqualTo(4);
-        assertThat(fourth.avgDb()).isEqualTo(65);
-        assertThat(fourth.maxDb()).isEqualTo(90);
+        assertThat(fourth.avgDb()).isEqualTo(65L);
+        assertThat(fourth.maxDb()).isEqualTo(90L);
         assertThat(fourth.chips()).containsExactly(
                 new NoiseChip("망치 소리", 100)
         );
@@ -220,7 +231,7 @@ class NoiseRankingServiceTest {
     }
 
     private SoundData persistSound(Room room, LocalDateTime start, LocalDateTime end,
-                                   int startDb, int avgDb, int maxDb, SoundType... types) {
+                                   long startDb, long avgDb, long maxDb, SoundType... types) {
         SoundData data = SoundData.builder()
                 .room(room)
                 .startedAt(start)
@@ -235,7 +246,7 @@ class NoiseRankingServiceTest {
         return soundDataRepository.save(data);
     }
 
-    private SoundType type(SoundLabel label, int confidence) {
+    private SoundType type(SoundLabel label, long confidence) {
         return SoundType.builder()
                 .label(label)
                 .confidence(confidence)
