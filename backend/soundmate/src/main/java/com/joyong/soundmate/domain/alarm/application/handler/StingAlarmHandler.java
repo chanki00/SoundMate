@@ -25,23 +25,21 @@ public class StingAlarmHandler {
     @TransactionalEventListener(phase = AFTER_COMMIT)
     public void onStingCreated(StingCreatedEvent event) {
         event.stings().forEach(sting -> {
+            Map<String, String> data = new java.util.HashMap<>();
+            data.put("alarmType", AlarmType.STING_CREATED.name());
+            data.put("victimRoomId", sting.getVictimRoom().getId().toString());
+            data.put("stingerRoomId", sting.getStingerRoom().getId().toString());
 
-            // ✅ title, body 없이 데이터만 담아서 보냄
             Alarm alarm = Alarm.builder()
                     .type(AlarmType.STING_CREATED)
                     .target(AlarmTarget.builder()
                             .scope(AlarmTarget.Scope.ROOM)
                             .id(sting.getVictimRoom().getId())
                             .build())
-                    .data(Map.of(
-                            "alarmType", AlarmType.STING_CREATED.name(),
-                            "victimRoomId", sting.getVictimRoom().getId().toString(),
-                            "stingerRoomId", sting.getStingerRoom().getId().toString()
-                    ))
+                    .data(data) // 👈 가변 Map
                     .status(SendStatus.READY)
                     .build();
 
-            // ✅ send() 내부에서 sendDataOnly() 방식으로 호출되도록 수정 필요
             alarmService.send(alarm);
         });
     }

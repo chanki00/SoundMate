@@ -1,8 +1,8 @@
 package com.joyong.soundmate.domain.alarm.infra;
 
 import com.joyong.soundmate.domain.alarm.port.out.ResolveRecipientsPort;
-import com.joyong.soundmate.domain.room.enums.TokenType;
-import com.joyong.soundmate.domain.room.repository.UserTokenRepository;
+import com.joyong.soundmate.domain.fcm.entity.FcmToken;
+import com.joyong.soundmate.domain.fcm.repository.FcmTokenRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -10,10 +10,10 @@ import java.util.List;
 
 @Service @RequiredArgsConstructor
 public class RecipientResolver implements ResolveRecipientsPort {
-    private final UserTokenRepository repo;
+    private final FcmTokenRepository fcmRepo;
 
     @Override
     public List<String> resolveTokensForRoom(Long roomId) {
-        return repo.findTokensByRoomIdAndType(roomId, TokenType.FIREBASE);
+        return fcmRepo.findTokensByRoomIdEnabledTrue(roomId);
     }
 }

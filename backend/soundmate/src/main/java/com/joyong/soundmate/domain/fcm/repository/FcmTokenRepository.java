@@ -2,6 +2,8 @@ package com.joyong.soundmate.domain.fcm.repository;
 
 import com.joyong.soundmate.domain.fcm.entity.*;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+
 import java.util.*;
 
 
@@ -12,5 +14,8 @@ public interface FcmTokenRepository extends JpaRepository<FcmToken, Long> {
 
     // 토큰 단건 조회
     Optional<FcmToken> findByTokenAndEnabledTrue(String token);
+
+    @Query("select t.token from FcmToken t where t.room.id = :roomId and t.enabled = true")
+    List<String> findTokensByRoomIdEnabledTrue(Long roomId);
 
 }
