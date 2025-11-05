@@ -3,6 +3,7 @@ import * as Font from 'expo-font';
 import { Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { SafeAreaView, View, Platform } from 'react-native';
+import * as ScreenOrientation from 'expo-screen-orientation';
 import {
   Provider as PaperProvider,
   MD3LightTheme,
@@ -19,6 +20,11 @@ export default function RootLayout() {
         'IBM Plex Sans': require('../assets/fonts/IBMPlexSans-Regular.ttf'),
       });
       setReady(true);
+      try {
+        await ScreenOrientation.unlockAsync(); // 시스템/manifest 기본 동작 따름 (orientation=default)
+      } catch (e) {
+        console.warn('unlockAsync failed', e);
+      }
     })();
   }, []);
 
