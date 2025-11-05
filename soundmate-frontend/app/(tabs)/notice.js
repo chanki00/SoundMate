@@ -167,7 +167,7 @@ export default function NoticeScreen() {
       <View style={styles.fabContainer}>
         <BaseButton
           variant="primary"
-          onPress={() => router.push('/sound')}
+          onPress={() => router.push('/register')}
           style={styles.fabButton}
           textStyle={styles.fabText}
         >
