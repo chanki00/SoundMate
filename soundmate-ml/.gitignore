@@ -1,0 +1,27 @@
+# Data & artifacts
+DL_data/
+data/
+ml/artifacts/
+logs/
+wandb/
+mlruns/
+
+# Models & arrays
+*.keras
+*.h5
+*.ckpt
+*.pt
+*.pth
+*.onnx
+*.tflite
+*.npy
+*.npz
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Environments
+.venv/
+venv/
+env/

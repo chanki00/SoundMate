@@ -1,0 +1,16 @@
+name: soundmate-ml
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - pip
+  - numpy
+  - pandas
+  - librosa>=0.10
+  - scikit-learn
+  - matplotlib
+  - pip:
+      - tensorflow>=2.17
+      - tensorflow-hub>=0.16
+      - soundfile
+      - ruamel.yaml
