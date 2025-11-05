@@ -3,7 +3,7 @@
     "name": "soundmate",
     "slug": "soundmate",
     "version": "1.0.0",
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "soundmate",
     "userInterfaceStyle": "automatic",
