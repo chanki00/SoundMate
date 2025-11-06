@@ -23,13 +23,13 @@ public class SoundTypeController {
 
     @PostMapping("/noise-type")
     public ResponseEntity<SoundTypeResponse> createNoiseType(@Valid @RequestBody NoiseTypeCreateRequest request) {
-        Long id = classificationService.createNoiseType(request);
-        return ResponseEntity.status(201).body(new SoundTypeResponse(id));
+        var ids = classificationService.createNoiseType(request);
+        return ResponseEntity.status(201).body(new SoundTypeResponse(ids));
     }
 
     @PostMapping("/types")
     public ResponseEntity<SoundTypeResponse> upsertTypes(@Valid @RequestBody SoundTypeUpsertRequest request) {
-        Long lastId = classificationService.upsertSoundType(request);
-        return ResponseEntity.ok(new SoundTypeResponse(lastId));
+        var ids = classificationService.upsertSoundType(request);
+        return ResponseEntity.ok(new SoundTypeResponse(ids));
     }
 }
