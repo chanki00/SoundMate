@@ -1,8 +1,10 @@
 package com.joyong.soundmate.domain.sound.service;
 
+import com.joyong.soundmate.domain.sound.dto.request.NoiseTypeCreateRequest;
 import com.joyong.soundmate.domain.sound.dto.request.SoundTypeUpsertRequest;
 import com.joyong.soundmate.domain.sound.entity.SoundData;
 import com.joyong.soundmate.domain.sound.entity.SoundType;
+import com.joyong.soundmate.domain.sound.enums.SoundLabel;
 import com.joyong.soundmate.domain.sound.repository.SoundDataRepository;
 import com.joyong.soundmate.domain.sound.repository.SoundTypeRepository;
 import jakarta.transaction.Transactional;
@@ -21,18 +23,31 @@ public class SoundClassificationService {
     }
 
     @Transactional
-    public Long upsertSoundType(SoundTypeUpsertRequest req) {
-        SoundData sd = soundDataRepository.findById(req.soundDataId())
-                .orElseThrow(() -> new IllegalArgumentException("SoundData not found: " + req.soundDataId()));
+    public Long createNoiseType(NoiseTypeCreateRequest request) {
+        SoundData soundData = soundDataRepository.findById(request.soundDataId())
+                .orElseThrow(() -> new IllegalArgumentException("SoundData not found: " + request.soundDataId()));
+        return persistSoundType(soundData, request.type(), request.predictedValue());
+    }
+
+    @Transactional
+    public Long upsertSoundType(SoundTypeUpsertRequest request) {
+        SoundData soundData = soundDataRepository.findById(request.soundDataId())
+                .orElseThrow(() -> new IllegalArgumentException("SoundData not found: " + request.soundDataId()));
 
         Long lastId = null;
-        for (SoundTypeUpsertRequest.TypeItem item : req.items()) {
-            SoundType st = new SoundType();
-            st.setSoundData(sd);
-            st.setLabel(item.label());
-            st.setConfidence(item.confidence());
-            lastId = soundTypeRepository.save(st).getId();
+        for (SoundTypeUpsertRequest.TypeItem item : request.items()) {
+            lastId = persistSoundType(soundData, item.label(), item.confidence());
         }
         return lastId;
+    }
+
+    private Long persistSoundType(SoundData soundData, SoundLabel label, Double confidence) {
+        Double normalizedConfidence = SoundType.normalizeConfidence(confidence);
+        SoundType soundType = SoundType.builder()
+                .soundData(soundData)
+                .label(label)
+                .confidence(normalizedConfidence)
+                .build();
+        return soundTypeRepository.save(soundType).getId();
     }
 }

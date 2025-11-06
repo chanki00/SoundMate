@@ -8,23 +8,20 @@ INSERT INTO room (apt_unit_label, floor, stack) VALUES
 ('301호', 3, 1),
 ('302호', 3, 2);
 
--- ========== SOUND_DATA ==========
-INSERT INTO sound_data (room_id, start_time, end_time, avg_dB, start_dB, max_dB)
+INSERT INTO sound_data (room_id, start_time, avg_dB, max_dB)
 SELECT r.room_id,
        sd.start_time::timestamp,
-       sd.end_time::timestamp,
        sd.avg_db,
-       sd.start_db,
        sd.max_db
 FROM (
     VALUES
-        ('101호', '2025-10-28 21:55:00', '2025-10-29 07:58:00', 63, 55, 74),
-        ('102호', '2025-10-28 22:10:00', '2025-10-29 10:30:00', 58, 50, 67),
-        ('201호', '2025-10-28 23:05:00', '2025-10-29 13:10:00', 66, 58, 78),
-        ('202호', '2025-10-28 19:30:00', '2025-10-29 13:20:00', 52, 47, 61),
-        ('301호', '2025-10-28 22:30:00', '2025-10-29 13:32:00', 70, 65, 82),
-        ('302호', '2025-10-28 06:30:00', '2025-10-29 06:45:00', 72, 60, 85)
-) AS sd(label, start_time, end_time, avg_db, start_db, max_db)
+        ('101호', '2025-10-28 21:55:00', 63, 74),
+        ('102호', '2025-10-28 22:10:00', 58, 67),
+        ('201호', '2025-10-28 23:05:00', 66, 78),
+        ('202호', '2025-10-28 19:30:00', 52, 61),
+        ('301호', '2025-10-28 22:30:00', 70, 82),
+        ('302호', '2025-10-28 06:30:00', 72, 85)
+) AS sd(label, start_time, avg_db, max_db)
 JOIN room r ON r.apt_unit_label = sd.label;
 
 -- ========== SOUND_TYPE ==========

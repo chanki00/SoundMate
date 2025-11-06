@@ -28,14 +28,8 @@ public class SoundData {
     @Column(name = "start_time")
     private LocalDateTime startedAt;
 
-    @Column(name = "end_time")
-    private LocalDateTime endedAt;
-
     @Column(name = "avg_dB")
     private Long avgdB;
-
-    @Column(name = "start_dB")
-    private Long startdB;
 
     @Column(name = "max_dB")
     private Long maxdB;

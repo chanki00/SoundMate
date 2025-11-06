@@ -5,5 +5,5 @@ import com.joyong.soundmate.domain.sound.enums.SoundLabel;
 public record NoiseEventTypeResponse(
         Long soundTypeId,
         SoundLabel label,
-        Long confidence
+        Double confidence
 ) {}

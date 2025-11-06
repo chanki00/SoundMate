@@ -54,8 +54,6 @@ public class SoundQueryService {
                 soundData.getId(),
                 mappedRoomId,
                 soundData.getStartedAt(),
-                soundData.getEndedAt(),
-                soundData.getStartdB(),
                 soundData.getAvgdB(),
                 soundData.getMaxdB(),
                 types

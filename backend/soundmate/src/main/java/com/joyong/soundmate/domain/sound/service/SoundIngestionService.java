@@ -35,7 +35,6 @@ public class SoundIngestionService {
     private final ApplicationEventPublisher publisher;
     public boolean isOverThreshold(SoundDataIngestRequest req) {
         return (req.avgDb() != null && req.avgDb() >= THRESHOLD_DB)
-                || (req.startDb() != null && req.startDb() >= THRESHOLD_DB)
                 || (req.maxDb() != null && req.maxDb() >= THRESHOLD_DB);
     }
 
@@ -45,8 +44,6 @@ public class SoundIngestionService {
         SoundData soundData = SoundData.builder()
                 .room(room)
                 .startedAt(req.startedAt())
-                .endedAt(req.endedAt())
-                .startdB(req.startDb())
                 .avgdB(req.avgDb())
                 .maxdB(req.maxDb())
                 .build();
@@ -65,7 +62,6 @@ public class SoundIngestionService {
                     "roomId", String.valueOf(room.getId()),
                     "soundDataId", String.valueOf(id),
                     "startedAt", String.valueOf(soundData.getStartedAt()),
-                    "endedAt", String.valueOf(soundData.getEndedAt()),
                     "maxDb", String.valueOf(max),
                     "avgDb", String.valueOf(avg)
             ));

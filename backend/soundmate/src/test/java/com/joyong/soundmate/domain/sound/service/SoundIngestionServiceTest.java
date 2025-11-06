@@ -54,8 +54,6 @@ class SoundIngestionServiceTest {
         SoundDataIngestRequest request = new SoundDataIngestRequest(
                 room.getId(),
                 now.minusMinutes(10),
-                now,
-                101L,
                 105L,
                 110L
         );
@@ -72,8 +70,6 @@ class SoundIngestionServiceTest {
         assertThat(saved.getId()).isEqualTo(savedId);
         assertThat(saved.getRoom().getId()).isEqualTo(room.getId());
         assertThat(saved.getStartedAt()).isEqualTo(request.startedAt());
-        assertThat(saved.getEndedAt()).isEqualTo(request.endedAt());
-        assertThat(saved.getStartdB()).isEqualTo(request.startDb());
         assertThat(saved.getAvgdB()).isEqualTo(request.avgDb());
         assertThat(saved.getMaxdB()).isEqualTo(request.maxDb());
     }
@@ -84,10 +80,8 @@ class SoundIngestionServiceTest {
         SoundDataIngestRequest request = new SoundDataIngestRequest(
                 1L,
                 now.minusMinutes(5),
-                now,
-                90L,
-                80L,
-                95L
+                30L,
+                35L
         );
 
         log.info("Validating threshold check with request={}", request);
