@@ -20,6 +20,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.Map;
 
 @Service
@@ -34,6 +35,22 @@ public class AlarmService {
     private final ObjectMapper objectMapper;
 
     private final AlarmStatusUpdater statusUpdater;
+
+    @Transactional
+    public int markRead(Long alarmId, Long myRoomId) {
+        return alarmRepository.markReadOne(alarmId, myRoomId, LocalDateTime.now());
+    }
+    /** 안 읽은 개수 */
+    @Transactional(readOnly = true)
+    public long countUnread(Long myRoomId) {
+        return alarmRepository.countByReceiver_IdAndReadFalse(myRoomId);
+    }
+
+    @Transactional
+    public int markReadBulk(Collection<Long> alarmIds, Long myRoomId) {
+        if (alarmIds == null || alarmIds.isEmpty()) return 0;
+        return alarmRepository.markReadBulk(alarmIds, myRoomId, LocalDateTime.now());
+    }
 
 
     /** 저장 + 발송 트리거: 새 트랜잭션으로 강제 */

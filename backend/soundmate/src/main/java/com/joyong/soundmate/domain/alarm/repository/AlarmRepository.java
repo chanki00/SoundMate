@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -34,4 +35,35 @@ public interface AlarmRepository extends JpaRepository<Alarm, Long> {
     int updateStatus(@Param("id") Long id,
                      @Param("status") SendStatus status,
                      @Param("sentAt") LocalDateTime sentAt);
+
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+        update Alarm a
+           set a.read = true,
+               a.readAt = :now
+         where a.alarmId = :alarmId
+           and a.receiver.id = :receiverRoomId
+           and a.read = false
+    """)
+    int markReadOne(@Param("alarmId") Long alarmId,
+                    @Param("receiverRoomId") Long receiverRoomId,
+                    @Param("now") LocalDateTime now);
+
+    /** 벌크 읽음 처리 */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+        update Alarm a
+           set a.read = true,
+               a.readAt = :now
+         where a.alarmId in :ids
+           and a.receiver.id = :receiverRoomId
+           and a.read = false
+    """)
+    int markReadBulk(@Param("ids") Collection<Long> alarmIds,
+                     @Param("receiverRoomId") Long receiverRoomId,
+                     @Param("now") LocalDateTime now);
+
+    long countByReceiver_IdAndReadFalse(Long receiverRoomId);
+
 }
