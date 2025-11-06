@@ -95,9 +95,22 @@ export async function registerDevice(registrationCode) {
   try {
     console.log('디바이스 등록 시작:', { registrationCode });
 
-    // 1. FCM 토큰 가져오기
-    const deviceToken = await getDeviceToken();
-    console.log('디바이스 토큰 획득:', deviceToken?.substring(0, 20) + '...');
+    // 1. FCM 토큰 가져오기 (실제 토큰 필수)
+    let deviceToken;
+    try {
+      deviceToken = await getDeviceToken();
+      console.log('✅ 디바이스 토큰 획득 성공:', deviceToken?.substring(0, 20) + '...');
+    } catch (tokenError) {
+      console.error('❌ FCM 토큰 가져오기 실패:', tokenError);
+
+      // 토큰 에러를 그대로 전달하여 사용자에게 알림
+      const error = new Error(
+        tokenError.details || tokenError.message || 'FCM 토큰을 가져올 수 없습니다.',
+      );
+      error.code = tokenError.code || 'FCM_TOKEN_ERROR';
+      error.original = tokenError;
+      throw error;
+    }
 
     // 2. 디바이스 정보 가져오기
     const deviceInfo = {
@@ -130,16 +143,58 @@ export async function registerDevice(registrationCode) {
 /**
  * FCM 토큰 가져오기
  * @returns {Promise<string>} 디바이스 토큰
+ * @throws {Error} 토큰을 가져올 수 없을 때 에러 발생
  */
 async function getDeviceToken() {
-  try {
-    // Expo Go 환경에서는 실제 FCM 토큰을 받을 수 없으므로 임시 토큰 생성
-    if (!Device.isDevice) {
-      console.warn('실제 디바이스가 아닙니다. 임시 토큰을 사용합니다.');
-      return `expo-device-token-${Date.now()}`;
-    }
+  // 웹 환경인 경우 Firebase를 사용
+  if (Platform.OS === 'web') {
+    try {
+      const { getFcmTokenForWeb } = await import('../lib/firebaseWebPush');
+      const token = await getFcmTokenForWeb();
 
-    // 알림 권한 요청
+      if (token) {
+        console.log('✅ 웹 FCM 토큰 획득 성공:', token.substring(0, 20) + '...');
+        return token;
+      } else {
+        // 토큰이 null인 경우 (알림 권한 거부 또는 미지원 브라우저)
+        const error = new Error('FCM 토큰을 가져올 수 없습니다. 알림 권한을 허용해주세요.');
+        error.code = 'FCM_TOKEN_ERROR';
+        error.details = '알림 권한이 거부되었거나 브라우저가 FCM을 지원하지 않습니다.';
+        throw error;
+      }
+    } catch (error) {
+      console.error('❌ 웹 FCM 토큰 가져오기 실패:', {
+        message: error.message,
+        code: error.code,
+        stack: error.stack,
+      });
+
+      // 이미 에러 객체가 있으면 그대로 throw
+      if (error.code === 'FCM_TOKEN_ERROR') {
+        throw error;
+      }
+
+      // 다른 에러인 경우
+      const newError = new Error('FCM 토큰을 가져오는 중 오류가 발생했습니다.');
+      newError.code = 'FCM_TOKEN_ERROR';
+      newError.details = error.message;
+      newError.original = error;
+      throw newError;
+    }
+  }
+
+  // 네이티브 환경 (Android/iOS)
+  // Expo Go 환경에서는 실제 FCM 토큰을 받을 수 없음
+  if (!Device.isDevice) {
+    const error = new Error('실제 디바이스가 아닙니다. 개발 빌드를 생성하여 테스트해주세요.');
+    error.code = 'NOT_REAL_DEVICE';
+    error.details =
+      'Expo Go에서는 실제 FCM 토큰을 받을 수 없습니다. npx expo run:android 또는 npx expo run:ios로 빌드하세요.';
+    throw error;
+  }
+
+  // 알림 권한 요청
+  try {
     const { status: existingStatus } = await Notifications.getPermissionsAsync();
     let finalStatus = existingStatus;
 
@@ -149,18 +204,68 @@ async function getDeviceToken() {
     }
 
     if (finalStatus !== 'granted') {
-      throw new Error('알림 권한이 필요합니다.');
+      const error = new Error('알림 권한이 필요합니다. 설정에서 알림 권한을 허용해주세요.');
+      error.code = 'NOTIFICATION_PERMISSION_DENIED';
+      error.details = '알림 권한이 거부되었습니다.';
+      throw error;
     }
 
     // Expo Push Token 가져오기
+    const projectId = Constants.expoConfig?.extra?.eas?.projectId;
+
+    if (!projectId) {
+      const error = new Error('EAS Project ID가 설정되지 않았습니다.');
+      error.code = 'MISSING_PROJECT_ID';
+      error.details = 'app.json의 extra.eas.projectId를 확인해주세요.';
+      throw error;
+    }
+
+    console.log('Expo Push Token 요청 중... (projectId:', projectId + ')');
     const tokenData = await Notifications.getExpoPushTokenAsync({
-      projectId: Constants.expoConfig?.extra?.eas?.projectId,
+      projectId: projectId,
     });
 
-    return tokenData.data;
+    if (tokenData?.data) {
+      console.log('✅ 네이티브 FCM 토큰 획득 성공:', tokenData.data.substring(0, 20) + '...');
+      return tokenData.data;
+    } else {
+      const error = new Error('토큰 데이터를 받지 못했습니다.');
+      error.code = 'TOKEN_DATA_MISSING';
+      error.details = '서버에서 토큰을 반환하지 않았습니다.';
+      throw error;
+    }
   } catch (error) {
-    console.error('FCM 토큰 가져오기 실패:', error);
-    // 토큰을 가져오지 못해도 임시 토큰 반환
-    return `fallback-token-${Date.now()}`;
+    console.error('❌ 네이티브 FCM 토큰 가져오기 실패:', {
+      message: error.message,
+      code: error.code,
+      details: error.details,
+      stack: error.stack,
+    });
+
+    // 이미 에러 객체가 있으면 그대로 throw
+    if (error.code) {
+      throw error;
+    }
+
+    // Firebase 초기화 에러인 경우
+    if (error.message && error.message.includes('FirebaseApp is not initialized')) {
+      const newError = new Error('Firebase가 초기화되지 않았습니다. FCM 자격 증명을 설정해주세요.');
+      newError.code = 'FIREBASE_NOT_INITIALIZED';
+      newError.details =
+        'Android에서 FCM을 사용하려면 Firebase 설정이 필요합니다.\n\n' +
+        '해결 방법:\n' +
+        '1. https://docs.expo.dev/push-notifications/fcm-credentials/ 가이드를 따라 FCM 자격 증명 설정\n' +
+        '2. app.json에 expo-notifications 플러그인 추가 확인\n' +
+        '3. npx expo prebuild 후 다시 빌드';
+      newError.original = error;
+      throw newError;
+    }
+
+    // 다른 에러인 경우
+    const newError = new Error('FCM 토큰을 가져오는 중 오류가 발생했습니다.');
+    newError.code = 'FCM_TOKEN_ERROR';
+    newError.details = error.message;
+    newError.original = error;
+    throw newError;
   }
 }
