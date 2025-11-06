@@ -3,7 +3,7 @@ import time
 import queue
 import threading
 from collections import deque
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import numpy as np
 import sounddevice as sd
@@ -13,8 +13,8 @@ import soundfile as sf
 # 설정값
 # =========================
 INPUT_DEVICE_INDEX = None  # 장치 인덱스(정수). None이면 기본 입력 장치
-SAMPLE_RATE = 16000        # 16 kHz 권장
-BLOCK_SIZE = 1024          # 콜백당 샘플 수
+SAMPLE_RATE = 48000
+BLOCK_SIZE = 4096          # 콜백당 샘플 수
 CHANNELS = 1               # 모노
 
 # 앞/뒤로 저장 시간 (초)
@@ -49,9 +49,9 @@ lock = threading.Lock()
 # 보정 파라미터 (dBFS → 추정 dBSPL)
 # =========================
 CAL_MODE = "offset"  # "offset" | "affine"
-CAL_OFFSET = 100.0   # 예: 휴대폰 60 dB, 프로그램 -40 dBFS → +100
+CAL_OFFSET = 0.0   # 예: 휴대폰 60 dB, 프로그램 -40 dBFS → +100
 CAL_A = 1.0
-CAL_B = 100.0
+CAL_B = 0.0
 
 def to_estimated_spl(dbfs: float) -> float:
     if dbfs == float("-inf"):
@@ -69,6 +69,10 @@ RELEASE_MARGIN_SPL = 3.0      # 해제 히스테리시스(트리거 해제는 70
 # 센티널
 END = object()
 QUIT = object()
+
+def to_iso8601_z(dt: datetime) -> str:
+    """Python datetime → ISO 8601 (UTC, Java Instant 형식)"""
+    return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
 
 def fmt(t: datetime) -> str:
     # 화면용 시각 포맷 (현지 시간)
@@ -119,7 +123,7 @@ def on_audio(indata, frames, time_info, status):
     level_spl = to_estimated_spl(level_dbfs)
 
     # 실시간 표시
-    now = time.time()
+    now = time.monotonic()  # 또는 time.time()
     if now - _last_print >= PRINT_INTERVAL_SEC:
         print(f"est.SPL: {level_spl:6.2f} dB | state={'TRIG' if trigger_active else 'IDLE'}", end="\r")
         _last_print = now
@@ -202,9 +206,9 @@ def writer_worker():
                 # 출력
                 print(
                     f"\n[CLIP INFO] "
-                    f"Start={fmt(clip_start_ts) if clip_start_ts else 'N/A'} | "
-                    f"TriggerStart={fmt(trigger_ts) if trigger_ts else 'N/A'} | "
-                    f"End={fmt(clip_end_ts)} | "
+                    f"Start={to_iso8601_z(clip_start_ts) if clip_start_ts else 'N/A'} | "
+                    f"TriggerStart={to_iso8601_z(trigger_ts) if trigger_ts else 'N/A'} | "
+                    f"End={to_iso8601_z(clip_end_ts)} | "
                     f"Max={max_spl:4.1f} dB | Avg={avg_spl:4.1f} dB"
                 )
                 print(f"[SAVED] {path} ({dur:.2f}s)")
@@ -243,9 +247,9 @@ def main():
             samplerate=SAMPLE_RATE,
             blocksize=BLOCK_SIZE,
             channels=CHANNELS,
-            dtype="float32",
+            dtype="int16",
             callback=on_audio,
-            latency="low",
+            latency=0.15,
         ):
             while True:
                 time.sleep(0.5)

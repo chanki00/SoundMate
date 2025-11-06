@@ -3,7 +3,7 @@ import time
 import queue
 import threading
 from collections import deque
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone  # ← timezone 추가
 
 import numpy as np
 import sounddevice as sd
@@ -14,8 +14,8 @@ import requests
 # 설정값
 # =========================
 INPUT_DEVICE_INDEX = None   # 장치 인덱스(정수). None이면 기본 입력 장치
-SAMPLE_RATE = 16000         # 16 kHz 권장
-BLOCK_SIZE = 1024           # 콜백당 샘플 수
+SAMPLE_RATE = 48000         # 16 kHz 권장
+BLOCK_SIZE = 4096           # 콜백당 샘플 수
 CHANNELS = 1                # 모노
 
 # 앞/뒤로 저장 시간 (초)
@@ -82,6 +82,10 @@ RELEASE_MARGIN_SPL = 3.0     # 해제 히스테리시스(트리거 해제는 70-
 END  = object()
 QUIT = object()
 
+def to_iso8601_z(dt: datetime) -> str:
+    """Python datetime → ISO 8601(UTC, Java Instant 형식, ms 단위)"""
+    return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+
 def fmt(t: datetime) -> str:
     # 화면용 시각 포맷 (현지 시간)
     return t.strftime("%H:%M:%S.%f")[:-3]
@@ -132,7 +136,7 @@ def on_audio(indata, frames, time_info, status):
     level_spl  = to_estimated_spl(level_dbfs)
 
     # 실시간 표시
-    now = time.time()
+    now = time.monotonic()
     if now - _last_print >= PRINT_INTERVAL_SEC:
         print(
             f"est.SPL: {level_spl:6.2f} dB | state={'TRIG' if trigger_active else 'IDLE'}",
@@ -196,10 +200,8 @@ def clamp_int_db(x: float) -> int:
     return max(0, min(200, v))
 
 def to_iso_ms(dt: datetime) -> str:
-    # 밀리초 포함 ISO-8601 (타임존 포함)
-    if dt.tzinfo is None:
-        dt = dt.astimezone()  # 로컬 타임존 부여
-    return dt.isoformat(timespec="milliseconds")
+    """전송용: ISO-8601 UTC(ms) + 'Z'"""
+    return to_iso8601_z(dt)
 
 def send_event(path: str, avg_spl: float, max_spl: float, start_dt: datetime):
     """
@@ -220,7 +222,7 @@ def send_event(path: str, avg_spl: float, max_spl: float, start_dt: datetime):
     data = {
         "avg_db":   str(clamp_int_db(avg_spl)),
         "max_db":   str(clamp_int_db(max_spl)),
-        "start_time": to_iso_ms(start_dt),   # FastAPI가 파싱 가능한 ISO
+        "start_time": to_iso_ms(start_dt),  # ← 자동으로 2025-..Z 형식
         "room_id":  str(ROOM_ID),
     }
     headers = {}
@@ -282,9 +284,9 @@ def writer_worker():
                 # 원하는 순서 + 통계 출력
                 print(
                     f"\n[CLIP INFO] "
-                    f"Start={fmt(clip_start_ts) if clip_start_ts else 'N/A'} | "
-                    f"TriggerStart={fmt(trigger_ts) if trigger_ts else 'N/A'} | "
-                    f"End={fmt(clip_end_ts)} | "
+                    f"Start={to_iso8601_z(clip_start_ts) if clip_start_ts else 'N/A'} | "
+                    f"TriggerStart={to_iso8601_z(trigger_ts) if trigger_ts else 'N/A'} | "
+                    f"End={to_iso8601_z(clip_end_ts)} | "
                     f"Max={max_spl:4.1f} dB | Avg={avg_spl:4.1f} dB"
                 )
                 print(f"[SAVED] {path} ({dur:.2f}s)")
@@ -336,9 +338,9 @@ def main():
             samplerate=SAMPLE_RATE,
             blocksize=BLOCK_SIZE,
             channels=CHANNELS,
-            dtype="float32",
+            dtype="int16",
             callback=on_audio,
-            latency="low",
+            latency=0.15,
         ):
             while True:
                 time.sleep(0.5)
