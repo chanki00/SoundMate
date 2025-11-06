@@ -166,13 +166,22 @@ export default function RegisterScreen() {
           </View>
         </View>
 
-        {/* DateTimePicker 컴포넌트 */}
+        {/* DateTimePicker 컴포넌트 - 모달만 제공 */}
         <View style={styles.dateTimePickerContainer}>
           <DateTimePicker
+            hideUI={true}
             startDate={startDate}
             endDate={endDate}
             startTime={startTime}
             endTime={endTime}
+            showStartDateModal={showStartDatePicker}
+            showEndDateModal={showEndDatePicker}
+            showStartTimeModal={showStartTimePicker}
+            showEndTimeModal={showEndTimePicker}
+            onStartDateModalChange={setShowStartDatePicker}
+            onEndDateModalChange={setShowEndDatePicker}
+            onStartTimeModalChange={setShowStartTimePicker}
+            onEndTimeModalChange={setShowEndTimePicker}
             onStartDateChange={(date) => {
               setStartDate(date);
               setShowStartDatePicker(false);
