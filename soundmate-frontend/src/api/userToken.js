@@ -1,7 +1,6 @@
 // src/api/userToken.js
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
-import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import axiosInstance from './axiosInstance';
 
@@ -82,6 +81,32 @@ export async function issueRegistrationCode(roomId) {
         data: error.config?.data,
       },
     });
+
+    // 서버 에러인 경우 더 명확한 에러 메시지 제공
+    if (error.response) {
+      const status = error.response.status;
+      const data = error.response.data;
+
+      if (status === 500) {
+        const serverError = new Error('서버 오류가 발생했습니다. 잠시 후 다시 시도해주세요.');
+        serverError.code = 'SERVER_ERROR';
+        serverError.status = 500;
+        serverError.details = data?.error || data?.message || 'Internal Server Error';
+        throw serverError;
+      } else if (status === 400) {
+        const badRequestError = new Error(data?.message || '잘못된 요청입니다.');
+        badRequestError.code = 'BAD_REQUEST';
+        badRequestError.status = 400;
+        badRequestError.details = data;
+        throw badRequestError;
+      } else if (status === 404) {
+        const notFoundError = new Error('호수를 찾을 수 없습니다.');
+        notFoundError.code = 'NOT_FOUND';
+        notFoundError.status = 404;
+        throw notFoundError;
+      }
+    }
+
     throw error;
   }
 }
@@ -95,72 +120,33 @@ export async function registerDevice(registrationCode) {
   try {
     console.log('디바이스 등록 시작:', { registrationCode });
 
-    // 1. FCM 토큰 가져오기
-    const deviceToken = await getDeviceToken();
-    console.log('디바이스 토큰 획득:', deviceToken?.substring(0, 20) + '...');
-
-    // 2. 디바이스 정보 가져오기
+    // 디바이스 정보 가져오기
     const deviceInfo = {
       os: Device.osName?.toLowerCase() || Platform.OS.toLowerCase(),
       appVersion: Constants.expoConfig?.version || '1.0.0',
     };
     console.log('디바이스 정보:', deviceInfo);
 
-    // 3. API 호출
+    // API 호출
+    // deviceToken은 선택적이거나 null로 전송 (서버가 필수로 요구할 경우)
     const requestData = {
       registrationCode,
-      deviceToken,
+      deviceToken: null, // FCM 토큰은 별도로 처리하므로 null
       deviceInfo,
     };
-    console.log('API 요청 데이터:', {
-      ...requestData,
-      deviceToken: deviceToken?.substring(0, 20) + '...',
-    });
+    console.log('API 요청 데이터:', requestData);
 
     const response = await axiosInstance.post('/room/user-token/register', requestData);
 
     console.log('디바이스 등록 성공:', response.data);
     return response.data;
   } catch (error) {
-    console.error('디바이스 등록 실패:', error);
-    throw error;
-  }
-}
-
-/**
- * FCM 토큰 가져오기
- * @returns {Promise<string>} 디바이스 토큰
- */
-async function getDeviceToken() {
-  try {
-    // Expo Go 환경에서는 실제 FCM 토큰을 받을 수 없으므로 임시 토큰 생성
-    if (!Device.isDevice) {
-      console.warn('실제 디바이스가 아닙니다. 임시 토큰을 사용합니다.');
-      return `expo-device-token-${Date.now()}`;
-    }
-
-    // 알림 권한 요청
-    const { status: existingStatus } = await Notifications.getPermissionsAsync();
-    let finalStatus = existingStatus;
-
-    if (existingStatus !== 'granted') {
-      const { status } = await Notifications.requestPermissionsAsync();
-      finalStatus = status;
-    }
-
-    if (finalStatus !== 'granted') {
-      throw new Error('알림 권한이 필요합니다.');
-    }
-
-    // Expo Push Token 가져오기
-    const tokenData = await Notifications.getExpoPushTokenAsync({
-      projectId: Constants.expoConfig?.extra?.eas?.projectId,
+    console.error('디바이스 등록 실패:', {
+      message: error.message,
+      status: error.response?.status,
+      data: error.response?.data,
+      requestData: error.config?.data,
     });
-
-    return tokenData.data;
-  } catch (error) {
-    console.error('FCM 토큰 가져오기 실패:', error);
-    // 토큰을 가져오지 못해도 임시 토큰 반환
-    return `fallback-token-${Date.now()}`;
+    throw error;
   }
 }
