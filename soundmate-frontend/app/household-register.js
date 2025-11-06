@@ -1,0 +1,363 @@
+// app/household-register.js
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { router } from 'expo-router';
+import React, { useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  StyleSheet,
+  View,
+} from 'react-native';
+import BaseButton from '../components/BaseButton';
+import { Text } from '../components/Themed';
+import { registerDevice } from '../src/api/userToken';
+
+const NUMBERS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
+
+export default function HouseholdRegisterScreen() {
+  const [step, setStep] = useState(1); // 1: 호수 입력, 2: 코드 입력
+  const [householdNumber, setHouseholdNumber] = useState('');
+  const [code, setCode] = useState('');
+  const [showKeypad, setShowKeypad] = useState(true); // 기본적으로 키패드 표시
+  const [isLoading, setIsLoading] = useState(false); // 등록 중 로딩 상태
+
+  const handleNumberPress = num => {
+    if (step === 1) {
+      setHouseholdNumber(prev => prev + num);
+    } else if (step === 2) {
+      if (code.length < 8) {
+        setCode(prev => prev + num);
+      }
+    }
+  };
+
+  const handleDelete = () => {
+    if (step === 1) {
+      setHouseholdNumber(prev => prev.slice(0, -1));
+    } else if (step === 2) {
+      setCode(prev => prev.slice(0, -1));
+    }
+  };
+
+  const handleNext = () => {
+    if (householdNumber.trim()) {
+      setStep(2);
+      setShowKeypad(true); // 다음 단계로 이동 시 키패드 표시
+    }
+  };
+
+  const handleRegister = async () => {
+    if (code.length !== 8 || !householdNumber.trim()) {
+      return;
+    }
+
+    setIsLoading(true);
+
+    try {
+      // 1. API 호출하여 디바이스 등록
+      await registerDevice(code);
+
+      // 2. AsyncStorage에 세대 정보 저장
+      const unitInfo = {
+        building: 'A', // 필요시 동 번호도 입력받을 수 있음
+        unit: householdNumber.trim(),
+        code: code,
+      };
+      await AsyncStorage.setItem('unitInfo', JSON.stringify(unitInfo));
+
+      // 3. 인덱스로 이동 (AsyncStorage 확인 후 자동으로 홈 화면 표시)
+      router.replace('/');
+    } catch (error) {
+      console.error('등록 실패:', error);
+
+      // 에러 메시지 표시
+      let errorMessage = '등록에 실패했습니다. 다시 시도해주세요.';
+
+      if (error.response) {
+        // 서버 에러 응답
+        const status = error.response.status;
+        const data = error.response.data;
+
+        if (status === 400) {
+          errorMessage = data?.message || '잘못된 등록 코드입니다.';
+        } else if (status === 404) {
+          errorMessage = '등록 코드를 찾을 수 없습니다.';
+        } else if (status === 409) {
+          errorMessage = '이미 등록된 디바이스입니다.';
+        } else {
+          errorMessage = data?.message || `등록에 실패했습니다. (${status})`;
+        }
+      } else if (error.message) {
+        errorMessage = error.message;
+      }
+
+      Alert.alert('등록 실패', errorMessage, [{ text: '확인' }]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleBack = () => {
+    if (step === 2) {
+      setStep(1);
+      setCode('');
+      setShowKeypad(true); // 이전 단계로 이동 시 키패드 표시
+    }
+    // 첫 번째 단계에서는 뒤로가기 불가 (처음 실행 화면이므로)
+  };
+
+  return (
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
+    >
+      <View style={styles.content}>
+        {/* 헤더 영역 */}
+        <View style={styles.header}>
+          <Text style={styles.headerTitle}>세대 정보 등록</Text>
+          {step === 2 && (
+            <Pressable onPress={handleBack} style={styles.backLink}>
+              <MaterialCommunityIcons name="chevron-left" size={20} color="#F77735" />
+              <Text style={styles.backLinkText}>세대 정보 등록하기</Text>
+            </Pressable>
+          )}
+        </View>
+
+        {/* 입력 영역 */}
+        <View style={styles.inputContainer}>
+          {step === 1 ? (
+            <>
+              <Text style={styles.prompt}>호수를 입력해주세요</Text>
+              <Pressable style={styles.inputField} onPress={() => setShowKeypad(true)}>
+                <Text
+                  style={[
+                    styles.inputText,
+                    householdNumber ? styles.inputTextFilled : styles.inputTextPlaceholder,
+                  ]}
+                >
+                  {householdNumber || '호'}
+                </Text>
+              </Pressable>
+            </>
+          ) : (
+            <>
+              <Text style={styles.prompt}>코드를 입력해주세요</Text>
+              <Pressable style={styles.codeInputWrapper} onPress={() => setShowKeypad(true)}>
+                <View style={styles.codeInputContainer}>
+                  {[...Array(8)].map((_, index) => (
+                    <View
+                      key={index}
+                      style={[styles.codeDot, index < code.length && styles.codeDotFilled]}
+                    />
+                  ))}
+                </View>
+              </Pressable>
+            </>
+          )}
+        </View>
+
+        {/* 숫자 키패드 */}
+        {showKeypad && (
+          <View style={styles.keypadContainer}>
+            <View style={styles.keypad}>
+              {NUMBERS.slice(0, 5).map(num => (
+                <Pressable
+                  key={num}
+                  style={styles.keypadButton}
+                  onPress={() => handleNumberPress(num)}
+                >
+                  <Text style={styles.keypadButtonText}>{num}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <View style={styles.keypad}>
+              {NUMBERS.slice(5).map(num => (
+                <Pressable
+                  key={num}
+                  style={styles.keypadButton}
+                  onPress={() => handleNumberPress(num)}
+                >
+                  <Text style={styles.keypadButtonText}>{num}</Text>
+                </Pressable>
+              ))}
+              <Pressable style={styles.deleteButton} onPress={handleDelete}>
+                <MaterialCommunityIcons name="backspace-outline" size={24} color="#F77735" />
+              </Pressable>
+            </View>
+          </View>
+        )}
+
+        {/* 하단 버튼 */}
+        <View style={styles.buttonContainer}>
+          {step === 1 ? (
+            <BaseButton
+              variant="primary"
+              onPress={handleNext}
+              disabled={!householdNumber.trim()}
+              style={styles.button}
+            >
+              다음
+            </BaseButton>
+          ) : (
+            <BaseButton
+              variant="primary"
+              onPress={handleRegister}
+              disabled={code.length !== 8 || isLoading}
+              style={styles.button}
+            >
+              {isLoading ? (
+                <View style={styles.loadingContainer}>
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                </View>
+              ) : (
+                '등록하기'
+              )}
+            </BaseButton>
+          )}
+        </View>
+      </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#F5F5F5',
+  },
+  content: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    marginHorizontal: 20,
+    marginVertical: 20,
+    borderRadius: 12,
+    paddingHorizontal: 24,
+    paddingTop: 32,
+    paddingBottom: 24,
+  },
+  header: {
+    marginBottom: 32,
+  },
+  headerTitle: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: '#242424',
+    marginBottom: 12,
+  },
+  backLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  backLinkText: {
+    fontSize: 14,
+    color: '#242424',
+  },
+  inputContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 24,
+  },
+  prompt: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#242424',
+    textAlign: 'center',
+  },
+  inputField: {
+    width: '100%',
+    paddingVertical: 16,
+    paddingHorizontal: 16,
+    borderWidth: 1.5,
+    borderColor: '#F77735',
+    borderRadius: 8,
+    backgroundColor: '#FFFFFF',
+    minHeight: 56,
+    justifyContent: 'center',
+  },
+  inputText: {
+    fontSize: 18,
+    color: '#242424',
+  },
+  inputTextPlaceholder: {
+    color: '#BFBFBF',
+  },
+  inputTextFilled: {
+    color: '#242424',
+  },
+  codeInputWrapper: {
+    paddingVertical: 8,
+    paddingHorizontal: 8,
+  },
+  codeInputContainer: {
+    flexDirection: 'row',
+    gap: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  codeDot: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    borderColor: '#BFBFBF',
+    backgroundColor: '#FFFFFF',
+  },
+  codeDotFilled: {
+    backgroundColor: '#242424',
+    borderColor: '#242424',
+  },
+  keypadContainer: {
+    marginTop: 32,
+    marginBottom: 24,
+    gap: 12,
+  },
+  keypad: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 12,
+  },
+  keypadButton: {
+    width: 64,
+    height: 64,
+    borderRadius: 8,
+    backgroundColor: '#F5F5F5',
+    borderWidth: 1,
+    borderColor: '#F77735',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  keypadButtonText: {
+    fontSize: 24,
+    fontWeight: '600',
+    color: '#242424',
+  },
+  deleteButton: {
+    width: 64,
+    height: 64,
+    borderRadius: 8,
+    backgroundColor: '#F5F5F5',
+    borderWidth: 1,
+    borderColor: '#F77735',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  buttonContainer: {
+    marginTop: 'auto',
+    paddingTop: 24,
+  },
+  button: {
+    width: '100%',
+  },
+  loadingContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});
