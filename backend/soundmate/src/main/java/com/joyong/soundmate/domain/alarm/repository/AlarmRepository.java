@@ -1,9 +1,13 @@
 package com.joyong.soundmate.domain.alarm.repository;
 
 import com.joyong.soundmate.domain.alarm.entity.Alarm;
+import com.joyong.soundmate.domain.alarm.enums.AlarmType;
 import com.joyong.soundmate.domain.alarm.enums.SendStatus;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 
 import java.time.LocalDateTime;
 import java.util.Collection;
@@ -50,7 +54,9 @@ public interface AlarmRepository extends JpaRepository<Alarm, Long> {
                     @Param("receiverRoomId") Long receiverRoomId,
                     @Param("now") LocalDateTime now);
 
-    /** 벌크 읽음 처리 */
+    /**
+     * 벌크 읽음 처리
+     */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""
         update Alarm a
@@ -66,4 +72,47 @@ public interface AlarmRepository extends JpaRepository<Alarm, Long> {
 
     long countByReceiver_IdAndReadFalse(Long receiverRoomId);
 
+
+    /**
+     * 나(보낸이) + 타입
+     */
+    @Query("""
+        select a from Alarm a
+        where a.sender.id = :roomId
+          and a.type = :type
+          and (:lastId is null or a.alarmId < :lastId)
+        order by a.alarmId desc
+    """)
+    Slice<Alarm> findSentByType(@Param("roomId") Long roomId,
+                                @Param("type") AlarmType type,
+                                @Param("lastId") Long lastId,
+                                Pageable pageable);
+
+    /**
+     * 나(받는이) + 타입
+     */
+    @Query("""
+        select a from Alarm a
+        where a.receiver.id = :roomId
+          and a.type = :type
+          and (:lastId is null or a.alarmId < :lastId)
+        order by a.alarmId desc
+    """)
+    Slice<Alarm> findReceivedByType(@Param("roomId") Long roomId,
+                                    @Param("type") AlarmType type,
+                                    @Param("lastId") Long lastId,
+                                    Pageable pageable);
+
+    /**
+     * 전체(보낸/받은 모두)
+     */
+    @Query("""
+        select a from Alarm a
+        where (a.sender.id = :roomId or a.receiver.id = :roomId)
+          and (:lastId is null or a.alarmId < :lastId)
+        order by a.alarmId desc
+    """)
+    Slice<Alarm> findAllForRoom(@Param("roomId") Long roomId,
+                                @Param("lastId") Long lastId,
+                                Pageable pageable);
 }

@@ -30,7 +30,7 @@ public class StingAlarmHandler {
             System.out.println("[DEBUG] create Alarm => stinger=" + sting.getStingerRoom().getId() +
                     " victim=" + sting.getVictimRoom().getId());
             Alarm alarm = Alarm.builder()
-                    .type(AlarmType.SELF_WARNING)
+                    .type(AlarmType.STING)
                     .sender(sting.getStingerRoom())
                     .receiver(sting.getVictimRoom())
                     .body("이웃이 찔렀습니다")

@@ -69,9 +69,8 @@ public class StingService {
         );
 
         // 3) 🔔 알림: 트랜잭션 커밋 후 alarm 모듈이 처리하도록 이벤트 발행
-        System.out.println("[DEBUG] Sting saved size = " + saved.size());
+
         eventPublisher.publishEvent(new StingCreatedEvent(saved));
-        System.out.println("[DEBUG] StingCreatedEvent published");
 
         // 4) 응답 DTO 매핑
         return saved.stream().map(s -> new StingResponse(
