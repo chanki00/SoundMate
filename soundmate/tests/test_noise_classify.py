@@ -70,7 +70,7 @@ class TestNoiseClassifyEndpoint:
         # Mock API 응답
         mock_response1 = Mock()
         mock_response1.status_code = 201
-        mock_response1.json.return_value = {"id": 1}
+        mock_response1.json.return_value = {"soundDataId": 1}
         
         mock_response2 = Mock()
         mock_response2.status_code = 201
@@ -91,7 +91,7 @@ class TestNoiseClassifyEndpoint:
         result = response.json()
         assert "noise_event" in result
         assert "noise_type" in result
-        assert result["noise_event"]["id"] == 1
+        assert result["noise_event"]["soundDataId"] == 1
         assert result["noise_type"]["id"] == 2
 
         # 모델 호출 확인
@@ -198,6 +198,31 @@ class TestNoiseClassifyEndpoint:
         assert response.status_code == 400
         assert "Noise event API 오류" in response.json()["detail"]
 
+    @patch("app.main.httpx.AsyncClient")
+    def test_noise_below_threshold(
+        self, mock_httpx, client, mock_model, sample_audio_file, valid_form_data
+    ):
+        """소음이 임계값 미만일 때 204 No Content 응답 처리"""
+        app.state.model = mock_model
+
+        # 첫 번째 API가 204 No Content 반환
+        mock_response = Mock()
+        mock_response.status_code = 204
+
+        mock_client_instance = AsyncMock()
+        mock_client_instance.__aenter__.return_value = mock_client_instance
+        mock_client_instance.__aexit__.return_value = None
+        mock_client_instance.post.return_value = mock_response
+        mock_httpx.return_value = mock_client_instance
+
+        files = {"file": sample_audio_file}
+        response = client.post("/api/ai/noise-classify", data=valid_form_data, files=files)
+
+        assert response.status_code == 200
+        result = response.json()
+        assert "message" in result
+        assert "임계값 미만" in result["message"]
+
     # @patch("app.main.httpx.AsyncClient")
     # def test_payload_structure(
     #     self, mock_httpx, client, mock_model, sample_audio_file, valid_form_data, capsys
@@ -208,7 +233,7 @@ class TestNoiseClassifyEndpoint:
     #     # Mock API 응답
     #     mock_response1 = Mock()
     #     mock_response1.status_code = 201
-    #     mock_response1.json.return_value = {"id": 1}
+    #     mock_response1.json.return_value = {"soundDataId": 1}
         
     #     mock_response2 = Mock()
     #     mock_response2.status_code = 201
