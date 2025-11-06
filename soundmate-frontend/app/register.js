@@ -2,12 +2,13 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useNavigation } from 'expo-router';
 import React, { useLayoutEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import BaseButton from '../components/BaseButton';
 import DateTimePicker from '../components/DateTimePicker';
 import NavBar from '../components/NavBar';
 import PageHeader from '../components/PageHeader';
 import { Text } from '../components/Themed';
+import { createNotice } from '../src/api/notice';
 
 const EVENT_TYPES = [
   { id: 'repair', label: '내부 수리' },
@@ -36,6 +37,7 @@ export default function RegisterScreen() {
   const [showEndDatePicker, setShowEndDatePicker] = useState(false);
   const [showStartTimePicker, setShowStartTimePicker] = useState(false);
   const [showEndTimePicker, setShowEndTimePicker] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
 
   // 하단 탭바 숨기기
   useLayoutEffect(() => {
@@ -63,18 +65,112 @@ export default function RegisterScreen() {
     router.replace('/notice');
   };
 
-  const handleRegister = () => {
-    // 등록 로직 구현
-    console.log('등록:', {
-      eventType,
-      noiseLevel,
-      startDate,
-      endDate,
-      startTime,
-      endTime,
-    });
-    // 등록 후 이전 페이지로 이동
-    router.replace('/notice'); 
+  // 이벤트 종류를 API content 형식으로 변환
+  const getEventContent = (type) => {
+    const eventTypeMap = {
+      repair: '내부 수리',
+      interior: '인테리어',
+      moving: '이사',
+      instrument: '악기 연습',
+      furniture: '가구 이동',
+      other: '기타',
+    };
+    return eventTypeMap[type] || '기타';
+  };
+
+  // 소음 레벨을 API 형식으로 변환
+  const getNoiseLevel = (level) => {
+    const noiseLevelMap = {
+      normal: 'NORMAL',
+      high: 'LOUD',
+      very_high: 'LOUD',
+    };
+    return noiseLevelMap[level] || 'NORMAL';
+  };
+
+  // Date 객체를 YYYY-MM-DD 형식으로 변환
+  const formatDateForAPI = (date) => {
+    if (!date) return null;
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  };
+
+  // Date 객체를 시간 객체로 변환
+  const formatTimeForAPI = (time) => {
+    if (!time) return null;
+    return {
+      hour: time.getHours(),
+      minute: time.getMinutes(),
+      second: 0,
+      nano: 0,
+    };
+  };
+
+  const handleRegister = async () => {
+    // 유효성 검사
+    if (!startDate || !endDate) {
+      Alert.alert('입력 오류', '시작 날짜와 종료 날짜를 선택해주세요.');
+      return;
+    }
+
+    if (!startTime || !endTime) {
+      Alert.alert('입력 오류', '시작 시간과 종료 시간을 선택해주세요.');
+      return;
+    }
+
+    if (startDate > endDate) {
+      Alert.alert('입력 오류', '시작 날짜는 종료 날짜보다 이전이어야 합니다.');
+      return;
+    }
+
+    try {
+      setIsLoading(true);
+
+      // TODO: 실제로는 storage나 context에서 roomId를 가져와야 합니다
+      // 임시로 101로 설정 (실제 구현 시 수정 필요)
+      const roomId = 101;
+
+      // API 요청 데이터 구성
+      const requestData = {
+        roomId,
+        content: getEventContent(eventType),
+        startDate: formatDateForAPI(startDate),
+        endDate: formatDateForAPI(endDate),
+        startTime: formatTimeForAPI(startTime),
+        endTime: formatTimeForAPI(endTime),
+        noiseLevel: getNoiseLevel(noiseLevel),
+      };
+
+      console.log('등록 요청 데이터:', requestData);
+
+      // API 호출
+      const response = await createNotice(requestData);
+      console.log('등록 성공:', response);
+
+      // 성공 알림
+      Alert.alert('등록 완료', '이벤트가 성공적으로 등록되었습니다.', [
+        {
+          text: '확인',
+          onPress: () => router.replace('/notice'),
+        },
+      ]);
+    } catch (error) {
+      console.error('등록 실패:', error);
+      
+      // 에러 메시지 추출
+      let errorMessage = '이벤트 등록에 실패했습니다.';
+      if (error.response?.data?.message) {
+        errorMessage = error.response.data.message;
+      } else if (error.message) {
+        errorMessage = error.message;
+      }
+
+      Alert.alert('등록 실패', errorMessage);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -244,8 +340,13 @@ export default function RegisterScreen() {
           >
             취소
           </BaseButton>
-          <BaseButton variant="primary" onPress={handleRegister} style={styles.registerButton}>
-            등록
+          <BaseButton
+            variant="primary"
+            onPress={handleRegister}
+            style={styles.registerButton}
+            disabled={isLoading}
+          >
+            {isLoading ? '등록 중...' : '등록'}
           </BaseButton>
         </View>
       </ScrollView>
