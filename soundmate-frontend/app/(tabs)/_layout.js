@@ -104,6 +104,14 @@ export default function TabLayout() {
           ),
         }}
       />
+
+      {/* 등록 화면 - 하단 탭 숨김 */}
+      <Tabs.Screen
+        name="register"
+        options={{
+          href: null, // 탭에서 숨김
+        }}
+      />
     </Tabs>
   );
 }
