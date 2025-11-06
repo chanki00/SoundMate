@@ -2,6 +2,8 @@
 import React, { useState, useMemo } from 'react';
 import { StyleSheet, View, Image, Pressable } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import React from 'react';
+import { Image, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Badge, IconButton } from 'react-native-paper';
 import { Text } from './Themed';
 import NotificationSheet from './NotificationSheet'; // ✅ 추가
@@ -108,19 +110,22 @@ export default function NavBar({
   );
 }
 
-function NavIcon({ name, onPress, count = 0, accessibilityLabel, iconColor }) {
+function NavIcon({ name, onPress, count = 0, accessibilityLabel, iconColor, isS10 = false }) {
+  const iconSize = isS10 ? 24 : 34; // 갤럭시 S10일 때 아이콘 크기 축소
+  const buttonSize = isS10 ? 28 : 36;
+
   return (
     <View style={styles.iconWrap}>
       <IconButton
         icon={({ size }) => (
-          <MaterialCommunityIcons name={name} size={34} color={iconColor} />
+          <MaterialCommunityIcons name={name} size={iconSize} color={iconColor} />
         )}
-        size={36}
+        size={buttonSize}
         onPress={onPress}
         accessibilityLabel={accessibilityLabel}
       />
       {count > 0 && (
-        <Badge style={styles.badge} size={18}>
+        <Badge style={styles.badge} size={isS10 ? 14 : 18}>
           {count > 99 ? '99+' : count}
         </Badge>
       )}

@@ -1,11 +1,11 @@
 // app/(tabs)/home.js
-import React from 'react';
-import { View, Image, StyleSheet, Pressable, useWindowDimensions } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { Text } from '../../components/Themed';
+import React from 'react';
+import { Image, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import NavBar from '../../components/NavBar';
+import { Text } from '../../components/Themed';
 
 // ✅ 로고 경로 맞게 변경
 const LOGO = require('../../assets/images/logo_white.png');
@@ -13,6 +13,8 @@ const LOGO = require('../../assets/images/logo_white.png');
 export default function Home() {
   const { width } = useWindowDimensions();
   const isWide = width >= 720;
+  const isS10 = width < 420; // 갤럭시 S10 (모바일) - 420px 미만
+  const isTab = width >= 420; // 갤럭시 탭 (태블릿) - 420px 이상
 
   // 🔧 전체 영역 너비 및 간격 설정
   const contentMaxW = Math.min(width * 0.92, 1080);
@@ -21,19 +23,24 @@ export default function Home() {
   const leftW = isWide ? Math.min(width * 0.46, 560) : '100%';
   const rightW = isWide ? Math.min(width * 0.34, 380) : '100%';
 
-  const logoW = Math.min(width * (isWide ? 0.42 : 0.68), 540);
-  const logoRatio = 2.2;
+  // 갤럭시 S10: 로고 크기를 240*200으로 고정
+  // 갤럭시 탭: 기존 반응형 크기 유지
+  const logoW = isS10 ? 240 : Math.min(width * (isWide ? 0.42 : 0.68), 540);
+  const logoH = isS10 ? 200 : undefined; // S10일 때만 높이 지정
+  const logoRatio = isS10 ? undefined : 2.2; // S10은 width/height 직접 지정, 탭은 aspectRatio 사용
 
   const cardMinH = isWide ? 110 : 96; // 버튼 높이감 조정 가능
 
   return (
     <LinearGradient
       colors={['#F77735', '#E4A148']}
-      start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
       style={styles.gradient}
     >
       {/* 상단 NavBar */}
-      <View style={{ paddingTop: 8 }}>
+      {/* 갤럭시 S10일 때만 네비게이션 바 위치 20px 아래로 */}
+      <View style={{ paddingTop: isS10 ? 20 : 8 }}>
         <NavBar
           title="101 호"
           showBottomBorder={false}
@@ -61,14 +68,21 @@ export default function Home() {
             styles.left,
             isWide ? styles.leftWide : styles.leftNarrow,
             isWide && { width: leftW },
+            !isWide && { marginBottom: 24 }, // 모바일일 때 텍스트와 버튼 사이 마진
           ]}
         >
           <Image
             source={LOGO}
-            style={[styles.logo, { width: logoW, aspectRatio: logoRatio }]}
+            style={[
+              styles.logo,
+              // 갤럭시 S10: 240*200 고정 크기
+              // 갤럭시 탭: width와 aspectRatio 사용
+              isS10 ? { width: logoW, height: logoH } : { width: logoW, aspectRatio: logoRatio },
+            ]}
             resizeMode="contain"
           />
-          <View style={{ height: 16 }} />
+          {/* 갤럭시 S10: 로고와 텍스트 사이 간격 12px */}
+          <View style={{ height: isS10 ? 12 : 16 }} />
           <Text style={styles.copyHeader}>더 나은 삶을 위해</Text>
           <Text style={styles.copyBody}>소음을 기록하고, 평화를 설계합니다.</Text>
         </View>
@@ -177,9 +191,9 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
-    paddingVertical: 12,        // ✅ 위아래 동일 여백으로 대칭감 유지
+    paddingVertical: 12, // ✅ 위아래 동일 여백으로 대칭감 유지
     paddingHorizontal: 14,
-    justifyContent: 'center',   // ✅ 내부 콘텐츠 세로축 가운데 정렬 (핵심)
+    justifyContent: 'center', // ✅ 내부 콘텐츠 세로축 가운데 정렬 (핵심)
     elevation: 3,
     shadowColor: '#000',
     shadowOpacity: 0.08,
@@ -189,7 +203,7 @@ const styles = StyleSheet.create({
 
   cardInner: {
     flexDirection: 'row',
-    alignItems: 'center',       // ✅ 아이콘과 텍스트 세로 가운데
+    alignItems: 'center', // ✅ 아이콘과 텍스트 세로 가운데
     gap: 16,
   },
 
@@ -204,7 +218,7 @@ const styles = StyleSheet.create({
 
   textCol: {
     flex: 1,
-    justifyContent: 'center',   // ✅ 텍스트 수직 가운데
+    justifyContent: 'center', // ✅ 텍스트 수직 가운데
   },
 
   // 텍스트 설정 (폰트 내부 여백 최소화)
