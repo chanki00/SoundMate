@@ -1,9 +1,11 @@
 // components/NavBar.js
+import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import { StyleSheet, View, Image, Pressable, useWindowDimensions } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import React from 'react';
-import { Image, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Badge, IconButton } from 'react-native-paper';
 import { Text } from './Themed';
+import NotificationSheet from '../components/NotificationSheet'; 
+
 
 const COLORS = {
   text: '#242424',
@@ -25,77 +27,85 @@ export default function NavBar({
   bgColor = COLORS.bg,
 
   // ⬇️ 왼쪽 로고 관련 prop
-  leftLogoSource, // 예: require('../../assets/images/logo_black.png')
-  onPressLeftLogo, // 로고 눌렀을 때 (옵션)
-  // leftLogoStyle,           // ⚠️ 테스트 중에는 크기 덮어쓰기 방지 위해 잠시 비활성화
+  leftLogoSource,            // 예: require('../../assets/images/logo_black.png')
+  onPressLeftLogo,           // 로고 눌렀을 때 (옵션)
 }) {
-  const { width } = useWindowDimensions();
-  const isS10 = width < 420; // 갤럭시 S10 (모바일) - 420px 미만
+  // ✅ 알림 패널 열림 상태
+  const [notifOpen, setNotifOpen] = useState(false);
+
+  // ✅ 데모용 알림 데이터 (실제 API 연결 시 교체 가능)
+  const notifications = useMemo(
+    () => [
+      { id: '1', type: '찌르기', text: '조용히 해달라는 요청을 받았습니다 !', ago: '1분 전' },
+      { id: '2', type: '내 소리', text: '내 소리 00dB이 감지되었습니다 !', ago: '3분 전' },
+      { id: '3', type: '찌르기', text: '조용히 해달라는 요청을 받았습니다 !', ago: 'Oct/29/2025 10:29 PM' },
+    ],
+    []
+  );
+
+  // ✅ 벨 아이콘 클릭 핸들러
+  const handleBellPress = () => {
+    onPressBell && onPressBell();
+    setNotifOpen(true);
+  };
 
   return (
-    <View
-      style={[
-        styles.container,
-        {
-          backgroundColor: bgColor,
-          height: isS10 ? 52 : 88, // 갤럭시 S10일 때 높이 축소
-          marginTop: isS10 ? 20 : 0, // 갤럭시 S10일 때 상단 마진 20px 추가
-        },
-        showBottomBorder && { borderBottomWidth: 1, borderBottomColor: COLORS.border },
-      ]}
-    >
-      {/* 왼쪽: 로고 */}
-      <View style={styles.leftWrap}>
-        {leftLogoSource ? (
-          <Pressable onPress={onPressLeftLogo} hitSlop={8} disabled={!onPressLeftLogo}>
-            {/* ✅ 로고 크기는 'logoBox'에서 확정 */}
-            <View
-              style={[
-                styles.logoBox,
-                isS10 && { width: 180, height: 38 }, // 갤럭시 S10일 때 로고 크기 축소
-              ]}
-            >
-              <Image
-                source={leftLogoSource}
-                style={styles.logo}
-                // style={[styles.logo, leftLogoStyle]} // ← 필요 시 이 줄로 바꿔서 사용
-                resizeMode="contain"
-              />
-            </View>
-          </Pressable>
-        ) : null}
+    <>
+      <View
+        style={[
+          styles.container,
+          { backgroundColor: bgColor },
+          showBottomBorder && { borderBottomWidth: 1, borderBottomColor: COLORS.border },
+        ]}
+      >
+        {/* 왼쪽: 로고 */}
+        <View style={styles.leftWrap}>
+          {leftLogoSource ? (
+            <Pressable onPress={onPressLeftLogo} hitSlop={8} disabled={!onPressLeftLogo}>
+              <View style={styles.logoBox}>
+                <Image
+                  source={leftLogoSource}
+                  style={styles.logo}
+                  resizeMode="contain"
+                />
+              </View>
+            </Pressable>
+          ) : null}
+        </View>
+
+        {/* 오른쪽: 타이틀 + 아이콘들 */}
+        <View style={styles.rightWrap}>
+          <Text style={[styles.title, { color: textColor }]}>{title}</Text>
+
+          {/* 알림 아이콘 */}
+          <NavIcon
+            name="bell-outline"
+            onPress={handleBellPress} // ✅ 알림 패널 열기
+            count={bellCount}
+            accessibilityLabel="알림"
+            iconColor={iconColor}
+          />
+
+          {/* 리포트 아이콘 */}
+          <NavIcon
+            name="file-document-outline"
+            onPress={onPressReport}
+            count={reportCount}
+            accessibilityLabel="리포트"
+            iconColor={iconColor}
+          />
+        </View>
       </View>
 
-      {/* 오른쪽: 타이틀 + 아이콘들 */}
-      <View style={styles.rightWrap}>
-        <Text
-          style={[
-            styles.title,
-            { color: textColor },
-            isS10 && { fontSize: 20 }, // 갤럭시 S10일 때 타이틀 폰트 크기 축소
-          ]}
-        >
-          {title}
-        </Text>
-
-        <NavIcon
-          name="bell-outline"
-          onPress={onPressBell}
-          count={bellCount}
-          accessibilityLabel="알림"
-          iconColor={iconColor}
-          isS10={isS10}
-        />
-        <NavIcon
-          name="file-document-outline"
-          onPress={onPressReport}
-          count={reportCount}
-          accessibilityLabel="리포트"
-          iconColor={iconColor}
-          isS10={isS10}
-        />
-      </View>
-    </View>
+      {/* ✅ 알림 모달 패널 */}
+      <NotificationSheet
+        visible={notifOpen}
+        onClose={() => setNotifOpen(false)}
+        topOffset={88}      // 네비게이션 높이만큼 아래 배치
+        width={380}         // 패널 너비 (태블릿 기준)
+        notifications={notifications}
+      />
+    </>
   );
 }
 
@@ -124,7 +134,7 @@ function NavIcon({ name, onPress, count = 0, accessibilityLabel, iconColor, isS1
 
 const styles = StyleSheet.create({
   container: {
-    // height는 동적으로 설정됨 (갤럭시 S10: 52, 탭: 88)
+    height: 88, // ⬆️ 상단바 높이
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between', // 좌/우 배치
@@ -132,35 +142,29 @@ const styles = StyleSheet.create({
     paddingRight: 20,
   },
 
-  // ⬇️ 왼쪽이 공간을 넉넉히 가져가게
   leftWrap: {
-    flex: 1, // ★ 로고 영역 확장
-    flexShrink: 0, // ★ 줄어들지 않게
+    flex: 1,
+    flexShrink: 0,
     justifyContent: 'center',
     alignItems: 'flex-start',
     paddingRight: 12,
   },
 
-  // ⬇️ '로고 크기'는 여기서 확정 (원하는 값으로 조절)
   logoBox: {
-    width: 300, // ✅ 태블릿 기준 넉넉하게 (원하면 320~360도 OK)
+    width: 300, // ✅ 태블릿 기준 넉넉하게 (320~360도 OK)
     height: 64, // ✅ container.height(88)의 ~73%
-    // debug용으로 확인하고 싶으면 주석 해제
-    // backgroundColor: '#ffeeee',
   },
 
-  // 이미지 자체는 박스 100% 채우기 + 비율 유지
   logo: {
     width: '100%',
     height: '100%',
   },
 
-  // ⬇️ 오른쪽은 필요할 때 살짝 줄어들도록
   rightWrap: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    flexShrink: 1, // 공간 부족 시 오른쪽이 먼저 수축
+    flexShrink: 1,
   },
 
   title: {
