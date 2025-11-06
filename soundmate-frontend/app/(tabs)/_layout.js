@@ -1,12 +1,97 @@
-// app/(tabs)/_layout.js
+// app/(tabs)/_layout.js — 아이콘·라벨 크기 살짝 키운 버전
 import { Tabs } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useWindowDimensions } from 'react-native';
+import React from 'react';
+import { View, Pressable, Text, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+function CustomTabBar({ state, descriptors, navigation }) {
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const isS10 = width < 420;
+
+  const activeColor = '#F77735';
+  const inactiveColor = '#BFBFBF';
+  const ICON_SIZE = isS10 ? 26 : 28;   // ✅ 기존보다 +4씩 키움
+  const LABEL_SIZE = isS10 ? 13 : 14;  // ✅ 기존보다 +2씩 키움
+
+  return (
+    <View
+      style={{
+        backgroundColor: '#fff',
+        borderTopWidth: 0.5,
+        borderTopColor: '#BFBFBF',
+        paddingBottom: (insets.bottom || 0) + 10,
+        paddingTop: 6,
+        minHeight: isS10 ? 68 : 72,
+        flexDirection: 'row',
+        alignItems: 'center',
+        elevation: 8,
+        shadowOpacity: 0.06,
+        shadowRadius: 4,
+        shadowOffset: { width: 0, height: -2 },
+      }}
+    >
+      {state.routes.map((route, index) => {
+        const { options } = descriptors[route.key];
+        const focused = state.index === index;
+        const tint = focused ? activeColor : inactiveColor;
+
+        const labelText =
+          typeof options.tabBarLabel === 'string'
+            ? options.tabBarLabel
+            : options.title || route.name;
+
+        const icon = options.tabBarIcon
+          ? options.tabBarIcon({ focused, color: tint, size: ICON_SIZE })
+          : <MaterialCommunityIcons name="dots-horizontal" color={tint} size={ICON_SIZE} />;
+
+        const onPress = () => {
+          const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+          if (!focused && !event.defaultPrevented) navigation.navigate(route.name);
+        };
+
+        return (
+          <Pressable
+            key={route.key}
+            onPress={onPress}
+            onLongPress={() => navigation.emit({ type: 'tabLongPress', target: route.key })}
+            accessibilityRole="button"
+            accessibilityState={focused ? { selected: true } : {}}
+            style={{
+              flex: 1,
+              alignItems: 'center',
+              justifyContent: 'center',
+              paddingVertical: 6,
+            }}
+          >
+            {/* 아이콘 + 라벨 가로 정렬 */}
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              {icon}
+              <Text
+                style={{
+                  marginLeft: 8,           // 아이콘-라벨 간격 조금 더 확보
+                  fontSize: LABEL_SIZE,
+                  lineHeight: LABEL_SIZE + 3,
+                  color: tint,
+                  fontWeight: focused ? '600' : '500', // ✅ 강조 효과
+                  includeFontPadding: false,
+                }}
+                allowFontScaling={false}
+                numberOfLines={1}
+                ellipsizeMode="tail"
+              >
+                {labelText}
+              </Text>
+            </View>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
 
 export default function TabLayout() {
-  const { width } = useWindowDimensions();
-  const isS10 = width < 420; // 갤럭시 S10 (모바일) - 420px 미만
-
   return (
     <Tabs
       initialRouteName="home"
@@ -14,93 +99,60 @@ export default function TabLayout() {
         headerShown: false,
         tabBarActiveTintColor: '#F77735',
         tabBarInactiveTintColor: '#BFBFBF',
-        tabBarStyle: {
-          backgroundColor: '#fff',
-          borderTopWidth: 0.5,
-          borderTopColor: '#BFBFBF',
-          height: isS10 ? 58 : 65,
-          // 갤럭시 S10: 하단 마진 88px, 갤럭시 탭: 하단 마진 80px
-          paddingBottom: isS10 ? 88 : 80,
-          paddingTop: 12,
-          justifyContent: 'center',
-          alignItems: 'center',
-        },
-        tabBarLabelStyle: {
-          fontSize: isS10 ? 10 : 12,
-          marginTop: 6,
-        },
-        tabBarIconStyle: {
-          alignSelf: 'center',
-        },
       }}
+      tabBar={(props) => <CustomTabBar {...props} />}
     >
-      {/* 🏠 홈 */}
       <Tabs.Screen
         name="home"
         options={{
           title: '홈',
           tabBarLabel: 'Home',
           tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons name="home-outline" color={color} size={size + 2} />
+            <MaterialCommunityIcons name="home-outline" color={color} size={size || 28} />
           ),
-          // 갤럭시 S10일 때 하단 탭바 숨기기
-          tabBarStyle: isS10
-            ? {
-                height: 0,
-                paddingBottom: 0,
-                paddingTop: 0,
-                borderTopWidth: 0,
-                elevation: 0,
-                shadowOpacity: 0,
-              }
-            : undefined,
         }}
       />
-
-      {/* 📊 리포트 */}
       <Tabs.Screen
         name="report"
         options={{
           title: '리포트',
           tabBarLabel: 'Report',
           tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons name="chart-line" color={color} size={size + 2} />
+            <MaterialCommunityIcons name="chart-line" color={color} size={size || 28} />
           ),
         }}
       />
-
-      {/* 🔊 내 소리 이벤트 */}
       <Tabs.Screen
         name="sound"
         options={{
           title: '내 소리',
           tabBarLabel: 'My Sound',
           tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons name="chart-timeline-variant" color={color} size={size + 2} />
+            <MaterialCommunityIcons
+              name="chart-timeline-variant"
+              color={color}
+              size={size || 28}
+            />
           ),
         }}
       />
-
-      {/* ✋ 찌르기 */}
       <Tabs.Screen
         name="sting"
         options={{
           title: '찌르기',
           tabBarLabel: 'Sting',
           tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons name="hand-pointing-right" color={color} size={size + 2} />
+            <MaterialCommunityIcons name="hand-pointing-right" color={color} size={size || 28} />
           ),
         }}
       />
-
-      {/* 📢 이벤트 공지 */}
       <Tabs.Screen
         name="notice"
         options={{
           title: '공지',
           tabBarLabel: 'Notice',
           tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons name="forum-outline" color={color} size={size + 2} />
+            <MaterialCommunityIcons name="forum-outline" color={color} size={size || 28} />
           ),
         }}
       />
