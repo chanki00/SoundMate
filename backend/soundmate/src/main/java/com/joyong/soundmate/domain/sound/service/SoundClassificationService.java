@@ -10,6 +10,8 @@ import com.joyong.soundmate.domain.sound.repository.SoundTypeRepository;
 import jakarta.transaction.Transactional;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
+
 @Service
 public class SoundClassificationService {
 
@@ -23,22 +25,22 @@ public class SoundClassificationService {
     }
 
     @Transactional
-    public Long createNoiseType(NoiseTypeCreateRequest request) {
+    public List<Long> createNoiseType(NoiseTypeCreateRequest request) {
         SoundData soundData = soundDataRepository.findById(request.soundDataId())
                 .orElseThrow(() -> new IllegalArgumentException("SoundData not found: " + request.soundDataId()));
-        return persistSoundType(soundData, request.type(), request.predictedValue());
+        return request.items().stream()
+                .map(item -> persistSoundType(soundData, item.type(), item.predictedValue()))
+                .toList();
     }
 
     @Transactional
-    public Long upsertSoundType(SoundTypeUpsertRequest request) {
+    public List<Long> upsertSoundType(SoundTypeUpsertRequest request) {
         SoundData soundData = soundDataRepository.findById(request.soundDataId())
                 .orElseThrow(() -> new IllegalArgumentException("SoundData not found: " + request.soundDataId()));
 
-        Long lastId = null;
-        for (SoundTypeUpsertRequest.TypeItem item : request.items()) {
-            lastId = persistSoundType(soundData, item.label(), item.confidence());
-        }
-        return lastId;
+        return request.items().stream()
+                .map(item -> persistSoundType(soundData, item.label(), item.confidence()))
+                .toList();
     }
 
     private Long persistSoundType(SoundData soundData, SoundLabel label, Double confidence) {
