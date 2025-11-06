@@ -14,10 +14,7 @@ public interface SoundDataRepository extends JpaRepository<SoundData, Long> {
     select sd
     from SoundData sd
     where sd.room.id <> :homeId
-      and (
-          (sd.startedAt <= :end and sd.endedAt >= :start)
-          or (sd.startedAt between :start and :end)
-      )
+      and sd.startedAt between :start and :end
     """)
     List<SoundData> findNeighborSounds(@Param("homeId") Long homeId,
                                        @Param("start") LocalDateTime start,
@@ -28,10 +25,7 @@ public interface SoundDataRepository extends JpaRepository<SoundData, Long> {
     from SoundData sd
     left join fetch sd.types st
     where sd.room.id = :roomId
-      and (
-          (sd.startedAt <= :end and sd.endedAt >= :start)
-          or (sd.startedAt between :start and :end)
-      )
+      and sd.startedAt between :start and :end
     order by sd.startedAt desc
     """)
     List<SoundData> findMyNoiseEvents(@Param("roomId") Long roomId,

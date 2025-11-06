@@ -49,7 +49,7 @@ public class NoiseRankingService {
         Map<Long, Ranked> bestByRoom = new HashMap<>();
 
         for (SoundData sd : raws) {
-            if (!isInTodayTimeBand(sd.getStartedAt(), sd.getEndedAt(), from, to)) continue;
+            if (!isInTodayTimeBand(sd.getStartedAt(), from, to)) continue;
 
             Long srcId = sd.getRoom() != null ? sd.getRoom().getId() : null;
             if (srcId == null) continue;
@@ -131,20 +131,15 @@ public class NoiseRankingService {
     }
 
 
-    private static boolean isInTodayTimeBand(LocalDateTime s, LocalDateTime e, LocalTime from, LocalTime to) {
-        if (s == null || e == null) return false;
+    private static boolean isInTodayTimeBand(LocalDateTime s, LocalTime from, LocalTime to) {
+        if (s == null) return false;
         LocalTime startT = s.toLocalTime();
-        LocalTime endT = e.toLocalTime();
-
-        // 자정 넘기는 구간(22:00~06:00) 처리
         boolean crossesMidnight = to.isBefore(from);
 
         if (crossesMidnight) {
-            // 22:00~24:00 or 00:00~06:00 중 하나라도 겹치면 true
-            return ( !startT.isBefore(from) || !endT.isAfter(to) );
+            return !startT.isBefore(from) || !startT.isAfter(to);
         } else {
-            // 일반 구간 (예: 09:00~18:00)
-            return !endT.isBefore(from) && !startT.isAfter(to);
+            return !startT.isBefore(from) && !startT.isAfter(to);
         }
     }
 

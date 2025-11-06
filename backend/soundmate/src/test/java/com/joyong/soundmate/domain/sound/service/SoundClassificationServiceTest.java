@@ -63,9 +63,7 @@ class SoundClassificationServiceTest {
         soundData = soundDataRepository.save(SoundData.builder()
                 .room(room)
                 .startedAt(LocalDateTime.now().minusMinutes(5))
-                .endedAt(LocalDateTime.now())
                 .avgdB(70L)
-                .startdB(65L)
                 .maxdB(80L)
                 .build());
 

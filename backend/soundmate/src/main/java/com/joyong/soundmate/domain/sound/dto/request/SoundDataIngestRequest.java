@@ -7,8 +7,6 @@ import java.time.LocalDateTime;
 public record SoundDataIngestRequest(
         @NotNull Long roomId,
         @NotNull LocalDateTime startedAt,
-        @NotNull LocalDateTime endedAt,
-        @NotNull Long startDb,
         @NotNull Long avgDb,
         @NotNull Long maxDb
 ) {}
