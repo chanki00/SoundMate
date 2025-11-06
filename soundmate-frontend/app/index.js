@@ -1,9 +1,9 @@
 // app/index.js
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
 import { View, ActivityIndicator, StyleSheet } from 'react-native';
 import Home from './(tabs)/home';
 import HouseholdRegisterScreen from './household-register';
+import { getItem } from '../src/utils/storage';
 
 export default function Index() {
   const [isRegistered, setIsRegistered] = useState(null); // null = 로딩 중
@@ -15,7 +15,7 @@ export default function Index() {
 
   const checkRegistrationStatus = async () => {
     try {
-      const unitInfoString = await AsyncStorage.getItem('unitInfo');
+      const unitInfoString = await getItem('unitInfo');
       if (unitInfoString) {
         const unitInfo = JSON.parse(unitInfoString);
         // building, unit, code가 모두 있어야 등록 완료로 간주

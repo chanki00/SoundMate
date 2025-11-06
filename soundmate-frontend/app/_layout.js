@@ -1,14 +1,15 @@
-// app/_layout.js (최종본)
+// app/_layout.js (수정본)
 import * as Font from 'expo-font';
 import { Stack } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { SafeAreaView, View, Platform } from 'react-native';
 import * as ScreenOrientation from 'expo-screen-orientation';
-import {
-  Provider as PaperProvider,
-  MD3LightTheme,
-  configureFonts,
-} from 'react-native-paper';
+import { useEffect, useState } from 'react';
+import { Platform, SafeAreaView, View } from 'react-native';
+import { MD3LightTheme, Provider as PaperProvider, configureFonts } from 'react-native-paper';
+
+// ✅ 웹 FCM 토큰 발급/리스너 + 서버 등록 API 임포트
+//    (경로 별칭 @ 가 없다면 실제 상대경로로 바꿔주세요)
+import { registerWebPushToken } from '../src/api/push.js';
+import { getFcmTokenForWeb, listenForegroundMessages } from '../src/lib/firebaseWebPush.js';
 
 export default function RootLayout() {
   const [ready, setReady] = useState(false);
@@ -27,6 +28,35 @@ export default function RootLayout() {
       }
     })();
   }, []);
+
+  // ✅ 앱 시작 시(웹일 때만) FCM 토큰 발급 & 서버 등록
+  useEffect(() => {
+    if (!ready) return;
+    if (Platform.OS !== 'web') return;
+
+    let unsub = () => {};
+    (async () => {
+      try {
+        const token = await getFcmTokenForWeb();
+        if (token) {
+          console.log('✅ Web FCM Token:', token);
+          await registerWebPushToken(token); // 서버에 등록 (세대 헤더는 axiosInstance에서 자동 첨부)
+        } else {
+          console.log('⚠️ 알림 권한 거부 or 미지원 브라우저');
+        }
+
+        // (선택) 웹 포그라운드 메시지 로그
+        unsub = listenForegroundMessages(payload => {
+          console.log('🔔 웹 포그라운드 메시지:', payload);
+          // 여기서 토스트/배지 갱신 등 UI 처리 가능
+        });
+      } catch (e) {
+        console.warn('웹 FCM 초기화 실패:', e);
+      }
+    })();
+
+    return () => unsub();
+  }, [ready]);
 
   // react-native-paper 폰트 테마만 Pretendard로 설정
   const fontConfig = {
@@ -86,10 +116,7 @@ export default function RootLayout() {
             <Stack.Screen name="index" options={{ headerShown: false }} />
             {/* /(tabs) → 탭 그룹(하단 탭 표시) */}
             <Stack.Screen name="(tabs)" />
-            <Stack.Screen
-              name="modal"
-              options={{ presentation: 'modal', title: '알림' }}
-            />
+            <Stack.Screen name="modal" options={{ presentation: 'modal', title: '알림' }} />
           </Stack>
         </View>
       </SafeAreaView>

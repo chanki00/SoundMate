@@ -1,6 +1,5 @@
 // app/household-register.js
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
 import {
@@ -14,7 +13,8 @@ import {
 } from 'react-native';
 import BaseButton from '../components/BaseButton';
 import { Text } from '../components/Themed';
-import { registerDevice } from '../src/api/userToken';
+import { issueRegistrationCode, registerDevice } from '../src/api/userToken';
+import { setItem } from '../src/utils/storage';
 
 const NUMBERS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
 
@@ -24,6 +24,7 @@ export default function HouseholdRegisterScreen() {
   const [code, setCode] = useState('');
   const [showKeypad, setShowKeypad] = useState(true); // 기본적으로 키패드 표시
   const [isLoading, setIsLoading] = useState(false); // 등록 중 로딩 상태
+  const [isIssuingCode, setIsIssuingCode] = useState(false); // 등록 코드 발급 중
 
   const handleNumberPress = num => {
     if (step === 1) {
@@ -43,10 +44,55 @@ export default function HouseholdRegisterScreen() {
     }
   };
 
-  const handleNext = () => {
-    if (householdNumber.trim()) {
+  const handleNext = async () => {
+    if (!householdNumber.trim()) {
+      return;
+    }
+
+    setIsIssuingCode(true);
+
+    try {
+      // 호수로 등록 코드 발급
+      const registrationCode = await issueRegistrationCode(householdNumber.trim());
+
+      // 받은 등록 코드를 자동으로 입력
+      setCode(registrationCode);
+
+      // 다음 단계로 이동
       setStep(2);
-      setShowKeypad(true); // 다음 단계로 이동 시 키패드 표시
+      setShowKeypad(true);
+    } catch (error) {
+      console.error('등록 코드 발급 실패:', error);
+
+      let errorMessage = '등록 코드 발급에 실패했습니다. 다시 시도해주세요.';
+
+      if (error.code === 'CORS_ERROR') {
+        errorMessage =
+          'CORS 에러가 발생했습니다. 서버에서 CORS 설정이 필요하거나, 네이티브 앱에서 테스트해주세요.';
+      } else if (error.code === 'NETWORK_ERROR') {
+        if (error.message?.includes('timeout')) {
+          errorMessage = '서버 응답 시간이 초과되었습니다. 네트워크 연결을 확인해주세요.';
+        } else {
+          errorMessage = '네트워크 연결에 실패했습니다. 인터넷 연결을 확인해주세요.';
+        }
+      } else if (error.response) {
+        const status = error.response.status;
+        const data = error.response.data;
+
+        if (status === 400) {
+          errorMessage = data?.message || '잘못된 호수입니다.';
+        } else if (status === 404) {
+          errorMessage = '호수를 찾을 수 없습니다.';
+        } else {
+          errorMessage = data?.message || `등록 코드 발급에 실패했습니다. (${status})`;
+        }
+      } else if (error.message) {
+        errorMessage = error.message;
+      }
+
+      Alert.alert('등록 코드 발급 실패', errorMessage, [{ text: '확인' }]);
+    } finally {
+      setIsIssuingCode(false);
     }
   };
 
@@ -61,13 +107,13 @@ export default function HouseholdRegisterScreen() {
       // 1. API 호출하여 디바이스 등록
       await registerDevice(code);
 
-      // 2. AsyncStorage에 세대 정보 저장
+      // 2. 세대 정보 저장
       const unitInfo = {
         building: 'A', // 필요시 동 번호도 입력받을 수 있음
         unit: householdNumber.trim(),
         code: code,
       };
-      await AsyncStorage.setItem('unitInfo', JSON.stringify(unitInfo));
+      await setItem('unitInfo', JSON.stringify(unitInfo));
 
       // 3. 인덱스로 이동 (AsyncStorage 확인 후 자동으로 홈 화면 표시)
       router.replace('/');
@@ -77,7 +123,26 @@ export default function HouseholdRegisterScreen() {
       // 에러 메시지 표시
       let errorMessage = '등록에 실패했습니다. 다시 시도해주세요.';
 
-      if (error.response) {
+      // 정규화된 에러 형식 또는 원본 axios error 모두 처리
+      if (error.code === 'CORS_ERROR') {
+        // CORS 에러
+        errorMessage =
+          'CORS 에러가 발생했습니다.\n\n' +
+          '해결 방법:\n' +
+          '1. 서버에서 CORS 설정 추가 (권장)\n' +
+          '2. 네이티브 앱(Android/iOS)에서 테스트\n' +
+          '3. 개발용 브라우저 확장 프로그램 사용';
+      } else if (error.code === 'NETWORK_ERROR') {
+        // 네트워크/타임아웃 에러
+        if (error.message?.includes('timeout')) {
+          errorMessage = '서버 응답 시간이 초과되었습니다. 네트워크 연결을 확인해주세요.';
+        } else if (error.message?.includes('CORS')) {
+          errorMessage =
+            'CORS 에러가 발생했습니다. 서버에서 CORS 설정이 필요하거나, 네이티브 앱에서 테스트해주세요.';
+        } else {
+          errorMessage = '네트워크 연결에 실패했습니다. 인터넷 연결을 확인해주세요.';
+        }
+      } else if (error.response) {
         // 서버 에러 응답
         const status = error.response.status;
         const data = error.response.data;
@@ -92,6 +157,7 @@ export default function HouseholdRegisterScreen() {
           errorMessage = data?.message || `등록에 실패했습니다. (${status})`;
         }
       } else if (error.message) {
+        // 정규화된 에러 메시지
         errorMessage = error.message;
       }
 
@@ -123,7 +189,7 @@ export default function HouseholdRegisterScreen() {
           {step === 2 && (
             <Pressable onPress={handleBack} style={styles.backLink}>
               <MaterialCommunityIcons name="chevron-left" size={20} color="#F77735" />
-              <Text style={styles.backLinkText}>세대 정보 등록하기</Text>
+              <Text style={styles.backLinkText}>이전</Text>
             </Pressable>
           )}
         </View>
@@ -146,7 +212,7 @@ export default function HouseholdRegisterScreen() {
             </>
           ) : (
             <>
-              <Text style={styles.prompt}>코드를 입력해주세요</Text>
+              <Text style={styles.prompt}>인증 코드를 입력해주세요</Text>
               <Pressable style={styles.codeInputWrapper} onPress={() => setShowKeypad(true)}>
                 <View style={styles.codeInputContainer}>
                   {[...Array(8)].map((_, index) => (
@@ -198,10 +264,16 @@ export default function HouseholdRegisterScreen() {
             <BaseButton
               variant="primary"
               onPress={handleNext}
-              disabled={!householdNumber.trim()}
+              disabled={!householdNumber.trim() || isIssuingCode}
               style={styles.button}
             >
-              다음
+              {isIssuingCode ? (
+                <View style={styles.loadingContainer}>
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                </View>
+              ) : (
+                '다음'
+              )}
             </BaseButton>
           ) : (
             <BaseButton
