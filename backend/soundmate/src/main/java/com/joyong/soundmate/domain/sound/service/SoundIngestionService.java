@@ -50,7 +50,7 @@ public class SoundIngestionService {
 
         // SoundType은 GPU 서버 연동 후에 추가될 예정 (현재 null)
         Long id = soundDataRepository.save(soundData).getId();
-        log.info("Noise event persisted with id={}", id);
+
 
         long max = soundData.getMaxdB() == null ? 0L : soundData.getMaxdB();
         long avg = soundData.getAvgdB() == null ? 0L : soundData.getAvgdB();
