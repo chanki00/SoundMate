@@ -1,12 +1,11 @@
 // components/NavBar.js
-import React, { useState, useMemo } from 'react';
-import { StyleSheet, View, Image, Pressable } from 'react-native';
+import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import { StyleSheet, View, Image, Pressable, useWindowDimensions } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import React from 'react';
-import { Image, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Badge, IconButton } from 'react-native-paper';
 import { Text } from './Themed';
-import NotificationSheet from './NotificationSheet'; // ✅ 추가
+import NotificationSheet from '../components/NotificationSheet'; 
+
 
 const COLORS = {
   text: '#242424',

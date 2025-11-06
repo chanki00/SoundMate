@@ -1,22 +1,34 @@
 // components/NotificationSheet.js
 import React, { useMemo, useState } from 'react';
-import { StyleSheet, View, Pressable, FlatList } from 'react-native';
+import { StyleSheet, View, Pressable, FlatList, Dimensions } from 'react-native';
 import { Portal, Modal, Text as PaperText, IconButton, Button } from 'react-native-paper';
 
 const COLORS = {
   primary: '#F77735',
+  divider: '#EAEAEA',
 };
+
+const { width: SCREEN_W } = Dimensions.get('window');
 
 export default function NotificationSheet({
   visible,
   onClose,
   notifications = [],
-  topOffset = 88,     // 상단 NavBar 높이만큼 내려서 붙이기
-  width = 380,        // 패널 너비 (태블릿 320~420 추천)
+  topOffset = 88,         // 상단 NavBar 높이만큼 내려서 붙이기
+  /** ✅ 새 옵션들 */
+  widthRatio = 0.5,       // 화면 너비의 비율(기본 50%) — 홈 화면 “절반” 느낌
+  minWidth = 320,         // 너무 좁아지지 않게
+  maxWidth = 560,         // 태블릿에서 과도하게 커지지 않게
+  gutter = 20,            // 오른쪽 벽에서 떨어뜨리는 여백
   initialTab = '전체',
   tabs = ['전체', '찌르기 알림', '내 찌르기', '내 소리'],
 }) {
   const [activeTab, setActiveTab] = useState(initialTab);
+
+  const sheetWidth = Math.min(
+    Math.max(Math.round(SCREEN_W * widthRatio), minWidth),
+    maxWidth
+  );
 
   const filtered = useMemo(() => {
     if (activeTab === '전체') return notifications;
@@ -33,13 +45,17 @@ export default function NotificationSheet({
         onDismiss={onClose}
         dismissable
         overlayAccessibilityLabel="알림 패널 배경"
+        /** 오른쪽 정렬 + 오른쪽 벽에서 gutter만큼 띄우기 */
         style={styles.modalRoot}
-        contentContainerStyle={[styles.aligner, { paddingTop: topOffset }]}
+        contentContainerStyle={[
+          styles.aligner,
+          { paddingTop: topOffset, paddingRight: gutter },
+        ]}
       >
-        <View style={[styles.sheet, { width }]}>
+        <View style={[styles.sheet, { width: sheetWidth }]}>
           {/* 헤더 */}
           <View style={styles.header}>
-            <PaperText variant="titleMedium" style={{ fontWeight: '700' }}>
+            <PaperText variant="titleMedium" style={styles.headerTitle}>
               알림 ({notifications.length})
             </PaperText>
             <IconButton icon="close" size={20} onPress={onClose} accessibilityLabel="알림 패널 닫기" />
@@ -89,7 +105,7 @@ export default function NotificationSheet({
 const styles = StyleSheet.create({
   modalRoot: {
     justifyContent: 'flex-start',
-    alignItems: 'flex-end',
+    alignItems: 'flex-end', // ↗ 오른쪽으로 정렬
   },
   aligner: {
     width: '100%',
@@ -100,14 +116,13 @@ const styles = StyleSheet.create({
   sheet: {
     height: '85%',
     backgroundColor: '#FFF',
-    borderTopLeftRadius: 16,
-    borderBottomLeftRadius: 16,
+    borderRadius: 16,               // ✅ 사각형(모서리 16) 전체
     shadowColor: '#000',
     shadowOpacity: 0.15,
     shadowRadius: 12,
     shadowOffset: { width: -2, height: 4 },
     elevation: 8,
-    borderLeftWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: '#eee',
     overflow: 'hidden',
   },
@@ -115,16 +130,18 @@ const styles = StyleSheet.create({
     height: 56,
     paddingHorizontal: 16,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#EAEAEA',
+    borderBottomColor: COLORS.divider,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  headerTitle: { fontWeight: '700' },
   tabsRow: {
     flexDirection: 'row',
     gap: 6,
     paddingHorizontal: 12,
     paddingVertical: 10,
+    justifyContent: 'center', 
   },
   tabBtn: { borderRadius: 10 },
   tabBtnActive: { backgroundColor: COLORS.primary },
