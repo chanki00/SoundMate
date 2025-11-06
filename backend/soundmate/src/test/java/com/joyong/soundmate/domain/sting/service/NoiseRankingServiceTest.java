@@ -106,14 +106,13 @@ class NoiseRankingServiceTest {
 
         log.info("findNeighborSounds returned {} rows (start={}, end={})", neighbors.size(), start, end);
         neighbors.forEach(sd ->
-                log.info("  roomId={}, start={}, end={}, avgDb={}, maxDb={}, types={}",
+                log.info("  roomId={}, start={}, avgDb={}, maxDb={}, types={}",
                         sd.getRoom().getId(),
                         sd.getStartedAt(),
-                        sd.getEndedAt(),
                         sd.getAvgdB(),
                         sd.getMaxdB(),
                         sd.getTypes().stream()
-                                .map(st -> "%s:%d".formatted(st.getLabel(), st.getConfidence()))
+                                .map(st -> "%s:%.2f".formatted(st.getLabel(), st.getConfidence()))
                                 .toList()
                 ));
 
@@ -189,40 +188,40 @@ class NoiseRankingServiceTest {
     }
 
     private void seedSoundData() {
-        persistSound(neighborAbove, time(23, 5), time(23, 25), 70, 82, 104,
+        persistSound(neighborAbove, time(23, 5), 82, 104,
                 type(SoundLabel.TREADMILL_RUN, 90),
                 type(SoundLabel.ADULT_FOOTSTEP, 10));
 
-        persistSound(neighborAbove, time(0, 30), time(0, 50), 62, 70, 85,
+        persistSound(neighborAbove, time(0, 30), 70, 85,
                 type(SoundLabel.DOOR_CLOSE, 60));
 
-        persistSound(neighborAbove, time(13, 0), time(13, 20), 55, 60, 70,
+        persistSound(neighborAbove, time(13, 0), 60, 70,
                 type(SoundLabel.DOG_BARK, 50));
 
-        persistSound(neighborNextDoor, time(22, 40), time(23, 0), 68, 76, 95,
+        persistSound(neighborNextDoor, time(22, 40), 76, 95,
                 type(SoundLabel.FURNITURE_DRAG, 70),
                 type(SoundLabel.DOOR_CLOSE, 20),
                 type(SoundLabel.DOG_BARK, 10));
 
-        persistSound(neighborNextDoor, time(15, 0), time(15, 20), 50, 55, 65,
+        persistSound(neighborNextDoor, time(15, 0), 55, 65,
                 type(SoundLabel.CAT_MEOW, 45));
 
-        persistSound(neighborDiagonal, time(1, 10), time(1, 35), 60, 68, 88,
+        persistSound(neighborDiagonal, time(1, 10), 68, 88,
                 type(SoundLabel.WASHER_DRUM, 80));
 
-        persistSound(neighborDiagonal, time(11, 0), time(11, 30), 45, 50, 60,
+        persistSound(neighborDiagonal, time(11, 0), 50, 60,
                 type(SoundLabel.VIOLIN, 40));
 
-        persistSound(neighborFar, time(23, 10), time(23, 30), 60, 65, 90,
+        persistSound(neighborFar, time(23, 10), 65, 90,
                 type(SoundLabel.HAMMER, 75));
 
-        persistSound(neighborFar, time(2, 0), time(2, 20), 58, 64, 85,
+        persistSound(neighborFar, time(2, 0), 64, 85,
                 type(SoundLabel.SHOWER, 55));
 
-        persistSound(neighborFar, time(9, 0), time(9, 20), 35, 40, 50,
+        persistSound(neighborFar, time(9, 0), 40, 50,
                 type(SoundLabel.PIANO, 50));
 
-        persistSound(myRoom, time(22, 20), time(22, 45), 65, 78, 90,
+        persistSound(myRoom, time(22, 20), 78, 90,
                 type(SoundLabel.HAMMER, 80));
     }
 
@@ -230,13 +229,11 @@ class NoiseRankingServiceTest {
         return today.atTime(hour, minute);
     }
 
-    private SoundData persistSound(Room room, LocalDateTime start, LocalDateTime end,
-                                   long startDb, long avgDb, long maxDb, SoundType... types) {
+    private SoundData persistSound(Room room, LocalDateTime start,
+                                   long avgDb, long maxDb, SoundType... types) {
         SoundData data = SoundData.builder()
                 .room(room)
                 .startedAt(start)
-                .endedAt(end)
-                .startdB(startDb)
                 .avgdB(avgDb)
                 .maxdB(maxDb)
                 .build();
@@ -246,7 +243,7 @@ class NoiseRankingServiceTest {
         return soundDataRepository.save(data);
     }
 
-    private SoundType type(SoundLabel label, long confidence) {
+    private SoundType type(SoundLabel label, double confidence) {
         return SoundType.builder()
                 .label(label)
                 .confidence(confidence)

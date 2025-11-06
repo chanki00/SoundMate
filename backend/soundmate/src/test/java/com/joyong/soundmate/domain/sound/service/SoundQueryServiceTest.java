@@ -63,20 +63,17 @@ class SoundQueryServiceTest {
         SoundData recentEvent = SoundData.builder()
                 .room(myRoom)
                 .startedAt(base.minusMinutes(30))
-                .endedAt(base.minusMinutes(10))
-                .startdB(95L)
                 .avgdB(100L)
                 .maxdB(110L)
                 .build();
         recentEvent.addType(SoundType.builder()
                 .label(SoundLabel.HAMMER)
-                .confidence(80L)
+                .confidence(80.0)
                 .build());
         recentEvent = soundDataRepository.save(recentEvent);
-        log.info("Saved recentEvent id={} start={} end={} avgDb={} maxDb={}",
+        log.info("Saved recentEvent id={} start={} avgDb={} maxDb={}",
                 recentEvent.getId(),
                 recentEvent.getStartedAt(),
-                recentEvent.getEndedAt(),
                 recentEvent.getAvgdB(),
                 recentEvent.getMaxdB());
 
@@ -84,16 +81,13 @@ class SoundQueryServiceTest {
                 SoundData.builder()
                         .room(myRoom)
                         .startedAt(base.minusHours(3))
-                        .endedAt(base.minusHours(2))
-                        .startdB(70L)
                         .avgdB(75L)
                         .maxdB(82L)
                         .build()
         );
-        log.info("Saved olderEvent id={} start={} end={} avgDb={} maxDb={}",
+        log.info("Saved olderEvent id={} start={} avgDb={} maxDb={}",
                 olderEvent.getId(),
                 olderEvent.getStartedAt(),
-                olderEvent.getEndedAt(),
                 olderEvent.getAvgdB(),
                 olderEvent.getMaxdB());
 
@@ -101,16 +95,13 @@ class SoundQueryServiceTest {
                 SoundData.builder()
                         .room(myRoom)
                         .startedAt(base.minusHours(6))
-                        .endedAt(base.minusHours(5))
-                        .startdB(50L)
                         .avgdB(55L)
                         .maxdB(60L)
                         .build()
         );
-        log.info("Saved ignoredEvent id={} start={} end={} avgDb={} maxDb={}",
+        log.info("Saved ignoredEvent id={} start={} avgDb={} maxDb={}",
                 ignoredEvent.getId(),
                 ignoredEvent.getStartedAt(),
-                ignoredEvent.getEndedAt(),
                 ignoredEvent.getAvgdB(),
                 ignoredEvent.getMaxdB());
 
@@ -127,11 +118,10 @@ class SoundQueryServiceTest {
         log.info("Received {} events", responses.size());
 
         responses.forEach(event -> log.info(
-                "NoiseEvent id={} roomId={} start={} end={} avgDb={} maxDb={} types={}",
+                "NoiseEvent id={} roomId={} start={} avgDb={} maxDb={} types={}",
                 event.soundDataId(),
                 event.roomId(),
                 event.startedAt(),
-                event.endedAt(),
                 event.avgDb(),
                 event.maxDb(),
                 event.types()

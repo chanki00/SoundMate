@@ -49,7 +49,7 @@ public class NoiseRankingService {
         Map<Long, Ranked> bestByRoom = new HashMap<>();
 
         for (SoundData sd : raws) {
-            if (!isInTodayTimeBand(sd.getStartedAt(), sd.getEndedAt(), from, to)) continue;
+            if (!isInTodayTimeBand(sd.getStartedAt(), from, to)) continue;
 
             Long srcId = sd.getRoom() != null ? sd.getRoom().getId() : null;
             if (srcId == null) continue;
@@ -131,20 +131,15 @@ public class NoiseRankingService {
     }
 
 
-    private static boolean isInTodayTimeBand(LocalDateTime s, LocalDateTime e, LocalTime from, LocalTime to) {
-        if (s == null || e == null) return false;
+    private static boolean isInTodayTimeBand(LocalDateTime s, LocalTime from, LocalTime to) {
+        if (s == null) return false;
         LocalTime startT = s.toLocalTime();
-        LocalTime endT = e.toLocalTime();
-
-        // 자정 넘기는 구간(22:00~06:00) 처리
         boolean crossesMidnight = to.isBefore(from);
 
         if (crossesMidnight) {
-            // 22:00~24:00 or 00:00~06:00 중 하나라도 겹치면 true
-            return ( !startT.isBefore(from) || !endT.isAfter(to) );
+            return !startT.isBefore(from) || !startT.isAfter(to);
         } else {
-            // 일반 구간 (예: 09:00~18:00)
-            return !endT.isBefore(from) && !startT.isAfter(to);
+            return !startT.isBefore(from) && !startT.isAfter(to);
         }
     }
 
@@ -152,7 +147,7 @@ public class NoiseRankingService {
         if (types == null || types.isEmpty()) return 1.0;
         // 신뢰도 가장 높은 1개만 사용 (원하면 가중 평균으로 바꿀 수 있음)
         SoundType best = types.stream()
-                .max(Comparator.comparingLong(st -> Optional.ofNullable(st.getConfidence()).orElse(0L)))
+                .max(Comparator.comparingDouble(st -> Optional.ofNullable(st.getConfidence()).orElse(0.0)))
                 .orElse(null);
         SoundLabel label = best == null ? null : best.getLabel();
         return NoiseTypeWeights.weightOf(label);
@@ -163,13 +158,13 @@ public class NoiseRankingService {
         if (types == null || types.isEmpty()) return List.of();
         // confidence 합을 100%로 정규화, 상위 3개
         List<SoundType> sorted = types.stream()
-                .sorted(Comparator.comparingLong(
-                        (SoundType st) -> Optional.ofNullable(st.getConfidence()).orElse(0L)).reversed())
+                .sorted(Comparator.comparingDouble(
+                        (SoundType st) -> Optional.ofNullable(st.getConfidence()).orElse(0.0)).reversed())
                 .limit(3)
                 .toList();
 
-        long sum = sorted.stream()
-                .mapToLong(st -> Optional.ofNullable(st.getConfidence()).orElse(0L))
+        double sum = sorted.stream()
+                .mapToDouble(st -> Optional.ofNullable(st.getConfidence()).orElse(0.0))
                 .sum();
         if (sum == 0) {
             // confidence 없으면 100%를 균등 배분
@@ -180,7 +175,7 @@ public class NoiseRankingService {
         }
         return sorted.stream()
                 .map(st -> {
-                    long conf = Optional.ofNullable(st.getConfidence()).orElse(0L);
+                    double conf = Optional.ofNullable(st.getConfidence()).orElse(0.0);
                     int p = (int)Math.round((conf * 100.0) / sum);
                     return new NoiseChip(korLabel(st.getLabel()), Math.min(p, 100));
                 })
