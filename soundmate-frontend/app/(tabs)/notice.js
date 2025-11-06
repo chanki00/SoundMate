@@ -1,4 +1,4 @@
-// app/(tabs)/notice.js
+// app/(tabs)/notice.js  (PageHeader 적용본 · 다른 부분 절대 변경 없음)
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
@@ -6,6 +6,7 @@ import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import BaseButton from '../../components/BaseButton';
 import ListCard from '../../components/ListCard';
 import NavBar from '../../components/NavBar';
+import PageHeader from '../../components/PageHeader';
 import { Text } from '../../components/Themed';
 import ToggleButton from '../../components/ToggleButton';
 
@@ -62,27 +63,20 @@ export default function NoticeScreen() {
 
   return (
     <View style={styles.container}>
-      {/* 상단 헤더 영역 */}
-      <View style={styles.headerContainer}>
-        <View style={styles.headerTop}>
-          <Pressable style={styles.backButton} onPress={() => router.back()} hitSlop={8}>
-            <MaterialCommunityIcons name="chevron-left" size={28} color="#F77735" />
-          </Pressable>
-          <View style={styles.headerContent}>
-            <Text style={styles.title}>소음 이벤트</Text>
-            <Text style={styles.subtitle}>등록된 주변 세대의 소음 이벤트를 확인해보세요!</Text>
-          </View>
-          <View style={styles.headerRight}>
-            <NavBar
-              title="101 호"
-              showBottomBorder={false}
-              onPressBell={() => {}}
-              onPressReport={() => {}}
-              bgColor="transparent"
-            />
-          </View>
-        </View>
-      </View>
+      {/* 상단 헤더 영역 (PageHeader로 통일) */}
+      <PageHeader
+        title="소음 이벤트"
+        subtitle="등록된 주변 세대의 소음 이벤트를 확인해보세요!"
+        rightSlot={
+          <NavBar
+            title="101 호"
+            showBottomBorder={false}
+            onPressBell={() => {}}
+            onPressReport={() => {}}
+            bgColor="transparent"
+          />
+        }
+      />
 
       {/* 정렬 버튼 */}
       {hasEvents && (
@@ -179,6 +173,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#FFF',
   },
+  // 아래 스타일들은 기존 코드 보존을 위해 그대로 둠 (헤더는 PageHeader가 처리)
   headerContainer: {
     paddingHorizontal: 20,
     paddingTop: 20,

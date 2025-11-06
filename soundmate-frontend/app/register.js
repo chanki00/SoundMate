@@ -1,12 +1,13 @@
-// app/(tabs)/register.js
+// app/(tabs)/register.js  (PageHeader 적용본 · 붙여넣기 안전)
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useNavigation } from 'expo-router';
 import React, { useLayoutEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import BaseButton from '../../components/BaseButton';
-import DateTimePicker from '../../components/DateTimePicker';
-import NavBar from '../../components/NavBar';
-import { Text } from '../../components/Themed';
+import BaseButton from '../components/BaseButton';
+import DateTimePicker from '../components/DateTimePicker';
+import NavBar from '../components/NavBar';
+import PageHeader from '../components/PageHeader';
+import { Text } from '../components/Themed';
 
 const EVENT_TYPES = [
   { id: 'repair', label: '내부 수리' },
@@ -43,7 +44,7 @@ export default function RegisterScreen() {
     });
   }, [navigation]);
 
-  const formatDate = date => {
+  const formatDate = (date) => {
     if (!date) return 'YYYY-MM-DD';
     const year = date.getFullYear();
     const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -51,7 +52,7 @@ export default function RegisterScreen() {
     return `${year}-${month}-${day}`;
   };
 
-  const formatTime = time => {
+  const formatTime = (time) => {
     if (!time) return '--:--';
     const hours = String(time.getHours()).padStart(2, '0');
     const minutes = String(time.getMinutes()).padStart(2, '0');
@@ -59,7 +60,7 @@ export default function RegisterScreen() {
   };
 
   const handleCancel = () => {
-    router.back();
+    router.replace('/notice');
   };
 
   const handleRegister = () => {
@@ -73,32 +74,25 @@ export default function RegisterScreen() {
       endTime,
     });
     // 등록 후 이전 페이지로 이동
-    router.back();
+    router.replace('/notice'); 
   };
 
   return (
     <View style={styles.container}>
-      {/* 상단 헤더 영역 */}
-      <View style={styles.headerContainer}>
-        <View style={styles.headerTop}>
-          <Pressable style={styles.backButton} onPress={() => router.back()} hitSlop={8}>
-            <MaterialCommunityIcons name="chevron-left" size={28} color="#F77735" />
-          </Pressable>
-          <View style={styles.headerContent}>
-            <Text style={styles.title}>소음 이벤트 등록</Text>
-            <Text style={styles.subtitle}>예정된 소음 일정을 공유해 주세요.</Text>
-          </View>
-          <View style={styles.headerRight}>
-            <NavBar
-              title="101 호"
-              showBottomBorder={false}
-              onPressBell={() => {}}
-              onPressReport={() => {}}
-              bgColor="transparent"
-            />
-          </View>
-        </View>
-      </View>
+      {/* 상단 헤더 영역 (원본과 동일 규격) */}
+      <PageHeader
+        title="소음 이벤트 등록"
+        subtitle="예정된 소음 일정을 공유해 주세요."
+        rightSlot={
+          <NavBar
+            title="101 호"
+            showBottomBorder={false}
+            onPressBell={() => {}}
+            onPressReport={() => {}}
+            bgColor="transparent"
+          />
+        }
+      />
 
       {/* 메인 콘텐츠 */}
       <ScrollView
@@ -110,7 +104,7 @@ export default function RegisterScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>이벤트 종류</Text>
           <View style={styles.chipContainer}>
-            {EVENT_TYPES.map(type => (
+            {EVENT_TYPES.map((type) => (
               <Pressable
                 key={type.id}
                 style={[
@@ -179,19 +173,19 @@ export default function RegisterScreen() {
             endDate={endDate}
             startTime={startTime}
             endTime={endTime}
-            onStartDateChange={date => {
+            onStartDateChange={(date) => {
               setStartDate(date);
               setShowStartDatePicker(false);
             }}
-            onEndDateChange={date => {
+            onEndDateChange={(date) => {
               setEndDate(date);
               setShowEndDatePicker(false);
             }}
-            onStartTimeChange={time => {
+            onStartTimeChange={(time) => {
               setStartTime(time);
               setShowStartTimePicker(false);
             }}
-            onEndTimeChange={time => {
+            onEndTimeChange={(time) => {
               setEndTime(time);
               setShowEndTimePicker(false);
             }}
@@ -202,7 +196,7 @@ export default function RegisterScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>예상 소음</Text>
           <View style={styles.chipContainer}>
-            {NOISE_LEVELS.map(level => (
+            {NOISE_LEVELS.map((level) => (
               <Pressable
                 key={level.id}
                 style={[
@@ -255,38 +249,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#FFF',
   },
-  headerContainer: {
-    paddingHorizontal: 32,
-    paddingTop: 20,
-    paddingBottom: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#BFBFBF',
-  },
-  headerTop: {
-    marginTop: 20,
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
-  },
-  backButton: {
-    marginTop: 4,
-  },
-  headerContent: {
-    flex: 1,
-    gap: 8,
-  },
-  headerRight: {
-    alignItems: 'flex-end',
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: '#242424',
-  },
-  subtitle: {
-    fontSize: 14,
-    color: '#6B6B6B',
-  },
+  // ⬇️ 메인 콘텐츠 스타일 (그대로 유지)
   content: {
     flex: 1,
   },
@@ -307,8 +270,8 @@ const styles = StyleSheet.create({
   chipContainer: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 12, // 버튼 사이 간격 증가 (8 → 12)
-    justifyContent: 'flex-start', // 왼쪽 정렬로 변경
+    gap: 12,
+    justifyContent: 'flex-start',
   },
   chip: {
     paddingVertical: 10,
