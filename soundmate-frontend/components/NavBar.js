@@ -39,7 +39,7 @@ export default function NavBar({
         {
           backgroundColor: bgColor,
           height: isS10 ? 52 : 88, // 갤럭시 S10일 때 높이 축소
-          marginTop: isS10 ? 20 : 0, // 갤럭시 S10일 때 상단 마진 15px 추가
+          marginTop: isS10 ? 20 : 0, // 갤럭시 S10일 때 상단 마진 20px 추가
         },
         showBottomBorder && { borderBottomWidth: 1, borderBottomColor: COLORS.border },
       ]}

@@ -1,6 +1,6 @@
 // app/(tabs)/_layout.js
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useWindowDimensions } from 'react-native';
 
 export default function TabLayout() {
@@ -18,24 +18,23 @@ export default function TabLayout() {
           backgroundColor: '#fff',
           borderTopWidth: 0.5,
           borderTopColor: '#BFBFBF',
-          // 갤럭시 S10: 홈 버튼에 가려지지 않도록 하단 여백 설정
-          // 탭일 때는 하단 마진 80px
           height: isS10 ? 58 : 65,
-          paddingBottom: isS10 ? 88 : 80, // S10: 하단 마진 88px, 탭: 하단 마진 80px
-          paddingTop: isS10 ? 12 : 12, // 상단 패딩 증가로 아이콘과 라벨 중앙 정렬
-          justifyContent: 'center', // 수직 중앙 정렬
-          alignItems: 'center', // 수평 중앙 정렬
+          // 갤럭시 S10: 하단 마진 88px, 갤럭시 탭: 하단 마진 80px
+          paddingBottom: isS10 ? 88 : 80,
+          paddingTop: 12,
+          justifyContent: 'center',
+          alignItems: 'center',
         },
         tabBarLabelStyle: {
           fontSize: isS10 ? 10 : 12,
-          marginTop: 6, // 아이콘과 라벨 간 간격
+          marginTop: 6,
         },
         tabBarIconStyle: {
-          alignSelf: 'center', // 아이콘 중앙 정렬
+          alignSelf: 'center',
         },
       }}
     >
-      {/* �� 홈 */}
+      {/* 🏠 홈 */}
       <Tabs.Screen
         name="home"
         options={{
@@ -44,6 +43,17 @@ export default function TabLayout() {
           tabBarIcon: ({ color, size }) => (
             <MaterialCommunityIcons name="home-outline" color={color} size={size + 2} />
           ),
+          // 갤럭시 S10일 때 하단 탭바 숨기기
+          tabBarStyle: isS10
+            ? {
+                height: 0,
+                paddingBottom: 0,
+                paddingTop: 0,
+                borderTopWidth: 0,
+                elevation: 0,
+                shadowOpacity: 0,
+              }
+            : undefined,
         }}
       />
 
