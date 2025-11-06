@@ -1,39 +1,32 @@
 // src/api/axiosInstance.js
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 
+// 환경변수에서 baseURL 가져오기 (없으면 기본값 사용)
+const BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL || 'http://k13b106.p.ssafy.io/api';
+
+console.log('API Base URL:', BASE_URL);
+
 const instance = axios.create({
-  baseURL: 'http://k13b106.p.ssafy.io:8080/api', // 👈 서버 주소
+  baseURL: BASE_URL,
   timeout: 10000,
   headers: {
     'Content-Type': 'application/json',
   },
 });
 
-// 요청 인터셉터: 세대 정보 자동 첨부
-instance.interceptors.request.use(
-  async config => {
-    try {
-      const unitInfoString = await AsyncStorage.getItem('unitInfo');
-      if (unitInfoString) {
-        const unitInfo = JSON.parse(unitInfoString);
-        // 서버와 협의된 헤더 키 이름으로 전달
-        if (unitInfo.building) config.headers['X-Building'] = unitInfo.building;
-        if (unitInfo.unit) config.headers['X-Unit'] = unitInfo.unit;
-        if (unitInfo.code) config.headers['X-Auth-Code'] = unitInfo.code;
-      }
-    } catch (err) {
-      console.warn('세대 정보 읽기 실패:', err);
-    }
-    return config;
-  },
-  error => Promise.reject(error),
-);
-
-// 응답 인터셉터 (필요시 추가)
+// 응답 인터셉터: 에러 처리
 instance.interceptors.response.use(
   response => response,
-  error => Promise.reject(error),
+  error => {
+    // 에러 로깅 (필요시 추가 처리)
+    console.error('API Error:', {
+      url: error.config?.url,
+      method: error.config?.method,
+      status: error.response?.status,
+      data: error.response?.data,
+    });
+    return Promise.reject(error);
+  },
 );
 
 export default instance;
