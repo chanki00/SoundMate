@@ -98,28 +98,28 @@ export default function Home() {
           <MenuButton
             icon="hand-pointing-right"
             title="찌르기"
-            subtitle="소음이 예상되는 세대에\n찌르기를 요청하세요"
+            subtitle="소음이 예상되는 세대에 조용히 요청"
             onPress={() => router.push('/sting')}
             minHeight={cardMinH}
           />
           <MenuButton
             icon="chart-bar"
             title="리포트"
-            subtitle="이벤트·데시벨 기반 분석"
+            subtitle="우리 집 소리 분석 주간 리포트"
             onPress={() => router.push('/report')}
             minHeight={cardMinH}
           />
           <MenuButton
             icon="chart-timeline-variant"
             title="내 소리 이벤트"
-            subtitle="발생한 소음 이벤트 기록"
+            subtitle="우리 집에서 발생한 소음 이벤트 기록"
             onPress={() => router.push('/sound')}
             minHeight={cardMinH}
           />
           <MenuButton
             icon="forum-outline"
             title="이벤트 공지"
-            subtitle="관리자 공지 및 커뮤니티"
+            subtitle="소음 이벤트 관련 공지 확인 및 등록"
             onPress={() => router.push('/notice')}
             minHeight={cardMinH}
           />
