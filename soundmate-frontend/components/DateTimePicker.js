@@ -37,11 +37,57 @@ export default function DateTimePickerComponent({
   onEndDateChange,
   onStartTimeChange,
   onEndTimeChange,
+  // 외부에서 모달 표시 제어 (선택사항)
+  showStartDateModal: externalShowStartDateModal,
+  showEndDateModal: externalShowEndDateModal,
+  showStartTimeModal: externalShowStartTimeModal,
+  showEndTimeModal: externalShowEndTimeModal,
+  onStartDateModalChange,
+  onEndDateModalChange,
+  onStartTimeModalChange,
+  onEndTimeModalChange,
+  // UI를 표시하지 않고 모달만 제공하는 모드
+  hideUI = false,
 }) {
-  const [showStartDateModal, setShowStartDateModal] = useState(false);
-  const [showEndDateModal, setShowEndDateModal] = useState(false);
-  const [showStartTimeModal, setShowStartTimeModal] = useState(false);
-  const [showEndTimeModal, setShowEndTimeModal] = useState(false);
+  const [internalShowStartDateModal, setInternalShowStartDateModal] = useState(false);
+  const [internalShowEndDateModal, setInternalShowEndDateModal] = useState(false);
+  const [internalShowStartTimeModal, setInternalShowStartTimeModal] = useState(false);
+  const [internalShowEndTimeModal, setInternalShowEndTimeModal] = useState(false);
+
+  // 외부 제어가 있으면 외부 상태를 사용, 없으면 내부 상태 사용
+  const showStartDateModal = externalShowStartDateModal !== undefined ? externalShowStartDateModal : internalShowStartDateModal;
+  const showEndDateModal = externalShowEndDateModal !== undefined ? externalShowEndDateModal : internalShowEndDateModal;
+  const showStartTimeModal = externalShowStartTimeModal !== undefined ? externalShowStartTimeModal : internalShowStartTimeModal;
+  const showEndTimeModal = externalShowEndTimeModal !== undefined ? externalShowEndTimeModal : internalShowEndTimeModal;
+
+  const setShowStartDateModal = (value) => {
+    if (onStartDateModalChange) {
+      onStartDateModalChange(value);
+    } else {
+      setInternalShowStartDateModal(value);
+    }
+  };
+  const setShowEndDateModal = (value) => {
+    if (onEndDateModalChange) {
+      onEndDateModalChange(value);
+    } else {
+      setInternalShowEndDateModal(value);
+    }
+  };
+  const setShowStartTimeModal = (value) => {
+    if (onStartTimeModalChange) {
+      onStartTimeModalChange(value);
+    } else {
+      setInternalShowStartTimeModal(value);
+    }
+  };
+  const setShowEndTimeModal = (value) => {
+    if (onEndTimeModalChange) {
+      onEndTimeModalChange(value);
+    } else {
+      setInternalShowEndTimeModal(value);
+    }
+  };
   const formatDate = date => {
     if (!date) return '선택 안 함';
     const year = date.getFullYear();
@@ -175,16 +221,20 @@ export default function DateTimePickerComponent({
 
   // 날짜 휠 피커 컴포넌트
   const DateWheelPicker = ({ visible, onClose, value, onChange, title }) => {
-    const [selectedYear, setSelectedYear] = useState(
-      value ? value.getFullYear() : new Date().getFullYear(),
-    );
+    const currentYear = new Date().getFullYear();
+    const minYear = 2025;
+    const maxYear = Math.max(currentYear, minYear) + 50; // 2025년부터 50년 후까지
+    
+    // 초기값이 2025년 미만이면 2025년으로 설정
+    const initialYear = value ? Math.max(value.getFullYear(), minYear) : Math.max(currentYear, minYear);
+    
+    const [selectedYear, setSelectedYear] = useState(initialYear);
     const [selectedMonth, setSelectedMonth] = useState(
       value ? value.getMonth() + 1 : new Date().getMonth() + 1,
     );
     const [selectedDay, setSelectedDay] = useState(value ? value.getDate() : new Date().getDate());
 
-    const currentYear = new Date().getFullYear();
-    const years = Array.from({ length: 100 }, (_, i) => currentYear - 50 + i);
+    const years = Array.from({ length: maxYear - minYear + 1 }, (_, i) => minYear + i);
     const months = Array.from({ length: 12 }, (_, i) => i + 1);
     const daysInMonth = new Date(selectedYear, selectedMonth, 0).getDate();
     const days = Array.from({ length: daysInMonth }, (_, i) => i + 1);
@@ -483,6 +533,54 @@ export default function DateTimePickerComponent({
       </Modal>
     );
   };
+
+  // UI를 숨기고 모달만 제공하는 경우
+  if (hideUI) {
+    return (
+      <>
+        <DateWheelPicker
+          visible={showStartDateModal}
+          onClose={() => setShowStartDateModal(false)}
+          value={startDate || new Date()}
+          onChange={(date) => {
+            onStartDateChange(date);
+            setShowStartDateModal(false);
+          }}
+          title="시작 날짜 선택"
+        />
+        <DateWheelPicker
+          visible={showEndDateModal}
+          onClose={() => setShowEndDateModal(false)}
+          value={endDate || new Date()}
+          onChange={(date) => {
+            onEndDateChange(date);
+            setShowEndDateModal(false);
+          }}
+          title="종료 날짜 선택"
+        />
+        <TimeWheelPicker
+          visible={showStartTimeModal}
+          onClose={() => setShowStartTimeModal(false)}
+          value={startTime || new Date()}
+          onChange={(time) => {
+            onStartTimeChange(time);
+            setShowStartTimeModal(false);
+          }}
+          title="시작 시간 선택"
+        />
+        <TimeWheelPicker
+          visible={showEndTimeModal}
+          onClose={() => setShowEndTimeModal(false)}
+          value={endTime || new Date()}
+          onChange={(time) => {
+            onEndTimeChange(time);
+            setShowEndTimeModal(false);
+          }}
+          title="종료 시간 선택"
+        />
+      </>
+    );
+  }
 
   return (
     <View style={styles.container}>
