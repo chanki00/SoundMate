@@ -1,26 +1,27 @@
 package com.joyong.soundmate.domain.alarm.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.joyong.soundmate.domain.alarm.application.event.AlarmCreatedEvent;
 import com.joyong.soundmate.domain.alarm.entity.Alarm;
-import com.joyong.soundmate.domain.alarm.entity.AlarmTarget;
 import com.joyong.soundmate.domain.alarm.enums.SendStatus;
 import com.joyong.soundmate.domain.alarm.port.out.ResolveRecipientsPort;
 import com.joyong.soundmate.domain.alarm.port.out.SendPushPort;
 import com.joyong.soundmate.domain.alarm.repository.AlarmRepository;
-import com.joyong.soundmate.domain.room.enums.TokenType;
-import com.joyong.soundmate.domain.room.repository.UserTokenRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDateTime;
-import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
-import static org.springframework.transaction.event.TransactionPhase.AFTER_COMMIT;
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -30,57 +31,50 @@ public class AlarmService {
     private final SendPushPort sendPushPort;
     private final ResolveRecipientsPort recipients;
     private final ApplicationEventPublisher eventPublisher;
+    private final ObjectMapper objectMapper;
+
+    private final AlarmStatusUpdater statusUpdater;
 
 
-    @TransactionalEventListener(phase = AFTER_COMMIT)
+    /** 저장 + 발송 트리거: 새 트랜잭션으로 강제 */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public Long send(Alarm alarm) {
+        log.debug("[DEBUG] AlarmService.send called");
+        alarm.markReadyNow();               // createdAt, status=READY
+        Alarm saved = alarmRepository.save(alarm);
+        log.debug("[DEBUG] Alarm inserted id={}", saved.getAlarmId());
+        eventPublisher.publishEvent(new AlarmCreatedEvent(saved)); // 이 이벤트는 또 AFTER_COMMIT에서 발송
+        return saved.getAlarmId();
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void deliverAfterCommit(AlarmCreatedEvent e) {
         Alarm a = e.alarm();
+        Long receiverRoomId = a.getReceiver().getId();
 
-        if (a.getTarget().getScope() == AlarmTarget.Scope.ROOM) {
-            Long roomId = a.getTarget().getId();
-
-            List<String> tokens = recipients.resolveTokensForRoom(roomId);
-            if (tokens == null || tokens.isEmpty()) {
-                log.info("[Alarm] no recipients (roomId={})", roomId);
-                markStatus(a, SendStatus.FAILED);
-                return;
-            }
-
-            Map<String, String> payload = (a.getData() == null) ? new HashMap<>() : new HashMap<>(a.getData());
-            payload.putIfAbsent("alarmType", a.getType().name());
-
-            log.info("[Alarm] sending data-only push: roomId={}, tokens={}", roomId, tokens.size());
-            sendPushPort.sendDataToTokens(tokens, payload);
-
-            markStatus(a, SendStatus.SENT);
+        var tokens = recipients.resolveTokensForRoom(receiverRoomId);
+        if (tokens == null || tokens.isEmpty()) {
+            log.info("[Alarm] no recipients (receiverRoomId={})", receiverRoomId);
+            statusUpdater.update(a.getAlarmId(), SendStatus.FAILED, null); // 👈 새 트랜잭션
             return;
         }
 
-        // (USER 스코프 등 확장 시 처리)
-        markStatus(a, SendStatus.FAILED);
+        String payloadJson = safeJson(Map.of(
+                "alarmType", a.getType().name(),
+                "senderRoomId", String.valueOf(a.getSender().getId()),
+                "receiverRoomId", String.valueOf(receiverRoomId),
+                "body", a.getBody() == null ? "" : a.getBody()
+        ));
+
+        log.info("[Alarm] sending data-only push: receiverRoomId={}, tokens={}", receiverRoomId, tokens.size());
+        sendPushPort.sendDataToTokens(tokens, Map.of("payload", payloadJson));
+
+        statusUpdater.update(a.getAlarmId(), SendStatus.SENT, LocalDateTime.now()); // 👈 새 트랜잭션
     }
 
-    public void send(Alarm alarm) {
-        var mutableData = (alarm.getData() == null) ? new java.util.HashMap<String,String>()
-                : new java.util.HashMap<>(alarm.getData());
 
-        Alarm saved = alarm.toBuilder()
-                .data(mutableData)                 // 👈 불변 Map 방지
-                .status(SendStatus.READY)
-                .createdAt(java.time.LocalDateTime.now())
-                .build();
-        saved = alarmRepository.save(saved);
-        eventPublisher.publishEvent(new AlarmCreatedEvent(saved));
-    }
-
-    private void markStatus(Alarm a, SendStatus status) {
-        var mutableData = (a.getData() == null) ? new java.util.HashMap<String,String>()
-                : new java.util.HashMap<>(a.getData());
-
-        alarmRepository.save(a.toBuilder()
-                .data(mutableData)                 // 👈 불변 Map 방지
-                .status(status)
-                .sentAt(status == SendStatus.SENT ? java.time.LocalDateTime.now() : a.getSentAt())
-                .build());
+    private String safeJson(Object o) {
+        try { return objectMapper.writeValueAsString(o); }
+        catch (Exception e) { return "{}"; }
     }
 }

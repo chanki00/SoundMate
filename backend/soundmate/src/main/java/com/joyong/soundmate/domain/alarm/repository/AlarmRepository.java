@@ -1,7 +1,37 @@
 package com.joyong.soundmate.domain.alarm.repository;
 
-
 import com.joyong.soundmate.domain.alarm.entity.Alarm;
-import org.springframework.data.jpa.repository.JpaRepository;
+import com.joyong.soundmate.domain.alarm.enums.SendStatus;
+import org.springframework.data.jpa.repository.*;
+import org.springframework.data.repository.query.Param;
 
-public interface AlarmRepository extends JpaRepository<Alarm, Long> {}
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+
+public interface AlarmRepository extends JpaRepository<Alarm, Long> {
+
+    // 단건 조회: 내 방으로 온 알람
+    Optional<Alarm> findByAlarmIdAndReceiver_Id(Long alarmId, Long receiverRoomId);
+
+    // 벌크 조회: 내 방으로 온 알람들 중 지정 ID
+    @Query("""
+        select a from Alarm a
+         where a.alarmId in :ids
+           and a.receiver.id = :receiverRoomId
+    """)
+    List<Alarm> findAllByIdInAndReceiverId(@Param("ids") Iterable<Long> ids,
+                                           @Param("receiverRoomId") Long receiverRoomId);
+
+    // 상태/발송시간 업데이트 (save/merge 대신 이것만 사용)
+    @Modifying
+    @Query("""
+        update Alarm a
+           set a.status = :status,
+               a.sentAt = :sentAt
+         where a.alarmId = :id
+    """)
+    int updateStatus(@Param("id") Long id,
+                     @Param("status") SendStatus status,
+                     @Param("sentAt") LocalDateTime sentAt);
+}

@@ -2,48 +2,55 @@ package com.joyong.soundmate.domain.alarm.entity;
 
 import com.joyong.soundmate.domain.alarm.enums.AlarmType;
 import com.joyong.soundmate.domain.alarm.enums.SendStatus;
+import com.joyong.soundmate.domain.room.entity.Room;
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
+import lombok.*;
 
 import java.time.LocalDateTime;
 import java.util.Map;
 
 import static lombok.AccessLevel.PRIVATE;
 import static lombok.AccessLevel.PROTECTED;
-
-// alarm/domain/Alarm.java
 @Entity
 @Table(name = "alarm")
 @Getter
-@NoArgsConstructor(access = PROTECTED)
-@AllArgsConstructor(access = PRIVATE) @Builder(toBuilder = true)
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
+@Builder(toBuilder = true) // ✅ 꼭 클래스 레벨에
 public class Alarm {
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long alarmId;
 
     @Enumerated(EnumType.STRING) @Column(nullable = false)
     private AlarmType type;
 
-    /** 수신 대상 스코프:  ROOM */
-    @Embedded
-    private AlarmTarget target;
-
-    /** 푸시 타이틀/본문/딥링크 등 */
-    private String title;
-    @Column(length = 1000) private String body;
-    @Column(length = 1000) private String deepLink;
-    @ElementCollection(fetch = FetchType.EAGER)
-    @CollectionTable(name = "alarm_data", joinColumns = @JoinColumn(name = "alarm_id"))
-    @MapKeyColumn(name = "k") @Column(name = "v")
-    private Map<String, String> data;
-
     @Enumerated(EnumType.STRING) @Column(nullable = false)
     private SendStatus status;
 
-    @Column(nullable = false) private LocalDateTime createdAt;
+    @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "sender_room_id", nullable = false)
+    private Room sender;
+
+    @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "receiver_room_id", nullable = false)
+    private Room receiver;
+
+    @Column(length = 1000)
+    private String body;
+
+    @Builder.Default
+    @Column(nullable = false)
+    private boolean read = false;
+
+    private LocalDateTime createdAt;
     private LocalDateTime sentAt;
+    private LocalDateTime readAt;
+
+    public void markRead() {
+        this.read = true;
+        this.readAt = LocalDateTime.now();
+    }
+    public void markReadyNow() {
+        this.status = SendStatus.READY;
+        this.createdAt = LocalDateTime.now();
+    }
 }

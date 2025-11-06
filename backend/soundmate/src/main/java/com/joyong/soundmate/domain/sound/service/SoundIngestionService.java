@@ -1,5 +1,6 @@
 package com.joyong.soundmate.domain.sound.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.joyong.soundmate.domain.alarm.entity.Alarm;
 import com.joyong.soundmate.domain.alarm.entity.AlarmTarget;
 import com.joyong.soundmate.domain.alarm.enums.AlarmType;
@@ -27,6 +28,7 @@ public class SoundIngestionService {
     private static final long THRESHOLD_DB = 40L;   // 저장 기준
     private static final long SELF_ALERT_DB = 55L;  // 자가 경고 기준
     private final AlarmService alarmService;
+    private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private final SoundDataRepository soundDataRepository;
     private final RoomRepository roomRepository;
@@ -56,27 +58,37 @@ public class SoundIngestionService {
         long max = soundData.getMaxdB() == null ? 0L : soundData.getMaxdB();
         long avg = soundData.getAvgdB() == null ? 0L : soundData.getAvgdB();
         if (max >= SELF_ALERT_DB || avg >= SELF_ALERT_DB) {
+
+            // 프론트로 넘길 최소 페이로드 (선택)
+            String body = toJsonOrEmpty(Map.of(
+                    "alarmType", AlarmType.SELF_WARNING.name(),
+                    "roomId", String.valueOf(room.getId()),
+                    "soundDataId", String.valueOf(id),
+                    "startedAt", String.valueOf(soundData.getStartedAt()),
+                    "endedAt", String.valueOf(soundData.getEndedAt()),
+                    "maxDb", String.valueOf(max),
+                    "avgDb", String.valueOf(avg)
+            ));
+
             var alarm = Alarm.builder()
-                    .type(AlarmType.SELF_REMINDER) // 이미 정의돼 있음
-                    .target(AlarmTarget.builder()
-                            .scope(AlarmTarget.Scope.ROOM)
-                            .id(room.getId())        // 내 기기로 보냄
-                            .build())
-                    // title/body 없이 data-only
-                    .data(Map.of(
-                            "alarmType", AlarmType.SELF_REMINDER.name(),
-                            "roomId", String.valueOf(room.getId()),
-                            "soundDataId", String.valueOf(id),
-                            "startedAt", String.valueOf(soundData.getStartedAt()),
-                            "endedAt", String.valueOf(soundData.getEndedAt()),
-                            "maxDb", String.valueOf(max),
-                            "avgDb", String.valueOf(avg)
-                    ))
-                    .status(SendStatus.READY)
+                    .type(AlarmType.SELF_WARNING)
+                    .status(SendStatus.READY)     // 어차피 send()에서 덮어씀
+                    .sender(room)                 // 내 방
+                    .receiver(room)               // 내 방
+                    .body("최대 " + max + "dB, 평균 " + avg + "dB 감지")
                     .build();
 
-            alarmService.send(alarm); // 내부에서 저장 + AFTER_COMMIT 전송
+            // READY/createdAt은 AlarmService.send()에서 세팅
+            alarmService.send(alarm);
         }
+
         return id;
     }
+    // JSON 직렬화 유틸
+
+    private String toJsonOrEmpty(Object o) {
+        try { return MAPPER.writeValueAsString(o); }
+        catch (Exception e) { return ""; }
+    }
+
 }
