@@ -1,10 +1,10 @@
 // components/NavBar.js
-import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
-import { StyleSheet, View, Image, Pressable, useWindowDimensions } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import React, { useState } from 'react';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { Badge, IconButton } from 'react-native-paper';
+import NotificationSheet from '../components/NotificationSheet';
 import { Text } from './Themed';
-import NotificationSheet from '../components/NotificationSheet'; 
 
 
 const COLORS = {
@@ -29,19 +29,20 @@ export default function NavBar({
   // ⬇️ 왼쪽 로고 관련 prop
   leftLogoSource,            // 예: require('../../assets/images/logo_black.png')
   onPressLeftLogo,           // 로고 눌렀을 때 (옵션)
+  myRoomId = 1,
 }) {
   // ✅ 알림 패널 열림 상태
   const [notifOpen, setNotifOpen] = useState(false);
 
-  // ✅ 데모용 알림 데이터 (실제 API 연결 시 교체 가능)
-  const notifications = useMemo(
-    () => [
-      { id: '1', type: '찌르기', text: '조용히 해달라는 요청을 받았습니다 !', ago: '1분 전' },
-      { id: '2', type: '내 소리', text: '내 소리 00dB이 감지되었습니다 !', ago: '3분 전' },
-      { id: '3', type: '찌르기', text: '조용히 해달라는 요청을 받았습니다 !', ago: 'Oct/29/2025 10:29 PM' },
-    ],
-    []
-  );
+  // // ✅ 데모용 알림 데이터 (실제 API 연결 시 교체 가능)
+  // const notifications = useMemo(
+  //   () => [
+  //     { id: '1', type: '찌르기', text: '조용히 해달라는 요청을 받았습니다 !', ago: '1분 전' },
+  //     { id: '2', type: '내 소리', text: '내 소리 00dB이 감지되었습니다 !', ago: '3분 전' },
+  //     { id: '3', type: '찌르기', text: '조용히 해달라는 요청을 받았습니다 !', ago: 'Oct/29/2025 10:29 PM' },
+  //   ],
+  //   []
+  // );
 
   // ✅ 벨 아이콘 클릭 핸들러
   const handleBellPress = () => {
@@ -102,8 +103,12 @@ export default function NavBar({
         visible={notifOpen}
         onClose={() => setNotifOpen(false)}
         topOffset={88}      // 네비게이션 높이만큼 아래 배치
+        /** 내부에서 /api/alarms/list/{type} + unread-count 호출 */
+        myRoomId={myRoomId}
+        /** 선택: 초기 탭 지정 가능 ('전체' | '찌르기 알림' | '내 찌르기' | '내 소리') */
+        initialTab="전체"
         width={380}         // 패널 너비 (태블릿 기준)
-        notifications={notifications}
+        // notifications={notifications}
       />
     </>
   );
