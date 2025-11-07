@@ -1,5 +1,6 @@
 package com.joyong.soundmate.domain.report.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.joyong.soundmate.domain.report.dto.request.ReportGenerateRequest;
 import com.joyong.soundmate.domain.report.dto.response.ReportResponse.*;
 import com.joyong.soundmate.domain.report.entity.Report;
@@ -8,7 +9,9 @@ import com.joyong.soundmate.domain.report.repository.ReportRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestTemplate;
 
 import java.time.*;
@@ -23,7 +26,7 @@ public class ReportService {
 
     private static final ZoneId KST = ZoneId.of("Asia/Seoul");
 
-    @Value("${gms.openai.url:https://gms.ssafy.io/gmsapi/api.openai.com/v1/chat/completions}")
+    @Value("${gms.openai.url:https://gms.ssafy.io/gmsapi/}")
     private String gmsUrl;
 
     @Value("${gms.openai.key:}")
@@ -149,8 +152,8 @@ public class ReportService {
                         .stingCount(data.getStingCount())
                         .status(ReportStatus.GENERATED)
                         .read(Boolean.FALSE)
-//                        .periodStart(range[0])
-//                        .periodEnd(range[1])
+                        // .periodStart(range[0])
+                        // .periodEnd(range[1])
                         .build()
         );
         return GenerateAck.builder().accepted(true).message("OK").reportId(saved.getId()).build();
@@ -159,28 +162,59 @@ public class ReportService {
     /** GMS 프록시(OpenAI) 호출 */
     private String callGmsOpenAi(String userContent) {
         try {
-            RestTemplate rt = new RestTemplate();
+            RestTemplate rt = createRestTemplate();
+
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);
+            headers.setAccept(List.of(MediaType.APPLICATION_JSON));
             headers.setBearerAuth(gmsKey);
+            headers.add(HttpHeaders.USER_AGENT, "curl/8.0");
+            headers.add(HttpHeaders.CONNECTION, "close");
 
             Map<String, Object> body = Map.of(
-                    "model", "gpt-4o-mini",
+                    "model", "gpt-4.1-nano",
                     "messages", List.of(
-                            Map.of("role", "developer", "content", "You are a helpful assistant. Return a single concise Korean sentence."),
+                            Map.of("role", "system", "content", "Answer in Korean"),
                             Map.of("role", "user", "content", userContent)
-                    )
+                    ),
+                    "max_tokens", 4096,
+                    "temperature", 0.3
             );
-            HttpEntity<Map<String,Object>> entity = new HttpEntity<>(body, headers);
-            ResponseEntity<Map> resp = rt.postForEntity(gmsUrl, entity, Map.class);
 
-            List choices = (List) Objects.requireNonNull(resp.getBody()).get("choices");
-            Map first = (Map) choices.get(0);
-            Map msg = (Map) first.get("message");
-            Object content = msg.get("content");
-            return content == null ? "요약 생성에 실패했습니다." : content.toString().trim();
+            ObjectMapper om = new ObjectMapper();
+            String payload = om.writeValueAsString(body);
+
+            HttpEntity<String> entity = new HttpEntity<>(payload, headers);
+
+            String endpoint = ensureTrailingSlash(gmsUrl) + "api.openai.com/v1/chat/completions";
+
+            ResponseEntity<String> resp = rt.postForEntity(endpoint, entity, String.class);
+
+            Map<?, ?> respMap = om.readValue(resp.getBody(), Map.class);
+            List<?> choices = (List<?>) respMap.get("choices");
+            if (choices == null || choices.isEmpty()) {
+                return "요약 생성에 실패했습니다.";
+            }
+            Map<?, ?> first = (Map<?, ?>) choices.get(0);
+            Map<?, ?> msg = (Map<?, ?>) first.get("message");
+            Object content = msg == null ? null : msg.get("content");
+            String summary = content == null ? "요약 생성에 실패했습니다." : content.toString().trim();
+            return summary;
+
+        } catch (HttpStatusCodeException e) {
+            return "요약 생성에 실패했습니다.";
         } catch (Exception e) {
             return "요약 생성에 실패했습니다.";
         }
+    }
+
+    private RestTemplate createRestTemplate() {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setOutputStreaming(false); // Content-Length 강제(Chunked 회피)
+        return new RestTemplate(factory);
+    }
+
+    private String ensureTrailingSlash(String base) {
+        return base.endsWith("/") ? base : base + "/";
     }
 }
