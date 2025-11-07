@@ -1,39 +1,98 @@
 // app/(tabs)/notice.js  (PageHeader 적용본 · 다른 부분 절대 변경 없음)
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import React, { useState } from 'react';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import ListCard from '../../components/ListCard';
 import NavBar from '../../components/NavBar';
 import PageHeader from '../../components/PageHeader';
 import { Text } from '../../components/Themed';
 import ToggleButton from '../../components/ToggleButton';
-
-// 테스트용 이벤트 데이터 (실제로는 API에서 가져올 데이터)
-const mockEvents = [];
+import { getNotices } from '../../src/api/notice';
 
 const levelMap = {
-  very_high: { label: '매우 높음', color: '#E53935' },
-  high: { label: '높음', color: '#FB8C00' },
-  normal: { label: '보통', color: '#43A047' },
+  VERY_HIGH: { label: '매우 높음', color: '#E53935' },
+  HIGH: { label: '높음', color: '#FB8C00' },
+  NORMAL: { label: '보통', color: '#43A047' },
+  LOW: { label: '낮음', color: '#1E88E5' },
+  DEFAULT: { label: '정보 없음', color: '#6B6B6B' },
 };
 
 export default function NoticeScreen() {
   const [sortOrder, setSortOrder] = useState('latest'); // 'latest' 또는 'distance'
-  const [events, setEvents] = useState(mockEvents); // 실제로는 API에서 가져올 데이터
+  const [events, setEvents] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+
+  const fetchNotices = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await getNotices(1);
+      setEvents(Array.isArray(data) ? data : []);
+    } catch (err) {
+      console.error('Failed to fetch notices', err);
+      setError('공지 정보를 불러오지 못했습니다. 다시 시도해주세요.');
+      setEvents([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchNotices();
+  }, [fetchNotices]);
+
+  const formatDateRange = (startDate, endDate) => {
+    if (startDate && endDate) {
+      return startDate === endDate ? startDate : `${startDate} ~ ${endDate}`;
+    }
+    if (startDate || endDate) {
+      return startDate || endDate;
+    }
+    return '날짜 정보 없음';
+  };
+
+  const trimTime = time => {
+    if (!time) return null;
+    return time.slice(0, 5);
+  };
+
+  const formatTimeRange = (startTime, endTime) => {
+    const start = trimTime(startTime);
+    const end = trimTime(endTime);
+
+    if (start && end) {
+      return `${start} ~ ${end}`;
+    }
+    if (start || end) {
+      return start || end;
+    }
+    return '시간 정보 없음';
+  };
+
+  const getStartTimestamp = notice => {
+    const date = notice?.startDate;
+    const time = notice?.startTime || '00:00:00';
+    if (!date) return 0;
+    const timestamp = new Date(`${date}T${time}`).getTime();
+    return Number.isNaN(timestamp) ? 0 : timestamp;
+  };
 
   // 정렬된 이벤트 목록
   const sortedEvents = [...events].sort((a, b) => {
     if (sortOrder === 'latest') {
-      // 최신순 정렬 (날짜 기준, 실제로는 timestamp 기준)
-      return b.id.localeCompare(a.id);
+      // 최신순 정렬 (시작 일시 기준)
+      return getStartTimestamp(b) - getStartTimestamp(a);
     } else {
       // 거리순 정렬 (실제로는 거리 계산 필요)
-      return a.id.localeCompare(b.id);
+      const idA = (a.noticeId ?? a.id ?? '').toString();
+      const idB = (b.noticeId ?? b.id ?? '').toString();
+      return idA.localeCompare(idB);
     }
   });
 
-  const hasEvents = sortedEvents.length > 0;
+  const hasEvents = !loading && sortedEvents.length > 0;
 
   return (
     <View style={styles.container}>
@@ -73,13 +132,34 @@ export default function NoticeScreen() {
       )}
 
       {/* 메인 콘텐츠 */}
-      {hasEvents ? (
+      {loading ? (
+        <View style={styles.stateContainer}>
+          <ActivityIndicator size="large" color="#F77735" />
+          <Text style={styles.stateText}>공지 정보를 불러오는 중입니다...</Text>
+        </View>
+      ) : error ? (
+        <View style={styles.stateContainer}>
+          <MaterialCommunityIcons name="alert-circle-outline" size={48} color="#BFBFBF" />
+          <Text style={styles.stateText}>{error}</Text>
+          <Pressable
+            onPress={fetchNotices}
+            style={({ pressed }) => [styles.retryButton, pressed && styles.retryButtonPressed]}
+          >
+            <Text style={styles.retryButtonText}>다시 시도</Text>
+          </Pressable>
+        </View>
+      ) : hasEvents ? (
         <FlatList
           data={sortedEvents}
-          keyExtractor={item => item.id}
+          keyExtractor={(item, index) => (item.noticeId ?? item.id ?? index).toString()}
           contentContainerStyle={styles.listContainer}
           renderItem={({ item }) => {
-            const levelInfo = levelMap[item.level];
+            const levelKey = (item.noiseLevel || '').toUpperCase();
+            const levelInfo = levelMap[levelKey] || levelMap.DEFAULT;
+            const displayUnit =
+              item.roomLabel ?? (item.roomId ? `${item.roomId}호` : '전체 공지');
+            const displayDate = formatDateRange(item.startDate, item.endDate);
+            const displayTime = formatTimeRange(item.startTime, item.endTime);
             return (
               <ListCard
                 accentColor="#F77735"
@@ -89,19 +169,21 @@ export default function NoticeScreen() {
               >
                 {/* 상단: 호수 + 제목 */}
                 <View style={styles.cardHeader}>
-                  <Text style={styles.unitText}>{item.unit}</Text>
-                  <Text style={styles.titleText}>{item.title}</Text>
+                  <Text style={styles.unitText}>{displayUnit}</Text>
+                  <Text style={styles.titleText} numberOfLines={2}>
+                    {item.content}
+                  </Text>
                 </View>
 
                 {/* 하단: 날짜 / 시간 / 예상 소음 수준 */}
                 <View style={styles.cardDetails}>
                   <View style={styles.detailRow}>
                     <MaterialCommunityIcons name="calendar-outline" size={16} color="#6B6B6B" />
-                    <Text style={styles.detailText}>{item.date}</Text>
+                    <Text style={styles.detailText}>{displayDate}</Text>
                   </View>
                   <View style={styles.detailRow}>
                     <MaterialCommunityIcons name="clock-outline" size={16} color="#6B6B6B" />
-                    <Text style={styles.detailText}>{item.time}</Text>
+                    <Text style={styles.detailText}>{displayTime}</Text>
                   </View>
                   <View style={styles.detailRow}>
                     <MaterialCommunityIcons name="volume-high" size={16} color={levelInfo.color} />
@@ -144,7 +226,7 @@ export default function NoticeScreen() {
       )}
 
       {/* 플로팅 액션 버튼 - 이벤트가 있을 때 */}
-      {hasEvents && (
+      {hasEvents && !loading && !error && (
         <View style={styles.fabContainer}>
           <Pressable
             onPress={() => router.push('/register')}
@@ -247,6 +329,33 @@ const styles = StyleSheet.create({
   detailText: {
     fontSize: 14,
     color: '#242424',
+  },
+  stateContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 16,
+    paddingHorizontal: 20,
+    paddingBottom: 100,
+  },
+  stateText: {
+    fontSize: 16,
+    color: '#6B6B6B',
+    textAlign: 'center',
+  },
+  retryButton: {
+    backgroundColor: '#F77735',
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    borderRadius: 12,
+  },
+  retryButtonPressed: {
+    backgroundColor: '#C9652A',
+  },
+  retryButtonText: {
+    fontSize: 14,
+    color: '#FFFFFF',
+    fontWeight: '600',
   },
   emptyState: {
     flex: 1,
