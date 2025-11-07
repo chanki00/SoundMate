@@ -10,6 +10,7 @@ import java.time.LocalTime;
 import com.joyong.soundmate.domain.notice.enums.NoiseLevel;
 
 public record NoticeCreateRequest(
+        @NotNull
         Long roomId,
         @NotBlank
         @Size(max = 2000)
