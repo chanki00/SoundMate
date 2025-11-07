@@ -28,7 +28,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @DataJpaTest
 @Import(NoticeService.class)
-@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.ANY)
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @TestPropertySource(properties = "spring.sql.init.mode=never")
 class NoticeServiceTest {
 
@@ -47,10 +47,12 @@ class NoticeServiceTest {
     private AptRepository aptRepository;
 
     @Test
-    void createNotice_buildingLevel_succeeds() {
+    void createNotice_forRoom_succeeds() {
+        Room room = createRoom("101호");
+
         NoticeCreateRequest request = new NoticeCreateRequest(
-                null,
-                "전 세대 공지입니다.",
+                room.getId(),
+                "세대 공지입니다.",
                 LocalDate.of(2025, 11, 3),
                 LocalDate.of(2025, 11, 5),
                 LocalTime.of(9, 0),
@@ -58,19 +60,21 @@ class NoticeServiceTest {
                 NoiseLevel.NORMAL
         );
 
-        log.info("Creating building-wide notice: {}", request);
+        log.info("Creating room notice: {}", request);
         NoticeResponse response = noticeService.createNotice(request);
         log.info("Created notice with id={}", response.noticeId());
 
         assertThat(response.noticeId()).isNotNull();
-        assertThat(response.roomId()).isNull();
+        assertThat(response.roomId()).isEqualTo(room.getId());
         assertThat(noticeRepository.count()).isEqualTo(1);
     }
 
     @Test
     void createNotice_rejectsNonHourlyTimes() {
+        Room room = createRoom("102호");
+
         NoticeCreateRequest request = new NoticeCreateRequest(
-                null,
+                room.getId(),
                 "잘못된 시간",
                 LocalDate.of(2025, 11, 3),
                 LocalDate.of(2025, 11, 3),
@@ -86,51 +90,45 @@ class NoticeServiceTest {
     }
 
     @Test
-    void getNotices_returnsRoomSpecificAndBuildingNotices() {
-        Apt apt = aptRepository.save(Apt.builder().build());
+    void getNotices_returnsRoomSpecificAndAllNotices() {
+        Room roomA = createRoom("201호");
+        Room roomB = createRoom("202호");
 
-        Room room = roomRepository.save(Room.builder()
-                .label("202호")
-                .floor(2L)
-                .stack(2L)
-                .apartment(apt)
-                .build());
-
-        LocalDate buildingStartDate = LocalDate.of(2025, 11, 3);
-        LocalDate buildingEndDate = LocalDate.of(2025, 11, 5);
-        Notice buildingNotice = noticeRepository.save(Notice.builder()
-                .content("모든 세대 공지")
-                .startDate(buildingStartDate.atStartOfDay())
-                .endDate(buildingEndDate.atStartOfDay())
-                .startTime(buildingStartDate.atTime(LocalTime.of(9, 0)))
-                .endTime(buildingEndDate.atTime(LocalTime.of(21, 0)))
-                .noiseLevel(NoiseLevel.VERYHIGH)
-                .build());
-
-        LocalDate roomNoticeDate = LocalDate.of(2025, 11, 4);
+        LocalDate earlierDate = LocalDate.of(2025, 11, 4);
         Notice roomNotice = noticeRepository.save(Notice.builder()
-                .room(room)
-                .content("202호 전용 공지")
-                .startDate(roomNoticeDate.atStartOfDay())
-                .endDate(roomNoticeDate.atStartOfDay())
-                .startTime(roomNoticeDate.atTime(LocalTime.of(10, 0)))
-                .endTime(roomNoticeDate.atTime(LocalTime.of(12, 0)))
+                .room(roomA)
+                .content("201호 전용 공지")
+                .startDate(earlierDate.atStartOfDay())
+                .endDate(earlierDate.atStartOfDay())
+                .startTime(earlierDate.atTime(LocalTime.of(10, 0)))
+                .endTime(earlierDate.atTime(LocalTime.of(12, 0)))
                 .noiseLevel(null)
                 .build());
 
-        List<NoticeResponse> roomResponses = noticeService.getNotices(room.getId());
-        List<NoticeResponse> buildingResponses = noticeService.getNotices(null);
+        LocalDate laterDate = LocalDate.of(2025, 11, 5);
+        Notice otherRoomNotice = noticeRepository.save(Notice.builder()
+                .room(roomB)
+                .content("202호 전용 공지")
+                .startDate(laterDate.atStartOfDay())
+                .endDate(laterDate.atStartOfDay())
+                .startTime(laterDate.atTime(LocalTime.of(11, 0)))
+                .endTime(laterDate.atTime(LocalTime.of(13, 0)))
+                .noiseLevel(NoiseLevel.LOW)
+                .build());
 
-        log.info("Room {} received notices: {}", room.getId(), roomResponses);
-        log.info("Building notices: {}", buildingResponses);
+        List<NoticeResponse> roomResponses = noticeService.getNotices(roomA.getId());
+        List<NoticeResponse> allResponses = noticeService.getNotices(null);
+
+        log.info("Room {} received notices: {}", roomA.getId(), roomResponses);
+        log.info("All notices: {}", allResponses);
 
         assertThat(roomResponses)
                 .extracting(NoticeResponse::noticeId)
-                .containsExactly(roomNotice.getId(), buildingNotice.getId());
+                .containsExactly(roomNotice.getId());
 
-        assertThat(buildingResponses)
+        assertThat(allResponses)
                 .extracting(NoticeResponse::noticeId)
-                .containsExactly(buildingNotice.getId());
+                .containsExactly(otherRoomNotice.getId(), roomNotice.getId());
     }
 
     @Test
@@ -152,27 +150,29 @@ class NoticeServiceTest {
     }
 
     @Test
-    void createNotice_requiresNoiseLevelForBuildingNotice() {
+    void createNotice_requiresRoomId() {
         NoticeCreateRequest request = new NoticeCreateRequest(
                 null,
-                "소음 안내",
+                "호실 정보 없이 생성 불가",
                 LocalDate.of(2025, 11, 3),
                 LocalDate.of(2025, 11, 4),
                 LocalTime.of(9, 0),
                 LocalTime.of(21, 0),
-                null
+                NoiseLevel.NORMAL
         );
 
-        log.info("Expecting requirement violation when building notice has no noiseLevel");
+        log.info("Expecting requirement violation when roomId is missing");
         assertThatThrownBy(() -> noticeService.createNotice(request))
                 .isInstanceOf(ResponseStatusException.class)
-                .hasMessageContaining("noiseLevel is required");
+                .hasMessageContaining("roomId is required");
     }
 
     @Test
     void deleteNotice_removesExistingNotice() {
+        Room room = createRoom("301호");
         LocalDate noticeDate = LocalDate.of(2025, 11, 3);
         Notice notice = noticeRepository.save(Notice.builder()
+                .room(room)
                 .content("삭제 테스트 공지")
                 .startDate(noticeDate.atStartOfDay())
                 .endDate(noticeDate.atStartOfDay())
@@ -194,5 +194,15 @@ class NoticeServiceTest {
         assertThatThrownBy(() -> noticeService.deleteNotice(missingId))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("Notice not found");
+    }
+
+    private Room createRoom(String label) {
+        Apt apt = aptRepository.save(Apt.builder().build());
+        return roomRepository.save(Room.builder()
+                .label(label)
+                .floor(1L)
+                .stack(1L)
+                .apartment(apt)
+                .build());
     }
 }

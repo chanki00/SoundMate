@@ -15,7 +15,7 @@ import java.util.List;
 
 @Tag(name = "NoiseSting", description = "찌르기 등록 API")
 @RestController
-@RequestMapping({"/api/noise", "/api/sting"})
+@RequestMapping("/api/noise")
 @RequiredArgsConstructor
 public class StingController {
 

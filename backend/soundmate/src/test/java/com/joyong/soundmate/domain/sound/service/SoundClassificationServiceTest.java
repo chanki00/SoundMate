@@ -28,7 +28,7 @@ import static org.assertj.core.api.Assertions.within;
 
 @DataJpaTest
 @Import(SoundClassificationService.class)
-@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.ANY)
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 class SoundClassificationServiceTest {
 
     private static final Logger log = LoggerFactory.getLogger(SoundClassificationServiceTest.class);
