@@ -114,8 +114,8 @@ export default function HouseholdRegisterScreen() {
     setIsLoading(true);
 
     try {
-      // 1. API 호출하여 디바이스 등록
-      await registerDevice(code, 'fcm-token-123');
+      // 1. API 호출하여 디바이스 등록 (FCM 토큰은 registerDevice 내부에서 자동 획득)
+      await registerDevice(code);
 
       // 2. 세대 정보 저장
       const unitInfo = {
