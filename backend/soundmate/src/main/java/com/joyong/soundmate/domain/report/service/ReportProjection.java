@@ -127,6 +127,156 @@ public interface ReportProjection extends Repository<SoundData, Long> {
                                           @Param("from") LocalDateTime from,
                                           @Param("to") LocalDateTime to);
 
+    // 요일별 최대 dB (내 세대 vs 다른 세대)
+    @Query(value = """
+        WITH params AS (
+          SELECT CAST(:from AS timestamp) AS from_ts,
+                 CAST(:to   AS timestamp) AS to_ts
+        ),
+        my_apt AS (
+          SELECT r.apt_id AS apt_id
+            FROM room r
+           WHERE r.room_id = :roomId
+           LIMIT 1
+        ),
+        days AS (
+          SELECT generate_series(date_trunc('day', p.from_ts),
+                                 date_trunc('day', p.to_ts) - interval '1 day',
+                                 interval '1 day') AS bucket
+            FROM params p
+        ),
+        household AS (
+          SELECT date_trunc('day', sd.start_time) AS bucket,
+                 MAX(sd.max_dB) AS value
+            FROM sound_data sd
+           WHERE sd.room_id = :roomId
+             AND sd.start_time >= (SELECT from_ts FROM params)
+             AND sd.start_time <  (SELECT to_ts   FROM params)
+           GROUP BY 1
+        ),
+        others AS (
+          SELECT date_trunc('day', sd.start_time) AS bucket,
+                 MAX(sd.max_dB) AS value
+            FROM sound_data sd
+            JOIN room r ON r.room_id = sd.room_id
+            JOIN my_apt a ON a.apt_id = r.apt_id
+           WHERE sd.start_time >= (SELECT from_ts FROM params)
+             AND sd.start_time <  (SELECT to_ts   FROM params)
+             AND sd.room_id <> :roomId
+           GROUP BY 1
+        )
+        SELECT to_char(d.bucket, 'YYYY-MM-DD') AS bucket,
+               COALESCE(h.value, 0) AS household,
+               COALESCE(o.value, 0) AS others
+          FROM days d
+          LEFT JOIN household h ON d.bucket = h.bucket
+          LEFT JOIN others o ON d.bucket = o.bucket
+         ORDER BY bucket
+        """, nativeQuery = true)
+    List<Map<String,Object>> weeklyDailyMaxDb(@Param("roomId") Long roomId,
+                                              @Param("from") LocalDateTime from,
+                                              @Param("to") LocalDateTime to);
+
+    // 요일별 평균 dB (내 세대 vs 다른 세대)
+    @Query(value = """
+        WITH params AS (
+          SELECT CAST(:from AS timestamp) AS from_ts,
+                 CAST(:to   AS timestamp) AS to_ts
+        ),
+        my_apt AS (
+          SELECT r.apt_id AS apt_id
+            FROM room r
+           WHERE r.room_id = :roomId
+           LIMIT 1
+        ),
+        days AS (
+          SELECT generate_series(date_trunc('day', p.from_ts),
+                                 date_trunc('day', p.to_ts) - interval '1 day',
+                                 interval '1 day') AS bucket
+            FROM params p
+        ),
+        household AS (
+          SELECT date_trunc('day', sd.start_time) AS bucket,
+                 ROUND(AVG(sd.avg_dB)) AS value
+            FROM sound_data sd
+           WHERE sd.room_id = :roomId
+             AND sd.start_time >= (SELECT from_ts FROM params)
+             AND sd.start_time <  (SELECT to_ts   FROM params)
+           GROUP BY 1
+        ),
+        others AS (
+          SELECT date_trunc('day', sd.start_time) AS bucket,
+                 ROUND(AVG(sd.avg_dB)) AS value
+            FROM sound_data sd
+            JOIN room r ON r.room_id = sd.room_id
+            JOIN my_apt a ON a.apt_id = r.apt_id
+           WHERE sd.start_time >= (SELECT from_ts FROM params)
+             AND sd.start_time <  (SELECT to_ts   FROM params)
+             AND sd.room_id <> :roomId
+           GROUP BY 1
+        )
+        SELECT to_char(d.bucket, 'YYYY-MM-DD') AS bucket,
+               COALESCE(h.value, 0) AS household,
+               COALESCE(o.value, 0) AS others
+          FROM days d
+          LEFT JOIN household h ON d.bucket = h.bucket
+          LEFT JOIN others o ON d.bucket = o.bucket
+         ORDER BY bucket
+        """, nativeQuery = true)
+    List<Map<String,Object>> weeklyDailyAvgDb(@Param("roomId") Long roomId,
+                                              @Param("from") LocalDateTime from,
+                                              @Param("to") LocalDateTime to);
+
+    // 요일별 소음 감지 횟수(=duration slot count)
+    @Query(value = """
+        WITH params AS (
+          SELECT CAST(:from AS timestamp) AS from_ts,
+                 CAST(:to   AS timestamp) AS to_ts
+        ),
+        my_apt AS (
+          SELECT r.apt_id AS apt_id
+            FROM room r
+           WHERE r.room_id = :roomId
+           LIMIT 1
+        ),
+        days AS (
+          SELECT generate_series(date_trunc('day', p.from_ts),
+                                 date_trunc('day', p.to_ts) - interval '1 day',
+                                 interval '1 day') AS bucket
+            FROM params p
+        ),
+        household AS (
+          SELECT date_trunc('day', sd.start_time) AS bucket,
+                 COUNT(*) AS value
+            FROM sound_data sd
+           WHERE sd.room_id = :roomId
+             AND sd.start_time >= (SELECT from_ts FROM params)
+             AND sd.start_time <  (SELECT to_ts   FROM params)
+           GROUP BY 1
+        ),
+        others AS (
+          SELECT date_trunc('day', sd.start_time) AS bucket,
+                 COUNT(*) AS value
+            FROM sound_data sd
+            JOIN room r ON r.room_id = sd.room_id
+            JOIN my_apt a ON a.apt_id = r.apt_id
+           WHERE sd.start_time >= (SELECT from_ts FROM params)
+             AND sd.start_time <  (SELECT to_ts   FROM params)
+             AND sd.room_id <> :roomId
+           GROUP BY 1
+        )
+        SELECT to_char(d.bucket, 'YYYY-MM-DD') AS bucket,
+               COALESCE(h.value, 0) AS household,
+               COALESCE(o.value, 0) AS others
+          FROM days d
+          LEFT JOIN household h ON d.bucket = h.bucket
+          LEFT JOIN others o ON d.bucket = o.bucket
+         ORDER BY bucket
+        """, nativeQuery = true)
+    List<Map<String,Object>> weeklyDailyDurationCount(@Param("roomId") Long roomId,
+                                                      @Param("from") LocalDateTime from,
+                                                      @Param("to") LocalDateTime to);
+
     // 주간 소음 타입 Top3 (GPU 연동 후)
     @Query(value = """
         SELECT st.type AS label,
