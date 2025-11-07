@@ -1,11 +1,11 @@
 // components/NavBar.js
-import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
-import { StyleSheet, View, Image, Pressable, useWindowDimensions } from 'react-native';
+import React, { useState, useMemo } from 'react';
+import { StyleSheet, View, Image, Pressable } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Badge, IconButton } from 'react-native-paper';
 import { Text } from './Themed';
-import NotificationSheet from '../components/NotificationSheet'; 
-
+import NotificationSheet from '../components/NotificationSheet';
+import { router } from 'expo-router'; // ✅ 추가
 
 const COLORS = {
   text: '#242424',
@@ -18,22 +18,17 @@ const COLORS = {
 export default function NavBar({
   title = '101호',
   onPressBell,
-  onPressReport,
   bellCount = 0,
   reportCount = 0,
   showBottomBorder = true,
   textColor = COLORS.text,
   iconColor = COLORS.icon,
   bgColor = COLORS.bg,
-
-  // ⬇️ 왼쪽 로고 관련 prop
-  leftLogoSource,            // 예: require('../../assets/images/logo_black.png')
-  onPressLeftLogo,           // 로고 눌렀을 때 (옵션)
+  leftLogoSource,
+  onPressLeftLogo,
 }) {
-  // ✅ 알림 패널 열림 상태
   const [notifOpen, setNotifOpen] = useState(false);
 
-  // ✅ 데모용 알림 데이터 (실제 API 연결 시 교체 가능)
   const notifications = useMemo(
     () => [
       { id: '1', type: '찌르기', text: '조용히 해달라는 요청을 받았습니다 !', ago: '1분 전' },
@@ -43,10 +38,14 @@ export default function NavBar({
     []
   );
 
-  // ✅ 벨 아이콘 클릭 핸들러
   const handleBellPress = () => {
     onPressBell && onPressBell();
     setNotifOpen(true);
+  };
+
+  // ✅ 리포트 아이콘 클릭 시 report.js로 이동
+  const handleReportPress = () => {
+    router.push('/report');
   };
 
   return (
@@ -58,38 +57,34 @@ export default function NavBar({
           showBottomBorder && { borderBottomWidth: 1, borderBottomColor: COLORS.border },
         ]}
       >
-        {/* 왼쪽: 로고 */}
+        {/* 왼쪽 로고 */}
         <View style={styles.leftWrap}>
           {leftLogoSource ? (
             <Pressable onPress={onPressLeftLogo} hitSlop={8} disabled={!onPressLeftLogo}>
               <View style={styles.logoBox}>
-                <Image
-                  source={leftLogoSource}
-                  style={styles.logo}
-                  resizeMode="contain"
-                />
+                <Image source={leftLogoSource} style={styles.logo} resizeMode="contain" />
               </View>
             </Pressable>
           ) : null}
         </View>
 
-        {/* 오른쪽: 타이틀 + 아이콘들 */}
+        {/* 오른쪽: 타이틀 + 아이콘 */}
         <View style={styles.rightWrap}>
           <Text style={[styles.title, { color: textColor }]}>{title}</Text>
 
           {/* 알림 아이콘 */}
           <NavIcon
             name="bell-outline"
-            onPress={handleBellPress} // ✅ 알림 패널 열기
+            onPress={handleBellPress}
             count={bellCount}
             accessibilityLabel="알림"
             iconColor={iconColor}
           />
 
-          {/* 리포트 아이콘 */}
+          {/* 리포트 아이콘 → report.js로 이동 */}
           <NavIcon
             name="file-document-outline"
-            onPress={onPressReport}
+            onPress={handleReportPress}
             count={reportCount}
             accessibilityLabel="리포트"
             iconColor={iconColor}
@@ -97,12 +92,12 @@ export default function NavBar({
         </View>
       </View>
 
-      {/* ✅ 알림 모달 패널 */}
+      {/* 알림 패널 */}
       <NotificationSheet
         visible={notifOpen}
         onClose={() => setNotifOpen(false)}
-        topOffset={88}      // 네비게이션 높이만큼 아래 배치
-        width={380}         // 패널 너비 (태블릿 기준)
+        topOffset={88}
+        width={380}
         notifications={notifications}
       />
     </>
@@ -110,7 +105,7 @@ export default function NavBar({
 }
 
 function NavIcon({ name, onPress, count = 0, accessibilityLabel, iconColor, isS10 = false }) {
-  const iconSize = isS10 ? 24 : 34; // 갤럭시 S10일 때 아이콘 크기 축소
+  const iconSize = isS10 ? 24 : 34;
   const buttonSize = isS10 ? 28 : 36;
 
   return (
@@ -134,51 +129,42 @@ function NavIcon({ name, onPress, count = 0, accessibilityLabel, iconColor, isS1
 
 const styles = StyleSheet.create({
   container: {
-    height: 88, // ⬆️ 상단바 높이
+    height: 88,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between', // 좌/우 배치
+    justifyContent: 'space-between',
     marginLeft: -50,
     paddingRight: 20,
   },
-
   leftWrap: {
     flex: 1,
-    flexShrink: 0,
     justifyContent: 'center',
     alignItems: 'flex-start',
     paddingRight: 12,
   },
-
   logoBox: {
-    width: 300, // ✅ 태블릿 기준 넉넉하게 (320~360도 OK)
-    height: 64, // ✅ container.height(88)의 ~73%
+    width: 300,
+    height: 64,
   },
-
   logo: {
     width: '100%',
     height: '100%',
   },
-
   rightWrap: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    flexShrink: 1,
   },
-
   title: {
     fontWeight: '500',
     fontSize: 30,
     marginRight: 8,
   },
-
   iconWrap: {
     justifyContent: 'center',
     alignItems: 'center',
     position: 'relative',
   },
-
   badge: {
     position: 'absolute',
     top: 4,
