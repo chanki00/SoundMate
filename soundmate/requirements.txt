@@ -3,6 +3,7 @@
 
 fastapi==0.115.0
 uvicorn[standard]==0.32.0
+gunicorn==23.0.0
 pydantic==2.9.0
 pydantic-settings==2.6.0
 python-multipart==0.0.12
@@ -19,4 +20,12 @@ black==24.10.0
 flake8==7.1.0
 mypy==1.13.0
 isort==5.13.0
+
+# ML/Audio 의존성
+tensorflow[and-cuda]==2.18.0
+tensorflow-hub==0.16.1
+librosa==0.10.2
+soundfile==0.12.1
+numpy==1.26.4
+resampy==0.4.3
 
