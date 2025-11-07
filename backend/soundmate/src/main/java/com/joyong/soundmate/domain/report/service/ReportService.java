@@ -16,6 +16,7 @@ import org.springframework.web.client.RestTemplate;
 
 import java.time.*;
 import java.util.*;
+import java.util.function.LongUnaryOperator;
 
 @Service
 @RequiredArgsConstructor
@@ -25,6 +26,7 @@ public class ReportService {
     private final ReportRepository reportRepository;
 
     private static final ZoneId KST = ZoneId.of("Asia/Seoul");
+    private static final String OTHERS_KEY = "다른세대";
 
     @Value("${gms.openai.url:https://gms.ssafy.io/gmsapi/}")
     private String gmsUrl;
@@ -32,10 +34,22 @@ public class ReportService {
     @Value("${gms.openai.key:}")
     private String gmsKey;
 
+    @Value("${report.weekly.duration-slot-minutes:5}")
+    private long durationSlotMinutes; // minutes represented by one sound sample
+
     /** 이번 주(월 00:00 ~ 다음주 월 00:00) */
     private LocalDateTime[] weekRangeNow() {
+        return weekRangeWithOffset(0);
+    }
+
+    /** 직전 주(저번주 월 00:00 ~ 이번주 월 00:00) */
+    private LocalDateTime[] weekRangeLastWeek() {
+        return weekRangeWithOffset(-1);
+    }
+
+    private LocalDateTime[] weekRangeWithOffset(int weekOffset) {
         LocalDate today = LocalDate.now(KST);
-        LocalDate monday = today.with(DayOfWeek.MONDAY);
+        LocalDate monday = today.with(DayOfWeek.MONDAY).plusWeeks(weekOffset);
         LocalDateTime from = monday.atStartOfDay();
         LocalDateTime to = from.plusWeeks(1);
         return new LocalDateTime[]{from, to};
@@ -49,7 +63,7 @@ public class ReportService {
     }
 
     public WeeklyData getWeeklyData(Long roomId) {
-        var range = weekRangeNow();
+        var range = weekRangeLastWeek();
         return getWeeklyData(roomId, range[0], range[1]);
     }
 
@@ -98,7 +112,7 @@ public class ReportService {
     }
 
     public WeeklyCompare getWeeklyCompare(Long roomId, String time) {
-        var range = weekRangeNow();
+        var range = weekRangeLastWeek();
         boolean hourly = "HOUR".equalsIgnoreCase(time);
         List<Map<String,Object>> rows = hourly
                 ? projection.hourlyCompare(roomId, range[0], range[1])
@@ -125,7 +139,7 @@ public class ReportService {
     }
 
     public WeeklyNoiseType getWeeklyNoiseTypeTop3(Long roomId) {
-        var range = weekRangeNow();
+        var range = weekRangeLastWeek();
         List<Map<String,Object>> top3 = projection.weeklyNoiseTypeTop3(roomId, range[0], range[1]);
         long total = ((Number) projection.weeklyNoiseTypeTotal(roomId, range[0], range[1]).getOrDefault("total", 0)).longValue();
 
@@ -138,6 +152,26 @@ public class ReportService {
         }
 
         return WeeklyNoiseType.builder().top3(items).total(total).build();
+    }
+
+    public WeeklyDailySummary getWeeklyMaxDbDaily(Long roomId) {
+        var range = weekRangeLastWeek();
+        List<Map<String,Object>> rows = projection.weeklyDailyMaxDb(roomId, range[0], range[1]);
+        return buildDailySummary(roomId, rows, LongUnaryOperator.identity());
+    }
+
+    public WeeklyDailySummary getWeeklyAvgDbDaily(Long roomId) {
+        var range = weekRangeLastWeek();
+        List<Map<String,Object>> rows = projection.weeklyDailyAvgDb(roomId, range[0], range[1]);
+        return buildDailySummary(roomId, rows, LongUnaryOperator.identity());
+    }
+
+    public WeeklyDailySummary getWeeklyDurationDaily(Long roomId) {
+        var range = weekRangeLastWeek();
+        List<Map<String,Object>> rows = projection.weeklyDailyDurationCount(roomId, range[0], range[1]);
+        long slotMinutes = durationSlotMinutes <= 0 ? 1 : durationSlotMinutes;
+        LongUnaryOperator toMinutes = value -> value * slotMinutes;
+        return buildDailySummary(roomId, rows, toMinutes);
     }
 
     public GenerateAck generateWeeklyReport(ReportGenerateRequest req) {
@@ -157,6 +191,38 @@ public class ReportService {
                         .build()
         );
         return GenerateAck.builder().accepted(true).message("OK").reportId(saved.getId()).build();
+    }
+
+    private WeeklyDailySummary buildDailySummary(Long roomId,
+                                                 List<Map<String,Object>> rows,
+                                                 LongUnaryOperator transformer) {
+        Map<String, Long> household = new LinkedHashMap<>();
+        Map<String, Long> others = new LinkedHashMap<>();
+
+        for (var row : rows) {
+            Object bucketRaw = row.get("bucket");
+            if (bucketRaw == null) {
+                continue;
+            }
+            String bucket = bucketRaw.toString();
+            long hh = transformer.applyAsLong(readNumber(row.get("household")));
+            long ot = transformer.applyAsLong(readNumber(row.get("others")));
+            household.put(bucket, hh);
+            others.put(bucket, ot);
+        }
+
+        Map<String, Map<String, Long>> data = new LinkedHashMap<>();
+        data.put(String.valueOf(roomId), household);
+        data.put(OTHERS_KEY, others);
+
+        return WeeklyDailySummary.builder().data(data).build();
+    }
+
+    private long readNumber(Object value) {
+        if (value instanceof Number number) {
+            return number.longValue();
+        }
+        return 0L;
     }
 
     /** GMS 프록시(OpenAI) 호출 */

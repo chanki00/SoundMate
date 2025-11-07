@@ -4,6 +4,7 @@ import com.joyong.soundmate.domain.report.dto.request.ReportGenerateRequest;
 import com.joyong.soundmate.domain.report.dto.response.ReportResponse.GenerateAck;
 import com.joyong.soundmate.domain.report.dto.response.ReportResponse.WeeklyCompare;
 import com.joyong.soundmate.domain.report.dto.response.ReportResponse.WeeklyData;
+import com.joyong.soundmate.domain.report.dto.response.ReportResponse.WeeklyDailySummary;
 import com.joyong.soundmate.domain.report.dto.response.ReportResponse.WeeklyNoiseType;
 import com.joyong.soundmate.domain.report.dto.response.ReportResponse.WeeklyStatus;
 import com.joyong.soundmate.domain.report.dto.response.ReportResponse.WeeklySummaryLine;
@@ -63,6 +64,33 @@ public class ReportController {
     @GetMapping("/weekly/noise-type")
     public ResponseEntity<WeeklyNoiseType> noiseType(@RequestParam Long roomId) {
         return ResponseEntity.ok(reportService.getWeeklyNoiseTypeTop3(roomId));
+    }
+
+    /**
+     * 요일별 최대 dB 요약 (내 세대 vs 다른 세대)
+     * GET /api/report/weekly/maxdb?roomId=...
+     */
+    @GetMapping("/weekly/maxdb")
+    public ResponseEntity<WeeklyDailySummary> weeklyMaxDb(@RequestParam Long roomId) {
+        return ResponseEntity.ok(reportService.getWeeklyMaxDbDaily(roomId));
+    }
+
+    /**
+     * 요일별 평균 dB 요약 (내 세대 vs 다른 세대)
+     * GET /api/report/weekly/avgdb?roomId=...
+     */
+    @GetMapping("/weekly/avgdb")
+    public ResponseEntity<WeeklyDailySummary> weeklyAvgDb(@RequestParam Long roomId) {
+        return ResponseEntity.ok(reportService.getWeeklyAvgDbDaily(roomId));
+    }
+
+    /**
+     * 요일별 소음 지속 시간(분) 요약 (내 세대 vs 다른 세대)
+     * GET /api/report/weekly/duration?roomId=...
+     */
+    @GetMapping("/weekly/duration")
+    public ResponseEntity<WeeklyDailySummary> weeklyDuration(@RequestParam Long roomId) {
+        return ResponseEntity.ok(reportService.getWeeklyDurationDaily(roomId));
     }
 
     /**
