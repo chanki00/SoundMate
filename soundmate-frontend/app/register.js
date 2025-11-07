@@ -46,7 +46,7 @@ export default function RegisterScreen() {
     });
   }, [navigation]);
 
-  const formatDate = (date) => {
+  const formatDate = date => {
     if (!date) return 'YYYY-MM-DD';
     const year = date.getFullYear();
     const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -54,7 +54,7 @@ export default function RegisterScreen() {
     return `${year}-${month}-${day}`;
   };
 
-  const formatTime = (time) => {
+  const formatTime = time => {
     if (!time) return '--:--';
     const hours = String(time.getHours()).padStart(2, '0');
     const minutes = String(time.getMinutes()).padStart(2, '0');
@@ -66,7 +66,7 @@ export default function RegisterScreen() {
   };
 
   // 이벤트 종류를 API content 형식으로 변환
-  const getEventContent = (type) => {
+  const getEventContent = type => {
     const eventTypeMap = {
       repair: '내부 수리',
       interior: '인테리어',
@@ -79,17 +79,17 @@ export default function RegisterScreen() {
   };
 
   // 소음 레벨을 API 형식으로 변환
-  const getNoiseLevel = (level) => {
+  const getNoiseLevel = level => {
     const noiseLevelMap = {
       normal: 'NORMAL',
-      high: 'LOUD',
-      very_high: 'LOUD',
+      high: 'HIGH',
+      very_high: 'VERY_HIGH',
     };
     return noiseLevelMap[level] || 'NORMAL';
   };
 
   // Date 객체를 YYYY-MM-DD 형식으로 변환
-  const formatDateForAPI = (date) => {
+  const formatDateForAPI = date => {
     if (!date) return null;
     const year = date.getFullYear();
     const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -98,7 +98,7 @@ export default function RegisterScreen() {
   };
 
   // Date 객체를 시간 객체로 변환
-  const formatTimeForAPI = (time) => {
+  const formatTimeForAPI = time => {
     if (!time) return null;
     return {
       hour: time.getHours(),
@@ -130,7 +130,7 @@ export default function RegisterScreen() {
 
       // TODO: 실제로는 storage나 context에서 roomId를 가져와야 합니다
       // 임시로 101로 설정 (실제 구현 시 수정 필요)
-      const roomId = 101;
+      const roomId = 1;
 
       // API 요청 데이터 구성
       const requestData = {
@@ -158,7 +158,7 @@ export default function RegisterScreen() {
       ]);
     } catch (error) {
       console.error('등록 실패:', error);
-      
+
       // 에러 메시지 추출
       let errorMessage = '이벤트 등록에 실패했습니다.';
       if (error.response?.data?.message) {
@@ -200,7 +200,7 @@ export default function RegisterScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>이벤트 종류</Text>
           <View style={styles.chipContainer}>
-            {EVENT_TYPES.map((type) => (
+            {EVENT_TYPES.map(type => (
               <Pressable
                 key={type.id}
                 style={[
@@ -278,19 +278,19 @@ export default function RegisterScreen() {
             onEndDateModalChange={setShowEndDatePicker}
             onStartTimeModalChange={setShowStartTimePicker}
             onEndTimeModalChange={setShowEndTimePicker}
-            onStartDateChange={(date) => {
+            onStartDateChange={date => {
               setStartDate(date);
               setShowStartDatePicker(false);
             }}
-            onEndDateChange={(date) => {
+            onEndDateChange={date => {
               setEndDate(date);
               setShowEndDatePicker(false);
             }}
-            onStartTimeChange={(time) => {
+            onStartTimeChange={time => {
               setStartTime(time);
               setShowStartTimePicker(false);
             }}
-            onEndTimeChange={(time) => {
+            onEndTimeChange={time => {
               setEndTime(time);
               setShowEndTimePicker(false);
             }}
@@ -301,7 +301,7 @@ export default function RegisterScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>예상 소음</Text>
           <View style={styles.chipContainer}>
-            {NOISE_LEVELS.map((level) => (
+            {NOISE_LEVELS.map(level => (
               <Pressable
                 key={level.id}
                 style={[
