@@ -1,11 +1,12 @@
 // components/NavBar.js
-import React, { useState, useMemo } from 'react';
-import { StyleSheet, View, Image, Pressable } from 'react-native';
+
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Badge, IconButton } from 'react-native-paper';
-import { Text } from './Themed';
-import NotificationSheet from '../components/NotificationSheet';
 import { router } from 'expo-router'; // ✅ 추가
+import React, { useState } from 'react';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Badge, IconButton } from 'react-native-paper';
+import NotificationSheet from '../components/NotificationSheet';
+import { Text } from './Themed';
 
 const COLORS = {
   text: '#242424',
@@ -24,19 +25,14 @@ export default function NavBar({
   textColor = COLORS.text,
   iconColor = COLORS.icon,
   bgColor = COLORS.bg,
-  leftLogoSource,
-  onPressLeftLogo,
+
+  // ⬇️ 왼쪽 로고 관련 prop
+  leftLogoSource,            // 예: require('../../assets/images/logo_black.png')
+  onPressLeftLogo,           // 로고 눌렀을 때 (옵션)
+  myRoomId = 1,
+
 }) {
   const [notifOpen, setNotifOpen] = useState(false);
-
-  const notifications = useMemo(
-    () => [
-      { id: '1', type: '찌르기', text: '조용히 해달라는 요청을 받았습니다 !', ago: '1분 전' },
-      { id: '2', type: '내 소리', text: '내 소리 00dB이 감지되었습니다 !', ago: '3분 전' },
-      { id: '3', type: '찌르기', text: '조용히 해달라는 요청을 받았습니다 !', ago: 'Oct/29/2025 10:29 PM' },
-    ],
-    []
-  );
 
   const handleBellPress = () => {
     onPressBell && onPressBell();
@@ -96,9 +92,14 @@ export default function NavBar({
       <NotificationSheet
         visible={notifOpen}
         onClose={() => setNotifOpen(false)}
-        topOffset={88}
-        width={380}
-        notifications={notifications}
+        topOffset={88}      // 네비게이션 높이만큼 아래 배치
+        /** 내부에서 /api/alarms/list/{type} + unread-count 호출 */
+        myRoomId={myRoomId}
+        /** 선택: 초기 탭 지정 가능 ('전체' | '찌르기 알림' | '내 찌르기' | '내 소리') */
+        initialTab="전체"
+        width={380}         // 패널 너비 (태블릿 기준)
+        // notifications={notifications}
+
       />
     </>
   );
