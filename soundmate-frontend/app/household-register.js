@@ -134,7 +134,27 @@ export default function HouseholdRegisterScreen() {
       let errorMessage = '등록에 실패했습니다. 다시 시도해주세요.';
 
       // 정규화된 에러 형식 또는 원본 axios error 모두 처리
-      if (error.code === 'CORS_ERROR') {
+      if (
+        error.code === 'FCM_TOKEN_ERROR' ||
+        error.code === 'NOT_REAL_DEVICE' ||
+        error.code === 'NOTIFICATION_PERMISSION_DENIED' ||
+        error.code === 'MISSING_PROJECT_ID' ||
+        error.code === 'TOKEN_DATA_MISSING' ||
+        error.code === 'FIREBASE_NOT_INITIALIZED'
+      ) {
+        // FCM 토큰 관련 에러
+        errorMessage = error.details || error.message || 'FCM 토큰을 가져올 수 없습니다.';
+
+        if (error.code === 'NOT_REAL_DEVICE') {
+          errorMessage += '\n\n개발 빌드를 생성하여 테스트해주세요:\nnpx expo run:android';
+        } else if (error.code === 'NOTIFICATION_PERMISSION_DENIED') {
+          errorMessage += '\n\n설정에서 알림 권한을 허용해주세요.';
+        } else if (error.code === 'MISSING_PROJECT_ID') {
+          errorMessage += '\n\napp.json의 extra.eas.projectId를 확인해주세요.';
+        } else if (error.code === 'FIREBASE_NOT_INITIALIZED') {
+          // Firebase 초기화 에러는 이미 details에 해결 방법이 포함되어 있음
+        }
+      } else if (error.code === 'CORS_ERROR') {
         // CORS 에러
         errorMessage =
           'CORS 에러가 발생했습니다.\n\n' +
