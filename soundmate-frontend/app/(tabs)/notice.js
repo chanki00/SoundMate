@@ -3,7 +3,6 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
-import BaseButton from '../../components/BaseButton';
 import ListCard from '../../components/ListCard';
 import NavBar from '../../components/NavBar';
 import PageHeader from '../../components/PageHeader';
@@ -11,32 +10,7 @@ import { Text } from '../../components/Themed';
 import ToggleButton from '../../components/ToggleButton';
 
 // 테스트용 이벤트 데이터 (실제로는 API에서 가져올 데이터)
-const mockEvents = [
-  {
-    id: '1',
-    unit: '205호',
-    title: '인테리어 공사',
-    date: '10월 22일 ~ 11월 13일',
-    time: '09:00 ~ 18:00',
-    level: 'very_high',
-  },
-  {
-    id: '2',
-    unit: '505호',
-    title: '이사',
-    date: '10월 30일',
-    time: '10:00 ~ 17:00',
-    level: 'high',
-  },
-  {
-    id: '3',
-    unit: '403호',
-    title: '악기 연습',
-    date: '11월 01일',
-    time: '14:00 ~ 16:00',
-    level: 'normal',
-  },
-];
+const mockEvents = [];
 
 const levelMap = {
   very_high: { label: '매우 높음', color: '#E53935' },
@@ -144,26 +118,48 @@ export default function NoticeScreen() {
       ) : (
         <View style={styles.emptyState}>
           <MaterialCommunityIcons
-            name="message-outline"
+            name="message-text-outline"
             size={80}
             color="#BFBFBF"
             style={styles.emptyIcon}
           />
           <Text style={styles.emptyText}>등록된 소음 이벤트가 없습니다.</Text>
+          
+          {/* 플로팅 액션 버튼 - 빈 상태일 때만 표시 */}
+          <View style={styles.fabContainer}>
+            <Pressable
+              onPress={() => router.push('/register')}
+              style={({ pressed }) => [
+                styles.fabButton,
+                pressed && styles.fabButtonPressed,
+              ]}
+            >
+              <View style={styles.fabButtonContent}>
+                <MaterialCommunityIcons name="plus" size={18} color="#FFFFFF" />
+                <Text style={styles.fabText}>이벤트 등록하기</Text>
+              </View>
+            </Pressable>
+          </View>
         </View>
       )}
 
-      {/* 플로팅 액션 버튼 */}
-      <View style={styles.fabContainer}>
-        <BaseButton
-          variant="primary"
-          onPress={() => router.push('/register')}
-          style={styles.fabButton}
-          textStyle={styles.fabText}
-        >
-          + 이벤트 등록하기
-        </BaseButton>
-      </View>
+      {/* 플로팅 액션 버튼 - 이벤트가 있을 때 */}
+      {hasEvents && (
+        <View style={styles.fabContainer}>
+          <Pressable
+            onPress={() => router.push('/register')}
+            style={({ pressed }) => [
+              styles.fabButton,
+              pressed && styles.fabButtonPressed,
+            ]}
+          >
+            <View style={styles.fabButtonContent}>
+              <MaterialCommunityIcons name="plus" size={18} color="#FFFFFF" />
+              <Text style={styles.fabText}>이벤트 등록하기</Text>
+            </View>
+          </Pressable>
+        </View>
+      )}
     </View>
   );
 }
@@ -258,6 +254,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 16,
     paddingHorizontal: 20,
+    paddingBottom: 100, // 버튼을 위한 여백
   },
   emptyIcon: {
     marginBottom: 8,
@@ -265,6 +262,7 @@ const styles = StyleSheet.create({
   emptyText: {
     fontSize: 16,
     color: '#6B6B6B',
+    marginBottom: 40,
   },
   fabContainer: {
     position: 'absolute',
@@ -272,13 +270,27 @@ const styles = StyleSheet.create({
     bottom: 40,
   },
   fabButton: {
+    backgroundColor: '#F77735',
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    borderRadius: 12,
     elevation: 4,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.25,
     shadowRadius: 3.84,
   },
+  fabButtonPressed: {
+    backgroundColor: '#C9652A',
+  },
+  fabButtonContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
   fabText: {
     fontSize: 14,
+    color: '#FFFFFF',
+    fontWeight: '600',
   },
 });
