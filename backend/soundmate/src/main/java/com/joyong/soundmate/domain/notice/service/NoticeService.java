@@ -6,7 +6,6 @@ import com.joyong.soundmate.domain.notice.entity.Notice;
 import com.joyong.soundmate.domain.notice.repository.NoticeRepository;
 import com.joyong.soundmate.domain.room.entity.Room;
 import com.joyong.soundmate.domain.room.repository.RoomRepository;
-import com.joyong.soundmate.domain.notice.enums.NoiseLevel;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -32,12 +31,12 @@ public class NoticeService {
     public List<NoticeResponse> getNotices(Long roomId) {
         List<Notice> notices;
         if (roomId == null) {
-            notices = noticeRepository.findAllByRoomIsNullOrderByStartDateDescStartTimeDesc();
+            notices = noticeRepository.findAllByOrderByStartDateDescStartTimeDesc();
         } else {
             if (!roomRepository.existsById(roomId)) {
                 throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Room not found: " + roomId);
             }
-            notices = noticeRepository.findAllByRoom_IdOrRoomIsNullOrderByStartDateDescStartTimeDesc(roomId);
+            notices = noticeRepository.findAllByRoom_IdOrderByStartDateDescStartTimeDesc(roomId);
         }
         return notices.stream()
                 .map(NoticeResponse::from)
@@ -49,16 +48,13 @@ public class NoticeService {
         validateDateRange(request.startDate(), request.endDate());
         validateTimes(request.startTime(), request.endTime());
 
-        Room room = null;
-        if (request.roomId() != null) {
-            room = roomRepository.findById(request.roomId())
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Room not found: " + request.roomId()));
-            if (request.noiseLevel() != null) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "noiseLevel is only allowed for building notices");
-            }
-        } else {
-            ensureNoiseLevelProvided(request.noiseLevel());
+        Long roomId = request.roomId();
+        if (roomId == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "roomId is required");
         }
+
+        Room room = roomRepository.findById(roomId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Room not found: " + roomId));
 
         LocalDateTime startDate = request.startDate().atStartOfDay();
         LocalDateTime endDate = request.endDate().atStartOfDay();
@@ -100,12 +96,6 @@ public class NoticeService {
         }
         if (startTime.isBefore(MIN_ALLOWED) || endTime.isAfter(MAX_ALLOWED)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Notices are allowed only between 09:00 and 21:00");
-        }
-    }
-
-    private void ensureNoiseLevelProvided(NoiseLevel noiseLevel) {
-        if (noiseLevel == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "noiseLevel is required for building notices");
         }
     }
 

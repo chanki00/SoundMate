@@ -27,7 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 @DataJpaTest
 @Import(NoiseRankingService.class)
-@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.ANY)
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 class NoiseRankingServiceTest {
 
     private static final Logger log = LoggerFactory.getLogger(NoiseRankingServiceTest.class);

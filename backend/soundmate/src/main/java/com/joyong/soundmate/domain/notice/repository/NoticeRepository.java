@@ -7,7 +7,7 @@ import java.util.List;
 
 public interface NoticeRepository extends JpaRepository<Notice, Long> {
 
-    List<Notice> findAllByRoomIsNullOrderByStartDateDescStartTimeDesc();
+    List<Notice> findAllByOrderByStartDateDescStartTimeDesc();
 
-    List<Notice> findAllByRoom_IdOrRoomIsNullOrderByStartDateDescStartTimeDesc(Long roomId);
+    List<Notice> findAllByRoom_IdOrderByStartDateDescStartTimeDesc(Long roomId);
 }
