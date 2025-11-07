@@ -35,8 +35,8 @@ CLIP_DIR = "clips"
 # [추가] 업로드 설정(서버는 AI팀이 제공)
 # =========================
 # AI팀이 제공할 엔드포인트 URL/토큰을 환경변수나 .env로 넣어서 구동하면 됨.
-ROOM_ID     = int(os.getenv("ROOM_ID", "101"))  # 예시 기본값
-API_ENDPOINT = os.getenv("NOISE_API_ENDPOINT", "http://localhost:8000/api/ai/noise-classify")
+ROOM_ID     = int(os.getenv("ROOM_ID", "1"))  # 예시 기본값
+API_ENDPOINT = os.getenv("NOISE_API_ENDPOINT", "http://111.237.107.89:51445/api/ai/noise-classify")
 API_KEY      = os.getenv("INGEST_API_KEY")   # 없으면 전송 안 함
 DEVICE_ID    = os.getenv("DEVICE_ID", "rpi-01")
 REQUEST_TIMEOUT = 10  # seconds
@@ -338,7 +338,7 @@ def main():
             samplerate=SAMPLE_RATE,
             blocksize=BLOCK_SIZE,
             channels=CHANNELS,
-            dtype="int16",
+            dtype="float32",
             callback=on_audio,
             latency=0.15,
         ):
