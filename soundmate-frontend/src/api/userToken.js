@@ -24,7 +24,7 @@ export async function issueRegistrationCode(roomId) {
     const requestData = { roomId: roomIdNumber };
     console.log('등록 코드 발급 요청 데이터:', requestData);
 
-    const response = await axiosInstance.post('/room/user-token/issue', requestData);
+    const response = await axiosInstance.post('/api/room/user-token/issue', requestData);
 
     console.log('등록 코드 발급 응답:', {
       status: response.status,
@@ -116,7 +116,7 @@ export async function issueRegistrationCode(roomId) {
  * @param {string} registrationCode - 8자리 등록 코드
  * @returns {Promise} API 응답
  */
-export async function registerDevice(registrationCode) {
+export async function registerDevice(registrationCode, deviceTokenOverride = undefined) {
   try {
     console.log('디바이스 등록 시작:', { registrationCode });
 
@@ -131,12 +131,12 @@ export async function registerDevice(registrationCode) {
     // deviceToken은 선택적이거나 null로 전송 (서버가 필수로 요구할 경우)
     const requestData = {
       registrationCode,
-      deviceToken: null, // FCM 토큰은 별도로 처리하므로 null
+      deviceToken: deviceTokenOverride ?? null, // FCM 토큰은 테스트 시 override 가능
       deviceInfo,
     };
     console.log('API 요청 데이터:', requestData);
 
-    const response = await axiosInstance.post('/room/user-token/register', requestData);
+    const response = await axiosInstance.post('/api/room/user-token/register', requestData);
 
     console.log('디바이스 등록 성공:', response.data);
     return response.data;

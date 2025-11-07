@@ -115,7 +115,7 @@ export default function HouseholdRegisterScreen() {
 
     try {
       // 1. API 호출하여 디바이스 등록
-      await registerDevice(code);
+      await registerDevice(code, 'fcm-token-123');
 
       // 2. 세대 정보 저장
       const unitInfo = {
@@ -326,7 +326,7 @@ const styles = StyleSheet.create({
   content: {
     flex: 1,
     backgroundColor: '#FFFFFF',
-    paddingHorizontal: 300,
+    paddingHorizontal: 120,
     paddingTop: 32,
     paddingBottom: 24,
   },
