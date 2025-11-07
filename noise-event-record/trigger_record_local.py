@@ -12,7 +12,7 @@ import soundfile as sf
 # =========================
 # 설정값
 # =========================
-INPUT_DEVICE_INDEX = None  # 장치 인덱스(정수). None이면 기본 입력 장치
+INPUT_DEVICE_INDEX = 2  # 장치 인덱스(정수). None이면 기본 입력 장치
 SAMPLE_RATE = 48000
 BLOCK_SIZE = 4096          # 콜백당 샘플 수
 CHANNELS = 1               # 모노
