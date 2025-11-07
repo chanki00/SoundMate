@@ -1,5 +1,8 @@
 // app/(tabs)/sound.js
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import dayjs from 'dayjs';
+import timezone from 'dayjs/plugin/timezone';
+import utc from 'dayjs/plugin/utc';
 import React, { useEffect, useState } from 'react';
 import { Alert, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import ListCard from '../../components/ListCard';
@@ -7,6 +10,10 @@ import NavBar from '../../components/NavBar';
 import PageHeader from '../../components/PageHeader';
 import { Text } from '../../components/Themed';
 import { getNoiseEvents } from '../../src/api/sound';
+
+dayjs.extend(utc);
+dayjs.extend(timezone);
+dayjs.tz.setDefault('Asia/Seoul');
 
 // 시간 필터 옵션
 const TIME_FILTER_OPTIONS = [
@@ -22,24 +29,32 @@ export default function SoundScreen() {
   const [isLoading, setIsLoading] = useState(false);
   const [timeFilter, setTimeFilter] = useState(1); // 기본값: 1시간 전
   const [showTimeFilter, setShowTimeFilter] = useState(false);
+  const [expanded, setExpanded] = useState({});
 
   // TODO: 실제로는 storage나 context에서 roomId를 가져와야 합니다
-  const roomId = 101;
-
-  // 시간 필터에 따른 시작 시간 계산
-  const getStartTime = () => {
-    const now = new Date();
-    const hoursAgo = new Date(now.getTime() - timeFilter * 60 * 60 * 1000);
-    return hoursAgo.toISOString();
+  const roomId = 1;
+  const toggleExpand = (id) => {
+    setExpanded(prev => ({ ...prev, [id]: !prev[id] }));
   };
+
+
+  const formatAsKST = (date) => {
+    return dayjs(date).format('YYYY-MM-DDTHH:mm:ss.SSS');
+  };
+
+
 
   // 소음 이벤트 조회
   const fetchNoiseEvents = async () => {
     try {
       setIsLoading(true);
-      const start = getStartTime();
-      const end = new Date().toISOString();
+      // const start = getStartTime();
+      // const end = new Date().toISOString();
 
+      const end = dayjs().add(1, 'second').format('YYYY-MM-DDTHH:mm:ss.SSS');
+      const start = formatAsKST(new Date(Date.now() - timeFilter * 60 * 60 * 1000));
+
+       console.log('[sound] params', { roomId, start, end });
       const events = await getNoiseEvents(roomId, start, end);
       setNoiseEvents(events || []);
     } catch (error) {
@@ -59,10 +74,11 @@ export default function SoundScreen() {
   // 시간 포맷팅 (HH:mm)
   const formatTime = dateString => {
     if (!dateString) return '--:--';
-    const date = new Date(dateString);
-    const hours = String(date.getHours()).padStart(2, '0');
-    const minutes = String(date.getMinutes()).padStart(2, '0');
-    return `${hours}:${minutes}`;
+    // const date = new Date(dateString);
+    // const hours = String(date.getHours()).padStart(2, '0');
+    // const minutes = String(date.getMinutes()).padStart(2, '0');
+    // return `${hours}:${minutes}`;
+    return dayjs(dateString).tz('Asia/Seoul').format('HH:mm');
   };
 
   // 데시벨 포맷팅
@@ -84,7 +100,7 @@ export default function SoundScreen() {
         showBack={true}
         rightSlot={
           <NavBar
-            title="101 호"
+            title={`${roomId} 호`}
             showBottomBorder={false}
             onPressBell={() => {}}
             onPressReport={() => {}}
@@ -176,11 +192,27 @@ export default function SoundScreen() {
                 </View>
 
                 {/* 소음 종류 확인 버튼 */}
-                <Pressable style={styles.noiseTypeButton}>
-                  <Text style={styles.noiseTypeButtonText}>소음 종류 확인</Text>
+                <Pressable
+                  style={styles.noiseTypeButton}
+                  onPress={() => toggleExpand(item.id)}
+                  disabled={!item.chips || item.chips.length === 0}
+                >
+                  <Text style={styles.noiseTypeButtonText}>
+                    {item.chips && item.chips.length > 0 ? '소음 종류 확인' : '소음 정보 없음'}
+                  </Text>
                   <MaterialCommunityIcons name="chevron-down" size={16} color="#6B6B6B" />
                 </Pressable>
               </View>
+                {/* 칩 영역 (펼침) */}
+              {expanded[item.id] && item.chips && item.chips.length > 0 && (
+                <View style={{ marginTop: 8, flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                  {item.chips.map((chip, idx) => (
+                    <View key={idx} style={styles.chip}>
+                      <Text style={styles.chipText}>{chip.text} {chip.percent}%</Text>
+                    </View>
+                  ))}
+                </View>
+              )}
             </ListCard>
           )}
           showsVerticalScrollIndicator={true}
@@ -341,5 +373,18 @@ const styles = StyleSheet.create({
   loadingText: {
     fontSize: 16,
     color: '#6B6B6B',
+  },
+  chip: {
+    backgroundColor: '#FCF5EF',
+    borderColor: '#F77735',
+    borderWidth: 1,
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    borderRadius: 12,
+  },
+  chipText: {
+    fontSize: 12,
+    color: '#F77735',
+    fontWeight: '600',
   },
 });
