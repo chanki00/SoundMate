@@ -11,9 +11,18 @@ import soundfile as sf
 import requests
 
 # =========================
+# 타임존 설정 (Asia/Seoul)
+# =========================
+KST = timezone(timedelta(hours=9))
+
+def now_kst():
+    """한국 시간 기준 현재 시각 반환"""
+    return datetime.now(KST)
+
+# =========================
 # 설정값
 # =========================
-INPUT_DEVICE_INDEX = 2   # 장치 인덱스(정수). None이면 기본 입력 장치
+INPUT_DEVICE_INDEX = None   # 장치 인덱스(정수). None이면 기본 입력 장치
 SAMPLE_RATE = 48000         # 16 kHz 권장
 BLOCK_SIZE = 4096           # 콜백당 샘플 수
 CHANNELS = 1                # 모노
@@ -61,9 +70,9 @@ lock = threading.Lock()
 # 보정 파라미터 (dBFS → 추정 dBSPL)
 # =========================
 CAL_MODE   = "offset"  # "offset" | "affine"
-CAL_OFFSET = 0.0     # 예: 휴대폰 60 dB, 프로그램 -40 dBFS → +100
+CAL_OFFSET = 100.0     # 예: 휴대폰 60 dB, 프로그램 -40 dBFS → +100
 CAL_A = 1.0
-CAL_B = 0.0
+CAL_B = 100.0
 
 def to_estimated_spl(dbfs: float) -> float:
     if dbfs == float("-inf"):
@@ -83,8 +92,9 @@ END  = object()
 QUIT = object()
 
 def to_iso8601_z(dt: datetime) -> str:
-    """Python datetime → ISO 8601(UTC, Java Instant 형식, ms 단위)"""
-    return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+    """Python datetime → ISO 8601(KST, ms 단위)"""
+    # 이미 KST timezone aware이므로 그대로 포맷 (타임존 정보 포함)
+    return dt.strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3]
 
 def fmt(t: datetime) -> str:
     # 화면용 시각 포맷 (현지 시간)
@@ -156,7 +166,7 @@ def on_audio(indata, frames, time_info, status):
                 total_event_frames = 0
 
                 # 메타데이터(트리거/클립 시작 시각) 먼저 전달
-                trigger_ts = datetime.now()
+                trigger_ts = now_kst()
                 clip_start_ts = trigger_ts - timedelta(seconds=PRE_ROLL_SEC)
                 event_q.put({
                     "type": "META",
@@ -269,7 +279,7 @@ def writer_worker():
             if chunks:
                 audio = np.concatenate(chunks).astype(np.float32)
                 # 종료 시각 (End)
-                clip_end_ts = datetime.now()
+                clip_end_ts = now_kst()
 
                 # 통계 계산 (보정된 SPL 기준)
                 max_spl, avg_spl = compute_stats(audio)
@@ -317,7 +327,7 @@ def writer_worker():
 
 
 def save_clip(audio: np.ndarray):
-    ts = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+    ts = now_kst().strftime("%Y%m%d_%H%M%S_%f")
     path = os.path.join(CLIP_DIR, f"clip_{ts}.wav")
     sf.write(path, audio, SAMPLE_RATE, subtype="PCM_16")
     dur = len(audio) / float(SAMPLE_RATE)
