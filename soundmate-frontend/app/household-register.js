@@ -66,7 +66,13 @@ export default function HouseholdRegisterScreen() {
 
       let errorMessage = '등록 코드 발급에 실패했습니다. 다시 시도해주세요.';
 
-      if (error.code === 'CORS_ERROR') {
+      if (error.code === 'SERVER_ERROR') {
+        errorMessage = error.details || '서버 오류가 발생했습니다. 잠시 후 다시 시도해주세요.';
+      } else if (error.code === 'BAD_REQUEST') {
+        errorMessage = error.details?.message || error.message || '잘못된 호수입니다.';
+      } else if (error.code === 'NOT_FOUND') {
+        errorMessage = '호수를 찾을 수 없습니다.';
+      } else if (error.code === 'CORS_ERROR') {
         errorMessage =
           'CORS 에러가 발생했습니다. 서버에서 CORS 설정이 필요하거나, 네이티브 앱에서 테스트해주세요.';
       } else if (error.code === 'NETWORK_ERROR') {
@@ -79,12 +85,16 @@ export default function HouseholdRegisterScreen() {
         const status = error.response.status;
         const data = error.response.data;
 
-        if (status === 400) {
+        if (status === 500) {
+          errorMessage =
+            data?.error || data?.message || '서버 오류가 발생했습니다. 잠시 후 다시 시도해주세요.';
+        } else if (status === 400) {
           errorMessage = data?.message || '잘못된 호수입니다.';
         } else if (status === 404) {
           errorMessage = '호수를 찾을 수 없습니다.';
         } else {
-          errorMessage = data?.message || `등록 코드 발급에 실패했습니다. (${status})`;
+          errorMessage =
+            data?.message || data?.error || `등록 코드 발급에 실패했습니다. (${status})`;
         }
       } else if (error.message) {
         errorMessage = error.message;
@@ -105,8 +115,7 @@ export default function HouseholdRegisterScreen() {
 
     try {
       // 1. API 호출하여 디바이스 등록
-      // registerDevice 내부에서 FCM 토큰을 가져오므로 여기서는 호출만
-      await registerDevice(code);
+      await registerDevice(code, 'fcm-token-123');
 
       // 2. 세대 정보 저장
       const unitInfo = {
@@ -169,7 +178,17 @@ export default function HouseholdRegisterScreen() {
         const data = error.response.data;
 
         if (status === 400) {
-          errorMessage = data?.message || '잘못된 등록 코드입니다.';
+          // 400 에러의 경우 서버가 보낸 상세 메시지 표시
+          console.error('400 에러 상세:', data);
+          if (data?.message) {
+            errorMessage = data.message;
+          } else if (data?.error) {
+            errorMessage = data.error;
+          } else if (typeof data === 'string') {
+            errorMessage = data;
+          } else {
+            errorMessage = '잘못된 요청입니다. 입력 정보를 확인해주세요.';
+          }
         } else if (status === 404) {
           errorMessage = '등록 코드를 찾을 수 없습니다.';
         } else if (status === 409) {
@@ -204,31 +223,29 @@ export default function HouseholdRegisterScreen() {
       keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
     >
       <View style={styles.content}>
-        {/* 헤더 영역 */}
-        <View style={styles.header}>
-          <Text style={styles.headerTitle}>세대 정보 등록</Text>
-          {step === 2 && (
-            <Pressable onPress={handleBack} style={styles.backLink}>
-              <MaterialCommunityIcons name="chevron-left" size={20} color="#F77735" />
-              <Text style={styles.backLinkText}>이전</Text>
-            </Pressable>
-          )}
-        </View>
+        {/* 이전 버튼 (step 2일 때만) */}
+        {step === 2 && (
+          <Pressable onPress={handleBack} style={styles.backLink}>
+            <MaterialCommunityIcons name="chevron-left" size={20} color="#F77735" />
+            <Text style={styles.backLinkText}>이전</Text>
+          </Pressable>
+        )}
 
         {/* 입력 영역 */}
         <View style={styles.inputContainer}>
+          <Text style={styles.headerTitle}>세대 정보 등록</Text>
           {step === 1 ? (
             <>
               <Text style={styles.prompt}>호수를 입력해주세요</Text>
               <Pressable style={styles.inputField} onPress={() => setShowKeypad(true)}>
-                <Text
-                  style={[
-                    styles.inputText,
-                    householdNumber ? styles.inputTextFilled : styles.inputTextPlaceholder,
-                  ]}
-                >
-                  {householdNumber || '호'}
-                </Text>
+                <View style={styles.inputFieldContent}>
+                  {householdNumber ? (
+                    <Text style={styles.inputNumber}>{householdNumber}</Text>
+                  ) : (
+                    <View style={styles.inputNumber} />
+                  )}
+                  <Text style={styles.inputUnit}>호</Text>
+                </View>
               </Pressable>
             </>
           ) : (
@@ -262,16 +279,19 @@ export default function HouseholdRegisterScreen() {
                 </Pressable>
               ))}
             </View>
-            <View style={styles.keypad}>
-              {NUMBERS.slice(5).map(num => (
-                <Pressable
-                  key={num}
-                  style={styles.keypadButton}
-                  onPress={() => handleNumberPress(num)}
-                >
-                  <Text style={styles.keypadButtonText}>{num}</Text>
-                </Pressable>
-              ))}
+            <View style={styles.keypadRow}>
+              <View style={styles.keypadSpacer} />
+              <View style={styles.keypadNumbers}>
+                {NUMBERS.slice(5).map(num => (
+                  <Pressable
+                    key={num}
+                    style={styles.keypadButton}
+                    onPress={() => handleNumberPress(num)}
+                  >
+                    <Text style={styles.keypadButtonText}>{num}</Text>
+                  </Pressable>
+                ))}
+              </View>
               <Pressable style={styles.deleteButton} onPress={handleDelete}>
                 <MaterialCommunityIcons name="backspace-outline" size={24} color="#F77735" />
               </Pressable>
@@ -326,26 +346,22 @@ const styles = StyleSheet.create({
   content: {
     flex: 1,
     backgroundColor: '#FFFFFF',
-    marginHorizontal: 20,
-    marginVertical: 20,
-    borderRadius: 12,
-    paddingHorizontal: 24,
+    paddingHorizontal: 120,
     paddingTop: 32,
     paddingBottom: 24,
-  },
-  header: {
-    marginBottom: 32,
   },
   headerTitle: {
     fontSize: 24,
     fontWeight: '700',
     color: '#242424',
-    marginBottom: 12,
+    marginBottom: 32,
+    textAlign: 'center',
   },
   backLink: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
+    marginBottom: 16,
   },
   backLinkText: {
     fontSize: 14,
@@ -374,15 +390,22 @@ const styles = StyleSheet.create({
     minHeight: 56,
     justifyContent: 'center',
   },
-  inputText: {
+  inputFieldContent: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    width: '100%',
+  },
+  inputNumber: {
+    flex: 1,
     fontSize: 18,
     color: '#242424',
+    textAlign: 'center',
   },
-  inputTextPlaceholder: {
+  inputUnit: {
+    fontSize: 18,
     color: '#BFBFBF',
-  },
-  inputTextFilled: {
-    color: '#242424',
+    textAlign: 'right',
   },
   codeInputWrapper: {
     paddingVertical: 8,
@@ -416,11 +439,28 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 12,
   },
+  keypadRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: '100%',
+    position: 'relative',
+    gap: 12,
+  },
+  keypadSpacer: {
+    width: 64,
+    height: 64,
+  },
+  keypadNumbers: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 12,
+  },
   keypadButton: {
     width: 64,
     height: 64,
     borderRadius: 8,
-    backgroundColor: '#F5F5F5',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#F77735',
     justifyContent: 'center',
@@ -435,7 +475,7 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 8,
-    backgroundColor: '#F5F5F5',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#F77735',
     justifyContent: 'center',
