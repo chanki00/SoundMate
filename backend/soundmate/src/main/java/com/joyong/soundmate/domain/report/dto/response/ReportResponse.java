@@ -1,7 +1,9 @@
 package com.joyong.soundmate.domain.report.dto.response;
 
 import lombok.*;
+
 import java.util.List;
+import java.util.Map;
 
 public class ReportResponse {
 
@@ -52,6 +54,15 @@ public class ReportResponse {
 
         private List<Item> top3;
         private long total;
+    }
+
+    @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
+    public static class WeeklyDailySummary {
+        /**
+         * Key order matters for the consumer: first entry is the requested roomId, second is "다른세대".
+         * Each inner map uses YYYY-MM-DD as key and metric value as Long.
+         */
+        private Map<String, Map<String, Long>> data;
     }
 
     @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
