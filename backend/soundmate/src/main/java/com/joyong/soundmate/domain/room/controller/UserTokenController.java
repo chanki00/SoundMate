@@ -2,6 +2,7 @@ package com.joyong.soundmate.domain.room.controller;
 
 import com.joyong.soundmate.domain.room.dto.request.DeviceRegisterRequest;
 import com.joyong.soundmate.domain.room.dto.request.RegistrationTokenIssueRequest;
+import com.joyong.soundmate.domain.room.dto.response.DeviceRegisterResponse;
 import com.joyong.soundmate.domain.room.dto.response.RegistrationTokenIssueResponse;
 import com.joyong.soundmate.domain.room.service.UserTokenService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -38,9 +39,9 @@ public class UserTokenController {
     )
     @ApiResponse(responseCode = "200", description = "디바이스 등록 성공")
     @PostMapping("/register")
-    public void registerDevice(
+    public DeviceRegisterResponse registerDevice(
             @Valid @RequestBody DeviceRegisterRequest request
     ) {
-        userTokenService.registerDevice(request);
+        return userTokenService.registerDevice(request);
     }
 }
