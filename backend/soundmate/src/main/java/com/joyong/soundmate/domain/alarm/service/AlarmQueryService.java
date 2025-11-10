@@ -28,22 +28,26 @@ public class AlarmQueryService {
         String k = (typeKey == null ? "all" : typeKey.trim().toLowerCase(Locale.ROOT));
 
         Slice<Alarm> slice = switch (k) {
+            // ✅ “내가 찌른 알림”
             case "찌르기", "sent", "poke" ->
-                // ✅ 이제 ACK만 가져옴
-                    alarmRepository.findSentAckOnly(myRoomId, AlarmType.STING, lastId, pageable);
+                    alarmRepository.findSentToOthers(myRoomId, AlarmType.STING, lastId, pageable);
 
+            // ✅ “내가 찔린 알림”
             case "찌르기당함", "received", "stung" ->
                     alarmRepository.findReceivedByType(myRoomId, AlarmType.STING, lastId, pageable);
 
+            // ✅ “자가 경고”
             case "자가경고", "self", "self_warning" ->
                     alarmRepository.findSentByType(myRoomId, AlarmType.SELF_WARNING, lastId, pageable);
 
+            // ✅ “전체”
             case "전체", "all" ->
                     alarmRepository.findAllForRoom(myRoomId, lastId, pageable);
 
             default ->
                     throw new IllegalArgumentException("지원하지 않는 type: " + typeKey);
         };
+
 
 
         return slice.map(a -> toItemForPerspective(a, myRoomId)); // 👈 관점 매핑
