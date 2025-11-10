@@ -2,7 +2,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useNavigation } from 'expo-router';
 import React, { useLayoutEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import BaseButton from '../components/BaseButton';
 import DateTimePicker from '../components/DateTimePicker';
@@ -83,6 +83,16 @@ const getNoiseLevelForAPI = level => {
 export default function RegisterScreen() {
   const navigation = useNavigation();
 
+  const showAlert = (title, message, onConfirm) => {
+    if (Platform.OS === 'web') {
+      window.alert(`${title ? `${title}\n` : ''}${message ?? ''}`);
+      onConfirm?.();
+    } else {
+      const buttons = onConfirm ? [{ text: '확인', onPress: onConfirm }] : [{ text: '확인' }];
+      Alert.alert(title, message, buttons);
+    }
+  };
+
   // 상태
   const [eventType, setEventType] = useState('repair');
   const [noiseLevel, setNoiseLevel] = useState('normal');
@@ -110,22 +120,22 @@ export default function RegisterScreen() {
   const handleRegister = async () => {
     // 1) 입력 유효성
     if (!startDate || !endDate) {
-      Alert.alert('입력 오류', '시작 날짜와 종료 날짜를 선택해주세요.');
+      showAlert('입력 오류', '시작 날짜와 종료 날짜를 선택해주세요.');
       return;
     }
     if (!startTime || !endTime) {
-      Alert.alert('입력 오류', '시작 시간과 종료 시간을 선택해주세요.');
+      showAlert('입력 오류', '시작 시간과 종료 시간을 선택해주세요.');
       return;
     }
     if (startDate > endDate) {
-      Alert.alert('입력 오류', '시작 날짜는 종료 날짜보다 이전이어야 합니다.');
+      showAlert('입력 오류', '시작 날짜는 종료 날짜보다 이전이어야 합니다.');
       return;
     }
 
     const startHm = toHm(startTime);
     const endHm = toHm(endTime);
     if (!startHm || !endHm) {
-      Alert.alert('입력 오류', '시간 형식이 올바르지 않습니다. (예: 09:00)');
+      showAlert('입력 오류', '시간 형식이 올바르지 않습니다. (예: 09:00)');
       return;
     }
 
@@ -145,15 +155,15 @@ export default function RegisterScreen() {
     const MIN_ALLOWED_TIME = '09:00';
     const MAX_ALLOWED_TIME = '21:00';
     if (startHm < MIN_ALLOWED_TIME || startHm > MAX_ALLOWED_TIME) {
-      Alert.alert('입력 오류', '이벤트 시작 시간은 09:00~21:00 사이여야 합니다.');
+      showAlert('입력 오류', '이벤트 시작 시간은 09:00~21:00 사이여야 합니다.');
       return;
     }
     if (endHm < MIN_ALLOWED_TIME || endHm > MAX_ALLOWED_TIME) {
-      Alert.alert('입력 오류', '이벤트 종료 시간은 09:00~21:00 사이여야 합니다.');
+      showAlert('입력 오류', '이벤트 종료 시간은 09:00~21:00 사이여야 합니다.');
       return;
     }
     if (payload.startDate === payload.endDate && startHm >= endHm) {
-      Alert.alert(
+      showAlert(
         '입력 오류',
         '같은 날짜에서는 시작 시간이 종료 시간보다 빠르거나 같을 수 없습니다.',
       );
@@ -168,13 +178,11 @@ export default function RegisterScreen() {
       const res = await createNotice(payload);
       console.log('등록 성공:', res);
 
-      Alert.alert('등록 완료', '이벤트가 성공적으로 등록되었습니다.', [
-        { text: '확인', onPress: () => router.replace('/notice') },
-      ]);
+      showAlert('등록 완료', '이벤트 등록이 완료되었습니다.', () => router.replace('/notice'));
     } catch (error) {
       console.error('등록 실패:', error);
       const msg = error?.response?.data?.message || error?.message || '이벤트 등록에 실패했습니다.';
-      Alert.alert('등록 실패', msg);
+      showAlert('등록 실패', msg);
     } finally {
       setIsLoading(false);
     }
