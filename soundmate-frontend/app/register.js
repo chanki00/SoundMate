@@ -1,15 +1,18 @@
-// app/(tabs)/register.js  (PageHeader 적용본 · 붙여넣기 안전)
+// app/(tabs)/register.js
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useNavigation } from 'expo-router';
 import React, { useLayoutEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+
 import BaseButton from '../components/BaseButton';
 import DateTimePicker from '../components/DateTimePicker';
 import NavBar from '../components/NavBar';
 import PageHeader from '../components/PageHeader';
 import { Text } from '../components/Themed';
+
 import { createNotice } from '../src/api/notice';
 
+// 이벤트 종류/라벨
 const EVENT_TYPES = [
   { id: 'repair', label: '내부 수리' },
   { id: 'interior', label: '인테리어' },
@@ -19,155 +22,167 @@ const EVENT_TYPES = [
   { id: 'other', label: '기타' },
 ];
 
+// 소음 레벨 UI/매핑
 const NOISE_LEVELS = [
   { id: 'normal', label: '보통', color: '#43A047' },
   { id: 'high', label: '높음', color: '#FB8C00' },
   { id: 'very_high', label: '매우 높음', color: '#E53935' },
 ];
 
+// 유틸
+const pad2 = n => String(n).padStart(2, '0');
+
+// UI 표시용
+const formatDateLabel = date => {
+  if (!date) return 'YYYY-MM-DD';
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+};
+const formatTimeLabel = date => {
+  if (!date) return '--:--';
+  return `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+};
+
+// API 전송용
+const formatDateForAPI = date => {
+  if (!date) return null;
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+};
+// Date 또는 'HH:mm'/'HH:mm:ss' → 'HH:mm'
+const toHm = val => {
+  if (!val) return null;
+  if (val instanceof Date) {
+    return `${pad2(val.getHours())}:${pad2(val.getMinutes())}`;
+  }
+  const s = String(val).trim();
+  const m = s.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+  return m ? `${pad2(m[1])}:${m[2]}` : null;
+};
+
+// 매핑
+const getEventContent = type => {
+  const map = {
+    repair: '내부 수리',
+    interior: '인테리어',
+    moving: '이사',
+    instrument: '악기 연습',
+    furniture: '가구 이동',
+    other: '기타',
+  };
+  return map[type] || '기타';
+};
+// 서버 Enum과 정확히 일치: NORMAL | HIGH | VERYHIGH
+const getNoiseLevelForAPI = level => {
+  const map = {
+    normal: 'NORMAL',
+    high: 'HIGH',
+    very_high: 'VERYHIGH',
+  };
+  return map[level] || 'NORMAL';
+};
+
 export default function RegisterScreen() {
   const navigation = useNavigation();
+
+  const showAlert = (title, message, onConfirm) => {
+    if (Platform.OS === 'web') {
+      window.alert(`${title ? `${title}\n` : ''}${message ?? ''}`);
+      onConfirm?.();
+    } else {
+      const buttons = onConfirm ? [{ text: '확인', onPress: onConfirm }] : [{ text: '확인' }];
+      Alert.alert(title, message, buttons);
+    }
+  };
+
+  // 상태
   const [eventType, setEventType] = useState('repair');
   const [noiseLevel, setNoiseLevel] = useState('normal');
-  const [startDate, setStartDate] = useState(null);
-  const [endDate, setEndDate] = useState(null);
-  const [startTime, setStartTime] = useState(null);
-  const [endTime, setEndTime] = useState(null);
+  const [startDate, setStartDate] = useState(null); // Date
+  const [endDate, setEndDate] = useState(null); // Date
+  const [startTime, setStartTime] = useState(null); // Date
+  const [endTime, setEndTime] = useState(null); // Date
+
   const [showStartDatePicker, setShowStartDatePicker] = useState(false);
   const [showEndDatePicker, setShowEndDatePicker] = useState(false);
   const [showStartTimePicker, setShowStartTimePicker] = useState(false);
   const [showEndTimePicker, setShowEndTimePicker] = useState(false);
+
   const [isLoading, setIsLoading] = useState(false);
 
-  // 하단 탭바 숨기기
+  // 하단 탭바 숨김
   useLayoutEffect(() => {
-    navigation.setOptions({
-      tabBarStyle: { display: 'none', height: 0 },
-    });
+    navigation.setOptions({ tabBarStyle: { display: 'none', height: 0 } });
   }, [navigation]);
-
-  const formatDate = (date) => {
-    if (!date) return 'YYYY-MM-DD';
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  };
-
-  const formatTime = (time) => {
-    if (!time) return '--:--';
-    const hours = String(time.getHours()).padStart(2, '0');
-    const minutes = String(time.getMinutes()).padStart(2, '0');
-    return `${hours}:${minutes}`;
-  };
 
   const handleCancel = () => {
     router.replace('/notice');
   };
 
-  // 이벤트 종류를 API content 형식으로 변환
-  const getEventContent = (type) => {
-    const eventTypeMap = {
-      repair: '내부 수리',
-      interior: '인테리어',
-      moving: '이사',
-      instrument: '악기 연습',
-      furniture: '가구 이동',
-      other: '기타',
-    };
-    return eventTypeMap[type] || '기타';
-  };
-
-  // 소음 레벨을 API 형식으로 변환
-  const getNoiseLevel = (level) => {
-    const noiseLevelMap = {
-      normal: 'NORMAL',
-      high: 'LOUD',
-      very_high: 'LOUD',
-    };
-    return noiseLevelMap[level] || 'NORMAL';
-  };
-
-  // Date 객체를 YYYY-MM-DD 형식으로 변환
-  const formatDateForAPI = (date) => {
-    if (!date) return null;
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  };
-
-  // Date 객체를 시간 객체로 변환
-  const formatTimeForAPI = (time) => {
-    if (!time) return null;
-    return {
-      hour: time.getHours(),
-      minute: time.getMinutes(),
-      second: 0,
-      nano: 0,
-    };
-  };
-
   const handleRegister = async () => {
-    // 유효성 검사
+    // 1) 입력 유효성
     if (!startDate || !endDate) {
-      Alert.alert('입력 오류', '시작 날짜와 종료 날짜를 선택해주세요.');
+      showAlert('입력 오류', '시작 날짜와 종료 날짜를 선택해주세요.');
       return;
     }
-
     if (!startTime || !endTime) {
-      Alert.alert('입력 오류', '시작 시간과 종료 시간을 선택해주세요.');
+      showAlert('입력 오류', '시작 시간과 종료 시간을 선택해주세요.');
+      return;
+    }
+    if (startDate > endDate) {
+      showAlert('입력 오류', '시작 날짜는 종료 날짜보다 이전이어야 합니다.');
       return;
     }
 
-    if (startDate > endDate) {
-      Alert.alert('입력 오류', '시작 날짜는 종료 날짜보다 이전이어야 합니다.');
+    const startHm = toHm(startTime);
+    const endHm = toHm(endTime);
+    if (!startHm || !endHm) {
+      showAlert('입력 오류', '시간 형식이 올바르지 않습니다. (예: 09:00)');
+      return;
+    }
+
+    // 2) 변환
+    const roomId = 1; // TODO: 실제 방 ID를 상태/스토리지에서 가져오도록 교체
+    const payload = {
+      roomId,
+      content: getEventContent(eventType),
+      startDate: formatDateForAPI(startDate), // 'YYYY-MM-DD'
+      endDate: formatDateForAPI(endDate), // 'YYYY-MM-DD'
+      startTime: startHm, // 'HH:mm'
+      endTime: endHm, // 'HH:mm'
+      noiseLevel: getNoiseLevelForAPI(noiseLevel), // 'NORMAL'|'HIGH'|'VERYHIGH'
+    };
+
+    // (선택) 시간 허용 범위 예시
+    const MIN_ALLOWED_TIME = '09:00';
+    const MAX_ALLOWED_TIME = '21:00';
+    if (startHm < MIN_ALLOWED_TIME || startHm > MAX_ALLOWED_TIME) {
+      showAlert('입력 오류', '이벤트 시작 시간은 09:00~21:00 사이여야 합니다.');
+      return;
+    }
+    if (endHm < MIN_ALLOWED_TIME || endHm > MAX_ALLOWED_TIME) {
+      showAlert('입력 오류', '이벤트 종료 시간은 09:00~21:00 사이여야 합니다.');
+      return;
+    }
+    if (payload.startDate === payload.endDate && startHm >= endHm) {
+      showAlert(
+        '입력 오류',
+        '같은 날짜에서는 시작 시간이 종료 시간보다 빠르거나 같을 수 없습니다.',
+      );
       return;
     }
 
     try {
       setIsLoading(true);
+      console.log('[register] payload:', payload);
+      console.log('[register] payload JSON:', JSON.stringify(payload));
 
-      // TODO: 실제로는 storage나 context에서 roomId를 가져와야 합니다
-      // 임시로 101로 설정 (실제 구현 시 수정 필요)
-      const roomId = 101;
+      const res = await createNotice(payload);
+      console.log('등록 성공:', res);
 
-      // API 요청 데이터 구성
-      const requestData = {
-        roomId,
-        content: getEventContent(eventType),
-        startDate: formatDateForAPI(startDate),
-        endDate: formatDateForAPI(endDate),
-        startTime: formatTimeForAPI(startTime),
-        endTime: formatTimeForAPI(endTime),
-        noiseLevel: getNoiseLevel(noiseLevel),
-      };
-
-      console.log('등록 요청 데이터:', requestData);
-
-      // API 호출
-      const response = await createNotice(requestData);
-      console.log('등록 성공:', response);
-
-      // 성공 알림
-      Alert.alert('등록 완료', '이벤트가 성공적으로 등록되었습니다.', [
-        {
-          text: '확인',
-          onPress: () => router.replace('/notice'),
-        },
-      ]);
+      showAlert('등록 완료', '이벤트 등록이 완료되었습니다.', () => router.replace('/notice'));
     } catch (error) {
       console.error('등록 실패:', error);
-      
-      // 에러 메시지 추출
-      let errorMessage = '이벤트 등록에 실패했습니다.';
-      if (error.response?.data?.message) {
-        errorMessage = error.response.data.message;
-      } else if (error.message) {
-        errorMessage = error.message;
-      }
-
-      Alert.alert('등록 실패', errorMessage);
+      const msg = error?.response?.data?.message || error?.message || '이벤트 등록에 실패했습니다.';
+      showAlert('등록 실패', msg);
     } finally {
       setIsLoading(false);
     }
@@ -175,7 +190,6 @@ export default function RegisterScreen() {
 
   return (
     <View style={styles.container}>
-      {/* 상단 헤더 영역 (원본과 동일 규격) */}
       <PageHeader
         title="소음 이벤트 등록"
         subtitle="예정된 소음 일정을 공유해 주세요."
@@ -190,17 +204,16 @@ export default function RegisterScreen() {
         }
       />
 
-      {/* 메인 콘텐츠 */}
       <ScrollView
         style={styles.content}
         contentContainerStyle={styles.contentContainer}
-        showsVerticalScrollIndicator={true}
+        showsVerticalScrollIndicator
       >
         {/* 이벤트 종류 */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>이벤트 종류</Text>
           <View style={styles.chipContainer}>
-            {EVENT_TYPES.map((type) => (
+            {EVENT_TYPES.map(type => (
               <Pressable
                 key={type.id}
                 style={[
@@ -229,14 +242,14 @@ export default function RegisterScreen() {
               <Text style={styles.dateTimeLabel}>시작 날짜</Text>
               <Pressable style={styles.dateTimeInput} onPress={() => setShowStartDatePicker(true)}>
                 <MaterialCommunityIcons name="calendar-outline" size={20} color="#6B6B6B" />
-                <Text style={styles.dateTimeText}>{formatDate(startDate)}</Text>
+                <Text style={styles.dateTimeText}>{formatDateLabel(startDate)}</Text>
               </Pressable>
             </View>
             <View style={styles.dateTimeItem}>
               <Text style={styles.dateTimeLabel}>종료 날짜</Text>
               <Pressable style={styles.dateTimeInput} onPress={() => setShowEndDatePicker(true)}>
                 <MaterialCommunityIcons name="calendar-outline" size={20} color="#6B6B6B" />
-                <Text style={styles.dateTimeText}>{formatDate(endDate)}</Text>
+                <Text style={styles.dateTimeText}>{formatDateLabel(endDate)}</Text>
               </Pressable>
             </View>
           </View>
@@ -249,23 +262,23 @@ export default function RegisterScreen() {
               <Text style={styles.dateTimeLabel}>시작 시간</Text>
               <Pressable style={styles.dateTimeInput} onPress={() => setShowStartTimePicker(true)}>
                 <MaterialCommunityIcons name="clock-outline" size={20} color="#6B6B6B" />
-                <Text style={styles.dateTimeText}>{formatTime(startTime)}</Text>
+                <Text style={styles.dateTimeText}>{formatTimeLabel(startTime)}</Text>
               </Pressable>
             </View>
             <View style={styles.dateTimeItem}>
               <Text style={styles.dateTimeLabel}>종료 시간</Text>
               <Pressable style={styles.dateTimeInput} onPress={() => setShowEndTimePicker(true)}>
                 <MaterialCommunityIcons name="clock-outline" size={20} color="#6B6B6B" />
-                <Text style={styles.dateTimeText}>{formatTime(endTime)}</Text>
+                <Text style={styles.dateTimeText}>{formatTimeLabel(endTime)}</Text>
               </Pressable>
             </View>
           </View>
         </View>
 
-        {/* DateTimePicker 컴포넌트 - 모달만 제공 */}
+        {/* DateTimePicker 모달 (UI 숨김) */}
         <View style={styles.dateTimePickerContainer}>
           <DateTimePicker
-            hideUI={true}
+            hideUI
             startDate={startDate}
             endDate={endDate}
             startTime={startTime}
@@ -278,20 +291,20 @@ export default function RegisterScreen() {
             onEndDateModalChange={setShowEndDatePicker}
             onStartTimeModalChange={setShowStartTimePicker}
             onEndTimeModalChange={setShowEndTimePicker}
-            onStartDateChange={(date) => {
-              setStartDate(date);
+            onStartDateChange={d => {
+              setStartDate(d);
               setShowStartDatePicker(false);
             }}
-            onEndDateChange={(date) => {
-              setEndDate(date);
+            onEndDateChange={d => {
+              setEndDate(d);
               setShowEndDatePicker(false);
             }}
-            onStartTimeChange={(time) => {
-              setStartTime(time);
+            onStartTimeChange={t => {
+              setStartTime(t);
               setShowStartTimePicker(false);
             }}
-            onEndTimeChange={(time) => {
-              setEndTime(time);
+            onEndTimeChange={t => {
+              setEndTime(t);
               setShowEndTimePicker(false);
             }}
           />
@@ -301,7 +314,7 @@ export default function RegisterScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>예상 소음</Text>
           <View style={styles.chipContainer}>
-            {NOISE_LEVELS.map((level) => (
+            {NOISE_LEVELS.map(level => (
               <Pressable
                 key={level.id}
                 style={[
@@ -330,7 +343,7 @@ export default function RegisterScreen() {
           </View>
         </View>
 
-        {/* 하단 버튼 영역 */}
+        {/* 하단 버튼 */}
         <View style={styles.buttonContainer}>
           <BaseButton
             variant="secondary"
@@ -355,71 +368,21 @@ export default function RegisterScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#FFF',
-  },
-  // ⬇️ 메인 콘텐츠 스타일 (그대로 유지)
-  content: {
-    flex: 1,
-  },
-  contentContainer: {
-    paddingHorizontal: 32,
-    paddingTop: 24,
-    paddingBottom: 32, // 하단 여백
-  },
-  section: {
-    marginBottom: 32,
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#242424',
-    marginBottom: 12,
-  },
-  chipContainer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-    justifyContent: 'flex-start',
-  },
-  chip: {
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: 20,
-    borderWidth: 1.5,
-  },
-  chipActive: {
-    backgroundColor: '#F77735',
-    borderColor: '#F77735',
-  },
-  chipInactive: {
-    backgroundColor: '#FFFFFF',
-    borderColor: '#F77735',
-  },
-  chipText: {
-    fontSize: 14,
-    fontWeight: '500',
-  },
-  chipTextActive: {
-    color: '#FFFFFF',
-  },
-  chipTextInactive: {
-    color: '#F77735',
-  },
-  dateTimeRow: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  dateTimeItem: {
-    flex: 1,
-  },
-  dateTimeLabel: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: '#242424',
-    marginBottom: 8,
-  },
+  container: { flex: 1, backgroundColor: '#FFF' },
+  content: { flex: 1 },
+  contentContainer: { paddingHorizontal: 32, paddingTop: 24, paddingBottom: 32 },
+  section: { marginBottom: 32 },
+  sectionTitle: { fontSize: 16, fontWeight: '600', color: '#242424', marginBottom: 12 },
+  chipContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, justifyContent: 'flex-start' },
+  chip: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: 20, borderWidth: 1.5 },
+  chipActive: { backgroundColor: '#F77735', borderColor: '#F77735' },
+  chipInactive: { backgroundColor: '#FFFFFF', borderColor: '#F77735' },
+  chipText: { fontSize: 14, fontWeight: '500' },
+  chipTextActive: { color: '#FFFFFF' },
+  chipTextInactive: { color: '#F77735' },
+  dateTimeRow: { flexDirection: 'row', gap: 12 },
+  dateTimeItem: { flex: 1 },
+  dateTimeLabel: { fontSize: 14, fontWeight: '500', color: '#242424', marginBottom: 8 },
   dateTimeInput: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -431,16 +394,8 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: '#FFFFFF',
   },
-  dateTimeText: {
-    fontSize: 14,
-    color: '#6B6B6B',
-    flex: 1,
-  },
-  dateTimePickerContainer: {
-    marginBottom: 32,
-    height: 0,
-    overflow: 'hidden',
-  },
+  dateTimeText: { fontSize: 14, color: '#6B6B6B', flex: 1 },
+  dateTimePickerContainer: { marginBottom: 32, height: 0, overflow: 'hidden' },
   noiseChip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -451,26 +406,10 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     backgroundColor: '#FFFFFF',
   },
-  noiseChipActive: {
-    borderWidth: 1.5,
-  },
-  noiseChipInactive: {
-    borderColor: '#BFBFBF',
-  },
-  noiseChipText: {
-    fontSize: 14,
-    fontWeight: '500',
-  },
-  buttonContainer: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 36,
-    marginBottom: 8,
-  },
-  cancelButton: {
-    flex: 1,
-  },
-  registerButton: {
-    flex: 1,
-  },
+  noiseChipActive: { borderWidth: 1.5 },
+  noiseChipInactive: { borderColor: '#BFBFBF' },
+  noiseChipText: { fontSize: 14, fontWeight: '500' },
+  buttonContainer: { flexDirection: 'row', gap: 12, marginTop: 36, marginBottom: 8 },
+  cancelButton: { flex: 1 },
+  registerButton: { flex: 1 },
 });

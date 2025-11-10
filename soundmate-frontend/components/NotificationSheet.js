@@ -1,7 +1,9 @@
 // components/NotificationSheet.js
-import React, { useMemo, useState } from 'react';
-import { StyleSheet, View, Pressable, FlatList, Dimensions } from 'react-native';
-import { Portal, Modal, Text as PaperText, IconButton, Button } from 'react-native-paper';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Dimensions, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { Button, IconButton, Modal, Text as PaperText, Portal } from 'react-native-paper';
+import { getAlarmList } from '../src/api/alarm';
+// 필요하면 dayjs를 써도 됨
 
 const COLORS = {
   primary: '#F77735',
@@ -13,7 +15,7 @@ const { width: SCREEN_W } = Dimensions.get('window');
 export default function NotificationSheet({
   visible,
   onClose,
-  notifications = [],
+  myRoomId,
   topOffset = 88,         // 상단 NavBar 높이만큼 내려서 붙이기
   /** ✅ 새 옵션들 */
   widthRatio = 0.5,       // 화면 너비의 비율(기본 50%) — 홈 화면 “절반” 느낌
@@ -24,19 +26,52 @@ export default function NotificationSheet({
   tabs = ['전체', '찌르기 알림', '내 찌르기', '내 소리'],
 }) {
   const [activeTab, setActiveTab] = useState(initialTab);
-
+  const [items, setItems] = useState([]);
+  const [pageInfo, setPageInfo] = useState({ page: 0, size: 20, lastId: null, hasNext: false });
+  const [loading, setLoading] = useState(false);
+  
   const sheetWidth = Math.min(
     Math.max(Math.round(SCREEN_W * widthRatio), minWidth),
     maxWidth
   );
 
-  const filtered = useMemo(() => {
-    if (activeTab === '전체') return notifications;
-    if (activeTab === '찌르기 알림') return notifications.filter(n => n.type === '찌르기');
-    if (activeTab === '내 찌르기') return notifications.filter(n => n.type === '내 찌르기');
-    if (activeTab === '내 소리') return notifications.filter(n => n.type === '내 소리');
-    return notifications;
-  }, [activeTab, notifications]);
+  // const filtered = useMemo(() => {
+  //   if (activeTab === '전체') return notifications;
+  //   if (activeTab === '찌르기 알림') return notifications.filter(n => n.type === '찌르기');
+  //   if (activeTab === '내 찌르기') return notifications.filter(n => n.type === '내 찌르기');
+  //   if (activeTab === '내 소리') return notifications.filter(n => n.type === '내 소리');
+  //   return notifications;
+  // }, [activeTab, notifications]);
+    const load = useCallback(async ({ reset } = { reset: false }) => {
+    if (!myRoomId) return;
+    setLoading(true);
+    try {
+      const { items: newItems, page, size, hasNext, lastId } =
+        await getAlarmList(activeTab, myRoomId, reset
+          ? { page: 0, size: 20 }
+          : { page: pageInfo.page, size: pageInfo.size, lastId: pageInfo.lastId });
+
+      if (reset) {
+        setItems(newItems);
+      } else {
+        setItems(prev => [...prev, ...newItems]);
+      }
+      setPageInfo({ page, size, hasNext, lastId });
+    } finally {
+      setLoading(false);
+    }
+  }, [activeTab, myRoomId, pageInfo.page, pageInfo.size, pageInfo.lastId]);
+
+  // 열릴 때 & 탭 변경 시 초기 로드
+  useEffect(() => {
+    if (visible) load({ reset: true });
+  }, [visible, activeTab, load]);
+
+  const onEndReached = () => {
+    if (!loading && pageInfo.hasNext) {
+      load({ reset: false });
+    }
+  };
 
   return (
     <Portal>
@@ -55,8 +90,11 @@ export default function NotificationSheet({
         <View style={[styles.sheet, { width: sheetWidth }]}>
           {/* 헤더 */}
           <View style={styles.header}>
-            <PaperText variant="titleMedium" style={styles.headerTitle}>
+            {/* <PaperText variant="titleMedium" style={styles.headerTitle}>
               알림 ({notifications.length})
+            </PaperText> */}
+            <PaperText variant="titleMedium" style={styles.headerTitle}>
+              알림 ({items.length})
             </PaperText>
             <IconButton icon="close" size={20} onPress={onClose} accessibilityLabel="알림 패널 닫기" />
           </View>
@@ -69,7 +107,13 @@ export default function NotificationSheet({
                 <Button
                   key={tab}
                   mode={active ? 'contained' : 'text'}
-                  onPress={() => setActiveTab(tab)}
+                  // onPress={() => setActiveTab(tab)}
+                  onPress={() => {
+                    setActiveTab(tab);
+                    // 탭 바꾸면 즉시 초기화
+                    setItems([]);
+                    setPageInfo({ page: 0, size: 20, lastId: null, hasNext: false });
+                  }}
                   style={[styles.tabBtn, active && styles.tabBtnActive]}
                   labelStyle={active ? styles.tabLabelActive : styles.tabLabel}
                   compact
@@ -82,19 +126,29 @@ export default function NotificationSheet({
 
           {/* 리스트 */}
           <FlatList
-            data={filtered}
+            // data={filtered}
+            // keyExtractor={(item) => item.id}
+            data={items}
             keyExtractor={(item) => item.id}
             ItemSeparatorComponent={() => <View style={styles.separator} />}
             contentContainerStyle={{ paddingBottom: 8 }}
             renderItem={({ item }) => (
               <Pressable style={styles.itemRow} android_ripple={{ color: '#eee' }}>
                 <View style={{ flex: 1 }}>
-                  <PaperText style={styles.itemText}>{item.text}</PaperText>
-                  <PaperText style={styles.itemSub}>{item.ago}</PaperText>
+                  <PaperText style={styles.itemText}>
+                    {item.text}
+                  </PaperText>
+                  <PaperText style={styles.itemSub}>
+                    {item.type} · {item.ago}
+                  </PaperText>
                 </View>
               </Pressable>
             )}
             style={{ flex: 1 }}
+            onEndReachedThreshold={0.25}
+            onEndReached={onEndReached}
+            refreshing={loading}
+            onRefresh={() => load({ reset: true })}
           />
         </View>
       </Modal>
