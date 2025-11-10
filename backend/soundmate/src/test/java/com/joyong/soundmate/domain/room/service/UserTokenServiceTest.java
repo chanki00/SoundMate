@@ -2,6 +2,7 @@ package com.joyong.soundmate.domain.room.service;
 
 import com.joyong.soundmate.domain.room.dto.request.DeviceRegisterRequest;
 import com.joyong.soundmate.domain.room.dto.request.RegistrationTokenIssueRequest;
+import com.joyong.soundmate.domain.room.dto.response.DeviceRegisterResponse;
 import com.joyong.soundmate.domain.room.dto.response.RegistrationTokenIssueResponse;
 import com.joyong.soundmate.domain.room.entity.Apt;
 import com.joyong.soundmate.domain.room.entity.Room;
@@ -58,10 +59,11 @@ class UserTokenServiceTest {
         // given: 방이 존재하고 발급 가능한 상태다.
         var room = Room.builder()
                 .id(10L)
+                .roomNumber("101-1")
                 .apartment(Apt.builder().id(1L).build())
                 .build();
 
-        when(roomRepository.findById(10L)).thenReturn(Optional.of(room));
+        when(roomRepository.findByRoomNumber("101-1")).thenReturn(Optional.of(room));
         when(userTokenRepository.findFirstByRoom_IdAndTokenTypeAndRegistrationConsumedAtIsNull(10L, TokenType.JWT))
                 .thenReturn(Optional.empty());
         when(randomCodeGenerator.generateNumericCode(8)).thenReturn("12345678");
@@ -69,7 +71,7 @@ class UserTokenServiceTest {
                 .thenReturn(Optional.empty());
 
         RegistrationTokenIssueResponse response = userTokenService.issueRegistrationToken(
-                new RegistrationTokenIssueRequest(10L)
+                new RegistrationTokenIssueRequest("101-1")
         );
 
         assertThat(response.registrationCode()).isEqualTo("12345678");
@@ -91,10 +93,11 @@ class UserTokenServiceTest {
         // given: 아직 만료되지 않은 등록 코드가 존재한다.
         var room = Room.builder()
                 .id(20L)
+                .roomNumber("202-2")
                 .apartment(Apt.builder().id(1L).build())
                 .build();
 
-        when(roomRepository.findById(20L)).thenReturn(Optional.of(room));
+        when(roomRepository.findByRoomNumber("202-2")).thenReturn(Optional.of(room));
         UserToken activeToken = UserToken.builder()
                 .tokenType(TokenType.JWT)
                 .registrationCode("87654321")
@@ -104,7 +107,7 @@ class UserTokenServiceTest {
         when(userTokenRepository.findFirstByRoom_IdAndTokenTypeAndRegistrationConsumedAtIsNull(20L, TokenType.JWT))
                 .thenReturn(Optional.of(activeToken));
 
-        assertThatThrownBy(() -> userTokenService.issueRegistrationToken(new RegistrationTokenIssueRequest(20L)))
+        assertThatThrownBy(() -> userTokenService.issueRegistrationToken(new RegistrationTokenIssueRequest("202-2")))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("Active registration token already exists");
         log.info("활성 코드가 남아있어 발급 거부됨 (code={})", activeToken.getRegistrationCode());
@@ -116,10 +119,11 @@ class UserTokenServiceTest {
         // given: 만료된 등록 코드가 이미 DB에 저장되어 있다.
         var room = Room.builder()
                 .id(30L)
+                .roomNumber("303-3")
                 .apartment(Apt.builder().id(1L).build())
                 .build();
 
-        when(roomRepository.findById(30L)).thenReturn(Optional.of(room));
+        when(roomRepository.findByRoomNumber("303-3")).thenReturn(Optional.of(room));
         UserToken expiredToken = UserToken.builder()
                 .tokenType(TokenType.JWT)
                 .registrationCode("00000000")
@@ -134,7 +138,7 @@ class UserTokenServiceTest {
                 .thenReturn(Optional.empty());
 
         RegistrationTokenIssueResponse response = userTokenService.issueRegistrationToken(
-                new RegistrationTokenIssueRequest(30L)
+                new RegistrationTokenIssueRequest("303-3")
         );
 
         verify(userTokenRepository).delete(expiredToken);
@@ -146,11 +150,18 @@ class UserTokenServiceTest {
     @DisplayName("등록 코드를 사용해 기기 등록 시 FIREBASE 타입으로 전환된다")
     void registerDevice_success() {
         // given: 유효한 등록 코드가 존재한다.
+        var room = Room.builder()
+                .id(40L)
+                .roomNumber("404-4")
+                .apartment(Apt.builder().id(1L).build())
+                .build();
+
         UserToken pendingToken = UserToken.builder()
                 .tokenType(TokenType.JWT)
                 .registrationCode("11223344")
                 .registrationTokenHash(UserToken.hash("11223344"))
                 .registrationExpiresAt(LocalDateTime.now(clock).plusSeconds(30))
+                .room(room)
                 .build();
 
         when(userTokenRepository.findByRegistrationCodeAndTokenTypeAndRegistrationConsumedAtIsNull("11223344", TokenType.JWT))
@@ -162,12 +173,13 @@ class UserTokenServiceTest {
                 new DeviceRegisterRequest.DeviceInfo("android", "1.0.0")
         );
 
-        userTokenService.registerDevice(request);
+        DeviceRegisterResponse response = userTokenService.registerDevice(request);
 
         assertThat(pendingToken.getTokenType()).isEqualTo(TokenType.FIREBASE);
         assertThat(pendingToken.getDeviceToken()).isEqualTo("fcm-token");
         assertThat(pendingToken.getRegistrationCode()).isNull();
         assertThat(pendingToken.getRegistrationConsumedAt()).isEqualTo(LocalDateTime.now(clock));
+        assertThat(response.roomNumber()).isEqualTo("404-4");
         log.info("등록 코드 소비 완료 -> tokenType={}, deviceToken={}",
                 pendingToken.getTokenType(), pendingToken.getDeviceToken());
     }

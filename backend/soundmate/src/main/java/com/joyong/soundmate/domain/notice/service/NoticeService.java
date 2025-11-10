@@ -36,7 +36,7 @@ public class NoticeService {
             if (!roomRepository.existsById(roomId)) {
                 throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Room not found: " + roomId);
             }
-            notices = noticeRepository.findAllByRoom_IdOrderByStartDateDescStartTimeDesc(roomId);
+            notices = noticeRepository.findAllByRoom_IdNotOrderByStartDateDescStartTimeDesc(roomId);
         }
         return notices.stream()
                 .map(NoticeResponse::from)
