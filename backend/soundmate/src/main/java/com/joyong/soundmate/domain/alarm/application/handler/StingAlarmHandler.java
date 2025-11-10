@@ -21,25 +21,20 @@ public class StingAlarmHandler {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private final AlarmService alarmService;
-    private final RoomRepository roomRepository;
+
+    private static final String BODY_FOR_VICTIM = "이웃이 나를 찔렀습니다.";
+    private static final String BODY_FOR_STINGER_ACK = "찌르기 알림이 전달되었습니다.";
 
     @TransactionalEventListener(phase = AFTER_COMMIT)
     public void onStingCreated(StingCreatedEvent event) {
-        System.out.println("[DEBUG] StingAlarmHandler invoked. size=" + event.stings().size());
         event.stings().forEach(sting -> {
-            System.out.println("[DEBUG] create Alarm => stinger=" + sting.getStingerRoom().getId() +
-                    " victim=" + sting.getVictimRoom().getId());
             Alarm alarm = Alarm.builder()
                     .type(AlarmType.STING)
                     .sender(sting.getStingerRoom())
                     .receiver(sting.getVictimRoom())
-                    .body("이웃이 찔렀습니다")
+                    .body("이웃이 나를 찔렀습니다.") // DB에는 피해자 기준 문구로 저장
                     .build();
             alarmService.send(alarm);
         });
-    }
-    private String toJsonOrEmpty(Object o) {
-        try { return MAPPER.writeValueAsString(o); }
-        catch (JsonProcessingException e) { return ""; }
     }
 }

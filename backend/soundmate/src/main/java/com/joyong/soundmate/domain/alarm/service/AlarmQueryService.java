@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Locale;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -17,24 +18,19 @@ public class AlarmQueryService {
 
     private final AlarmRepository alarmRepository;
 
+
     @Transactional(readOnly = true)
     public Slice<AlarmListItem> list(String typeKey,
                                      Long myRoomId,
                                      Long lastId,
                                      int page, int size) {
-
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "alarmId"));
-        String key = (typeKey == null ? "all" : typeKey.trim());
-        String k = key.toLowerCase(Locale.ROOT);
+        String k = (typeKey == null ? "all" : typeKey.trim().toLowerCase(Locale.ROOT));
 
-        // 분류 기준
-        // - "찌르기":      type=STING        AND sender=my
-        // - "찌르기당함":  type=STING        AND receiver=my
-        // - "자가경고":    type=SELF_WARNING AND sender=my
-        // - "전체":        sender=my OR receiver=my (type 구분 없이 전부)
         Slice<Alarm> slice = switch (k) {
             case "찌르기", "sent", "poke" ->
-                    alarmRepository.findSentByType(myRoomId, AlarmType.STING, lastId, pageable);
+                // ✅ 이제 ACK만 가져옴
+                    alarmRepository.findSentAckOnly(myRoomId, AlarmType.STING, lastId, pageable);
 
             case "찌르기당함", "received", "stung" ->
                     alarmRepository.findReceivedByType(myRoomId, AlarmType.STING, lastId, pageable);
@@ -45,21 +41,51 @@ public class AlarmQueryService {
             case "전체", "all" ->
                     alarmRepository.findAllForRoom(myRoomId, lastId, pageable);
 
-            default -> throw new IllegalArgumentException("지원하지 않는 type: " + typeKey);
+            default ->
+                    throw new IllegalArgumentException("지원하지 않는 type: " + typeKey);
         };
 
-        return slice.map(this::toItem);
+
+        return slice.map(a -> toItemForPerspective(a, myRoomId)); // 👈 관점 매핑
     }
 
-    private AlarmListItem toItem(Alarm a) {
+    private AlarmListItem toItemForPerspective(Alarm a, Long myRoomId) {
+        Long sId = a.getSender() != null ? a.getSender().getId() : null;
+        Long rId = a.getReceiver() != null ? a.getReceiver().getId() : null;
+
+        String displayBody;
+
+        if (a.getType() == AlarmType.SELF_WARNING) {
+            displayBody = (a.getBody() == null || a.getBody().isBlank())
+                    ? "자가 경고가 생성되었습니다."
+                    : a.getBody();
+        } else if (a.getType() == AlarmType.STING) {
+            if (Objects.equals(sId, myRoomId)) {
+                // ✅ 내가 보낸 모든 찌르기(ACK이든, 피해자에게 간 Row든) → 동일 문구로 통일
+                displayBody = "찌르기 알림이 전송되었습니다.";
+            } else if (Objects.equals(rId, myRoomId)) {
+                // 내가 받은 찌르기
+                displayBody = "이웃이 나를 찔렀습니다.";
+            } else {
+                // 관리자/타인 관점 등
+                displayBody = (a.getBody() == null || a.getBody().isBlank())
+                        ? "알림이 도착했습니다."
+                        : a.getBody();
+            }
+        } else {
+            displayBody = (a.getBody() == null || a.getBody().isBlank())
+                    ? "알림이 도착했습니다."
+                    : a.getBody();
+        }
+
         return new AlarmListItem(
                 a.getAlarmId(),
                 a.getType(),
-                a.getSender() != null ? a.getSender().getId() : null,
+                sId,
                 a.getSender() != null ? a.getSender().getLabel() : null,
-                a.getReceiver() != null ? a.getReceiver().getId() : null,
+                rId,
                 a.getReceiver() != null ? a.getReceiver().getLabel() : null,
-                a.getBody(),
+                displayBody,        // ← 관점 치환된 문구를 body로 내려줌
                 a.isRead(),
                 a.getCreatedAt(),
                 a.getSentAt()
