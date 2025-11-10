@@ -3,13 +3,14 @@ import { StyleSheet, View } from 'react-native';
 import { Card, TouchableRipple } from 'react-native-paper';
 
 /**
- 카드의 외형만 담당 (내부 내용은 children으로 전달)
+ * 카드의 외형만 담당 (내부 내용은 children으로 전달)
+ * LayoutAnimation 시 borderWidth 변경 문제 방지 → borderWidth 1 고정
  */
-export default function ShellCard({
+export default function ListCard({
   children,
   accentColor = '#FF6600', // 리본 색상
   bgColor = '#FFFFFF', // 배경색
-  borderColor = '#FFD6C4', // 테두리색
+  borderColor = '#FFD6C4', // 테두리 색상
   compact = false,
   style,
   onPress,
@@ -21,10 +22,14 @@ export default function ShellCard({
       theme={{ colors: { surface: bgColor } }}
       style={[
         styles.card,
-        { backgroundColor: bgColor, borderColor },
+        {
+          backgroundColor: bgColor,
+          borderColor, // ✅ 색상만 바꾸기
+        },
         compact && styles.compact,
         style,
       ]}
+      collapsable={false} // ✅ Android에서 사라짐 방지
     >
       {/* 좌측 리본 */}
       <View style={[styles.ribbon, { backgroundColor: accentColor }]} />
@@ -34,6 +39,7 @@ export default function ShellCard({
     </Card>
   );
 
+  // 터치 가능한 카드
   if (onPress || onLongPress) {
     return (
       <TouchableRipple onPress={onPress} onLongPress={onLongPress} borderless>
@@ -51,6 +57,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     marginVertical: 8,
     elevation: 0,
+    borderWidth: 1, // ✅ 고정 (LayoutAnimation 충돌 방지)
   },
   compact: {
     marginVertical: 6,
