@@ -17,7 +17,7 @@
       "supportsTablet": true
     },
     "android": {
-      "googleServicesFile": "./android/app/google-services.json",
+      "googleServicesFile": "./google-services.json",
       "useNextNotificationsApi": true,
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
@@ -32,19 +32,7 @@
       "output": "static",
       "favicon": "./assets/images/favicon.png"
     },
-    "plugins": [
-      [
-        "expo-build-properties",
-        {
-          "android": {
-            "googleServicesFile": "./android/app/google-services.json"
-          }
-        }
-      ],
-      "expo-router",
-      "expo-font",
-      "expo-notifications"
-    ],
+    "plugins": ["expo-build-properties", "expo-router", "expo-font", "expo-notifications"],
     "experiments": {
       "typedRoutes": true
     },
