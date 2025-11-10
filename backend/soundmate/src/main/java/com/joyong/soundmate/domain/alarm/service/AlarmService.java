@@ -68,28 +68,40 @@ public class AlarmService {
     public void deliverAfterCommit(AlarmCreatedEvent e) {
         Alarm a = e.alarm();
         Long receiverRoomId = a.getReceiver().getId();
+        Long senderRoomId = a.getSender().getId();
 
-        var tokens = recipients.resolveTokensForRoom(receiverRoomId);
-        if (tokens == null || tokens.isEmpty()) {
-            log.info("[Alarm] no recipients (receiverRoomId={})", receiverRoomId);
-            statusUpdater.update(a.getAlarmId(), SendStatus.FAILED, null); // 👈 새 트랜잭션
-            return;
+        // 1️⃣ 피해자에게 "이웃이 나를 찔렀습니다." 푸시
+        var victimTokens = recipients.resolveTokensForRoom(receiverRoomId);
+        if (victimTokens != null && !victimTokens.isEmpty()) {
+            sendPushPort.sendDataToTokens(
+                    victimTokens,
+                    Map.of("payload", safeJson(Map.of(
+                            "alarmType", a.getType().name(),
+                            "senderRoomId", String.valueOf(senderRoomId),
+                            "receiverRoomId", String.valueOf(receiverRoomId),
+                            "body", "이웃이 나를 찔렀습니다."
+                    )))
+            );
         }
 
-        String payloadJson = safeJson(Map.of(
-                "alarmType", a.getType().name(),
-                "senderRoomId", String.valueOf(a.getSender().getId()),
-                "receiverRoomId", String.valueOf(receiverRoomId),
-                "body", a.getBody() == null ? "" : a.getBody()
-        ));
+        // 2️⃣ 찌른 사람(보낸이)에게는 "찌르기 알림이 전송되었습니다." 푸시
+        var senderTokens = recipients.resolveTokensForRoom(senderRoomId);
+        if (senderTokens != null && !senderTokens.isEmpty()) {
+            sendPushPort.sendDataToTokens(
+                    senderTokens,
+                    Map.of("payload", safeJson(Map.of(
+                            "alarmType", a.getType().name(),
+                            "senderRoomId", String.valueOf(senderRoomId),
+                            "receiverRoomId", String.valueOf(receiverRoomId),
+                            "body", "찌르기 알림이 전송되었습니다."
+                    )))
+            );
+        }
 
-        log.info("[Alarm] sending data-only push: receiverRoomId={}, tokens={}", receiverRoomId, tokens.size());
-        sendPushPort.sendDataToTokens(tokens, Map.of("payload", payloadJson));
+        // 상태 업데이트
+        statusUpdater.update(a.getAlarmId(), SendStatus.SENT, LocalDateTime.now());
 
-        statusUpdater.update(a.getAlarmId(), SendStatus.SENT, LocalDateTime.now()); // 👈 새 트랜잭션
     }
-
-
     private String safeJson(Object o) {
         try { return objectMapper.writeValueAsString(o); }
         catch (Exception e) { return "{}"; }

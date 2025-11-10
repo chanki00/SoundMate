@@ -88,13 +88,26 @@ public interface AlarmRepository extends JpaRepository<Alarm, Long> {
                                 @Param("lastId") Long lastId,
                                 Pageable pageable);
 
-    /**
-     * 나(받는이) + 타입
-     */
+     // ✅ 본인에게 간 ACK만 (receiver == sender)
+     @Query("""
+    select a from Alarm a
+    where a.sender.id = :roomId
+      and a.receiver.id = :roomId     
+      and a.type = :type
+      and (:lastId is null or a.alarmId < :lastId)
+    order by a.alarmId desc
+""")
+     Slice<Alarm> findSentAckOnly(@Param("roomId") Long roomId,
+                                  @Param("type") AlarmType type,
+                                  @Param("lastId") Long lastId,
+                                  Pageable pageable);
+
+    // ✅ 받은 찌르기(STING) 중에서 '진짜로 남이 나를 찌른 것'만 조회
     @Query("""
         select a from Alarm a
         where a.receiver.id = :roomId
           and a.type = :type
+          and a.sender.id <> :roomId      
           and (:lastId is null or a.alarmId < :lastId)
         order by a.alarmId desc
     """)
@@ -115,4 +128,7 @@ public interface AlarmRepository extends JpaRepository<Alarm, Long> {
     Slice<Alarm> findAllForRoom(@Param("roomId") Long roomId,
                                 @Param("lastId") Long lastId,
                                 Pageable pageable);
+
+
+
 }
