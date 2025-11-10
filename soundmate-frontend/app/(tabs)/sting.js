@@ -1,8 +1,9 @@
 // app/(tabs)/sting.js
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   LayoutAnimation,
   Platform,
   Pressable,
@@ -15,7 +16,7 @@ import ListCard from '../../components/ListCard';
 import NavBar from '../../components/NavBar';
 import PageHeader from '../../components/PageHeader';
 import { Text } from '../../components/Themed';
-import { getNoiseRanking } from '../../src/api/sting'; // <-- 경로 확인
+import { createMultipleStings, getNoiseRanking } from '../../src/api/sting'; // ✅ 추가 import
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -31,7 +32,7 @@ const COLORS = {
   bg: '#FFFDFB',
 };
 
-// ⛳️ 실제 컨텍스트에서 가져오도록 교체하세요.
+// ⛳️ 실제 컨텍스트로 교체
 const MY_ROOM_ID = 2;
 
 function toHHmm(date) {
@@ -47,6 +48,10 @@ export default function StingScreen() {
   const [toText, setToText] = useState('');
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState('');
+
+  // ✅ 항상 보이는 선택 상태
+  const [selectedIds, setSelectedIds] = useState(new Set());
+  const [sending, setSending] = useState(false);
 
   const computeWindow = useCallback(() => {
     const now = new Date();
@@ -69,7 +74,6 @@ export default function StingScreen() {
         topN: 10,
       });
 
-      // API 응답 → 화면 데이터로 매핑
       const mapped = (resp || []).map((it) => ({
         id: `rank-${it.rank}-${it.roomId}`,
         rank: it.rank,
@@ -78,9 +82,11 @@ export default function StingScreen() {
         preds: (it.chips || []).map((c) => ({ label: c.label, prob: c.percent })),
         note: it.note,
         roomId: it.roomId,
+        score: it.score,
       }));
 
       setRows(mapped);
+      setSelectedIds(new Set()); // 새로고침 시 선택 초기화
     } catch (e) {
       setErr(e?.message || '순위 조회 중 오류가 발생했어요.');
     } finally {
@@ -102,6 +108,55 @@ export default function StingScreen() {
     });
   };
 
+  const toggleSelect = (id) => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const allSelected = rows.length > 0 && rows.every((r) => selectedIds.has(r.id));
+  const selectedCount = selectedIds.size;
+  const selectedRows = useMemo(
+    () => rows.filter((r) => selectedIds.has(r.id)),
+    [rows, selectedIds]
+  );
+
+  const toggleSelectAll = () => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    if (allSelected) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(rows.map((r) => r.id)));
+    }
+  };
+
+  const handleSendMultiple = async () => {
+    if (selectedRows.length === 0) return;
+
+    const payload = selectedRows.map((r) => ({
+      victimRoomId: MY_ROOM_ID,
+      stingerRoomId: r.roomId,
+      avgDb: r.avg ?? 0,
+      maxDb: r.max ?? 0,
+      noiseType: r.preds?.[0]?.label ?? 'UNKNOWN',
+    }));
+
+    try {
+      setSending(true);
+      await createMultipleStings(payload);
+      Alert.alert('완료', `${selectedRows.length}개 방에 찌르기를 보냈습니다.`);
+      setSelectedIds(new Set());
+    } catch (e) {
+      Alert.alert('오류', e?.message || '찌르기 전송 중 문제가 발생했어요.');
+    } finally {
+      setSending(false);
+    }
+  };
+
   return (
     <View style={styles.screen}>
       <PageHeader
@@ -118,7 +173,7 @@ export default function StingScreen() {
         }
       />
 
-      {/* 기준 시각 */}
+      {/* 상단 바: 기준시각 + 새로고침 + 전체 선택 */}
       <View style={styles.centerTime}>
         <MaterialCommunityIcons
           name="clock-time-four-outline"
@@ -129,12 +184,23 @@ export default function StingScreen() {
         <Text style={styles.timeLabel}>기준 시각</Text>
         <Text style={styles.timeText}>&nbsp;{fromText} ~ {toText}</Text>
 
-        <Pressable onPress={fetchRanking} style={styles.refreshBtn} hitSlop={8}>
+        <Pressable onPress={fetchRanking} style={styles.headerBtn} hitSlop={8}>
           <MaterialCommunityIcons name="refresh" size={20} color={COLORS.sub} />
+        </Pressable>
+
+        {/* 전체 선택/해제 */}
+        <Pressable onPress={toggleSelectAll} style={styles.headerBtn} hitSlop={8}>
+          <MaterialCommunityIcons
+            name={allSelected ? 'checkbox-multiple-marked' : 'checkbox-multiple-blank-outline'}
+            size={20}
+            color={allSelected ? COLORS.primary : COLORS.sub}
+          />
+          <Text style={[styles.headerBtnText, allSelected && { color: COLORS.primary }]}>
+            {allSelected ? '전체 해제' : '전체 선택'}
+          </Text>
         </Pressable>
       </View>
 
-      {/* 로딩/에러 */}
       {loading && (
         <View style={{ paddingTop: 12 }}>
           <ActivityIndicator />
@@ -146,22 +212,32 @@ export default function StingScreen() {
         </View>
       )}
 
-      {/* 본문 */}
       <ScrollView contentContainerStyle={styles.body}>
         {rows.map((row) => {
           const isOpen = openSet.has(row.id);
+          const isSelected = selectedIds.has(row.id);
+
           return (
             <ListCard
               key={row.id}
               accentColor={COLORS.primary}
               bgColor="#FFFFFF"
-              borderColor={COLORS.border}
-              style={styles.cardWrap}
+              borderColor={isSelected ? COLORS.primary : COLORS.border}
+              style={[styles.cardWrap, isSelected && { borderWidth: 2 }]}
             >
               <View style={styles.cardTop}>
-                {/* 좌측: 순위/평균/최대 + (펼치면) 예측칩 */}
+                {/* 좌측: 체크박스 + 순위/평균/최대 */}
                 <View style={{ flex: 1 }}>
                   <View style={styles.inline}>
+                    {/* ✅ 체크박스는 항상 표시 */}
+                    <Pressable onPress={() => toggleSelect(row.id)} hitSlop={8} style={{ marginRight: 8 }}>
+                      <MaterialCommunityIcons
+                        name={isSelected ? 'checkbox-marked' : 'checkbox-blank-outline'}
+                        size={22}
+                        color={isSelected ? COLORS.primary : COLORS.sub}
+                      />
+                    </Pressable>
+
                     <View style={[styles.filledPill, { marginRight: 8 }]}>
                       <Text style={styles.filledPillText}>순위</Text>
                     </View>
@@ -175,11 +251,12 @@ export default function StingScreen() {
 
                     <View style={[styles.filledPill, { marginLeft: 18, marginRight: 8 }]}>
                       <Text style={styles.filledPillText}>최대</Text>
-                    </View>
+                      </View>
                     <Text style={styles.mainNum}>{row.max}</Text>
                     <Text style={styles.mainUnit}>dB</Text>
                   </View>
 
+                  {/* 펼치면 칩/노트 */}
                   {isOpen && (
                     <View style={[styles.inline, { marginTop: 10, flexWrap: 'wrap' }]}>
                       {row.preds.map((p, i) => (
@@ -191,7 +268,6 @@ export default function StingScreen() {
                       ))}
                     </View>
                   )}
-
                   {isOpen && !!row.note && (
                     <View style={{ marginTop: 10 }}>
                       <Text style={{ color: COLORS.sub, fontSize: 14 }}>{row.note}</Text>
@@ -199,7 +275,7 @@ export default function StingScreen() {
                   )}
                 </View>
 
-                {/* 우측: 소음 종류 확인 (항상 상단 고정) */}
+                {/* 우측: 소음 종류 확인 (카드 접기/펼치기) */}
                 <Pressable
                   style={styles.typeBtn}
                   onPress={() => toggleTypeBox(row.id)}
@@ -223,6 +299,28 @@ export default function StingScreen() {
           </View>
         )}
       </ScrollView>
+
+      {/* ✅ 하단 액션바: 1개 이상 선택 시 */}
+      {selectedCount > 0 && (
+        <View style={styles.bottomBar}>
+          <Text style={styles.bottomBarText}>{selectedCount}개 선택됨</Text>
+
+          <Pressable
+            style={[styles.sendBtn, sending && { opacity: 0.6 }]}
+            onPress={handleSendMultiple}
+            disabled={sending}
+          >
+            {sending ? (
+              <ActivityIndicator />
+            ) : (
+              <>
+                <MaterialCommunityIcons name="send" size={18} color="#FFFFFF" />
+                <Text style={styles.sendBtnText}>한 번에 찌르기</Text>
+              </>
+            )}
+          </Pressable>
+        </View>
+      )}
     </View>
   );
 }
@@ -249,17 +347,22 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: '700',
   },
-  refreshBtn: {
+  headerBtn: {
     marginLeft: 8,
-    padding: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
     borderRadius: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
+  headerBtnText: { color: COLORS.sub, fontSize: 14, marginLeft: 4 },
 
   body: {
     alignItems: 'center',
     paddingHorizontal: 20,
     paddingTop: 6,
-    paddingBottom: 16,
+    paddingBottom: 80, // 하단 바 공간
   },
 
   cardWrap: {
@@ -312,4 +415,29 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   typeBtnText: { fontSize: 14, color: COLORS.text, marginRight: 6 },
+
+  // ✅ 하단 액션바
+  bottomBar: {
+    position: 'absolute',
+    left: 0, right: 0, bottom: 0,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: '#FFFFFF',
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  bottomBarText: { fontSize: 16, color: COLORS.text, fontWeight: '700' },
+  sendBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: COLORS.primary,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  sendBtnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
 });
