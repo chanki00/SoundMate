@@ -121,6 +121,15 @@ export default function DateTimePickerComponent({
   };
 
   // TextInput에서 시간 파싱
+  const ALLOWED_MINUTES = [0, 10, 20, 30, 40, 50];
+
+  const closestAllowedMinute = minute => {
+    const clamped = Math.max(0, Math.min(59, minute));
+    return ALLOWED_MINUTES.reduce((prev, curr) =>
+      Math.abs(curr - clamped) < Math.abs(prev - clamped) ? curr : prev,
+    );
+  };
+
   const parseTimeInput = text => {
     // HH:MM 형식
     const timeRegex = /^(\d{2}):(\d{2})$/;
@@ -131,7 +140,8 @@ export default function DateTimePickerComponent({
       if (hours >= 0 && hours < 24 && minutes >= 0 && minutes < 60) {
         const date = new Date();
         date.setHours(hours);
-        date.setMinutes(minutes);
+        const alignedMinutes = closestAllowedMinute(minutes);
+        date.setMinutes(alignedMinutes);
         date.setSeconds(0);
         date.setMilliseconds(0);
         return date;
@@ -175,7 +185,8 @@ export default function DateTimePickerComponent({
               const [hours, minutes] = e.target.value.split(':');
               const date = new Date();
               date.setHours(parseInt(hours, 10));
-              date.setMinutes(parseInt(minutes, 10));
+              const alignedMinutes = closestAllowedMinute(parseInt(minutes, 10));
+              date.setMinutes(alignedMinutes);
               onChange(date);
             }
           },
@@ -191,6 +202,9 @@ export default function DateTimePickerComponent({
             width: '100%',
             boxSizing: 'border-box',
           },
+          step: 600, // 10분 단위
+          min: '09:00',
+          max: '21:00',
         });
       }
     }
@@ -381,11 +395,14 @@ export default function DateTimePickerComponent({
     const initialTime = value ? get12HourFormat(value.getHours()) : { hour12: 12, isPM: false };
 
     const [selectedHour12, setSelectedHour12] = useState(initialTime.hour12);
-    const [selectedMinute, setSelectedMinute] = useState(value ? value.getMinutes() : 0);
+    const getAlignedMinute = initialValue =>
+      value ? closestAllowedMinute(value.getMinutes()) : closestAllowedMinute(initialValue);
+
+    const [selectedMinute, setSelectedMinute] = useState(getAlignedMinute(0));
     const [selectedAmPm, setSelectedAmPm] = useState(initialTime.isPM ? 'PM' : 'AM');
 
     const hours12 = Array.from({ length: 12 }, (_, i) => i + 1);
-    const minutes = Array.from({ length: 60 }, (_, i) => i);
+    const minutes = ALLOWED_MINUTES;
     const amPmOptions = ['AM', 'PM'];
 
     // value가 변경될 때 초기값 업데이트
@@ -393,7 +410,7 @@ export default function DateTimePickerComponent({
       if (visible && value) {
         const time12 = get12HourFormat(value.getHours());
         setSelectedHour12(time12.hour12);
-        setSelectedMinute(value.getMinutes());
+        setSelectedMinute(closestAllowedMinute(value.getMinutes()));
         setSelectedAmPm(time12.isPM ? 'PM' : 'AM');
       }
     }, [visible, value]);

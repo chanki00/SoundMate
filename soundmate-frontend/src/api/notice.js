@@ -17,44 +17,23 @@ export const getNotices = async (roomId = null) => {
 /**
  * 이벤트 공지 등록
  * @param {Object} data - 공지 등록 데이터
- * @param {number|null} data.roomId - 방 ID (null 가능)
+ * @param {number} data.roomId - 방 ID
  * @param {string} data.content - 공지 내용
  * @param {string} data.startDate - 시작 날짜 (YYYY-MM-DD)
  * @param {string} data.endDate - 종료 날짜 (YYYY-MM-DD)
- * @param {string|Object|null} data.startTime - 시작 시간 (HH:MM 문자열 또는 시간 객체)
- * @param {string|Object|null} data.endTime - 종료 시간 (HH:MM 문자열 또는 시간 객체)
+ * @param {Object} data.startTime - 시작 시간
+ * @param {number} data.startTime.hour - 시
+ * @param {number} data.startTime.minute - 분
+ * @param {number} data.startTime.second - 초
+ * @param {number} data.startTime.nano - 나노초
+ * @param {Object} data.endTime - 종료 시간
+ * @param {number} data.endTime.hour - 시
+ * @param {number} data.endTime.minute - 분
+ * @param {number} data.endTime.second - 초
+ * @param {number} data.endTime.nano - 나노초
  * @param {string} data.noiseLevel - 소음 레벨 (NORMAL, QUIET, LOUD 등)
  * @returns {Promise<Object>} 생성된 이벤트 공지
  */
 export const createNotice = async data => {
-  const formatTimeString = time => {
-    if (!time) return null;
-
-    if (typeof time === 'string') {
-      return time;
-    }
-
-    if (typeof time === 'object') {
-      const hour = time.hour ?? time.hours ?? time.HH;
-      const minute = time.minute ?? time.minutes ?? time.MM;
-
-      if (typeof hour === 'number' && typeof minute === 'number') {
-        const paddedHour = String(hour).padStart(2, '0');
-        const paddedMinute = String(minute).padStart(2, '0');
-        return `${paddedHour}:${paddedMinute}`;
-      }
-    }
-
-    return String(time);
-  };
-
-  const payload = {
-    ...data,
-    startTime: formatTimeString(data.startTime),
-    endTime: formatTimeString(data.endTime),
-  };
-
-  console.log('이벤트 등록 요청 payload:', payload);
-
-  return await postRequest('/api/notice', payload);
+  return await postRequest('/api/notice', data);
 };
