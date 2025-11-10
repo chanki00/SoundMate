@@ -14,5 +14,6 @@ public record AlarmListItem(
         String body,
         boolean read,
         LocalDateTime createdAt,
-        LocalDateTime sentAt
+        LocalDateTime sentAt,
+        boolean unread
 ) {}
