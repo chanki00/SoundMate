@@ -4,6 +4,39 @@
  */
 import { getRequest, patchRequest } from './requests';
 
+// 탭 → 서버 typeKey 매핑 (서버는 한글/영문 모두 인식 가능하게 구현돼 있음)
+const TYPE_KEY = {
+  '전체': '전체',
+  '찌르기 알림': '찌르기당함',   // 내가 받은 찌르기 = received
+  '내 찌르기': '찌르기',         // 내가 보낸 찌르기 = sent
+  '내 소리': '자가경고',          // SELF_WARNING
+};
+
+// 서버 AlarmType → 프론트 탭 라벨
+const TYPE_LABEL = (serverType, myRoomId, senderRoomId, receiverRoomId) => {
+  // STING이면 sender/receiver 기준으로 탭 라벨을 정리
+  if (serverType === 'STING') {
+    if (String(senderRoomId) === String(myRoomId)) return '내 찌르기';
+    if (String(receiverRoomId) === String(myRoomId)) return '찌르기 알림';
+    return '알림';
+  }
+  if (serverType === 'SELF_WARNING') return '내 소리';
+  return '알림';
+};
+
+// “몇 분 전” 표시용 간단 포맷터 (필요시 dayjs relativeTime로 대체 가능)
+const timeAgo = (iso) => {
+  try {
+    const d = new Date(iso);
+    const diff = (Date.now() - d.getTime()) / 1000;
+    if (diff < 60) return `${Math.floor(diff)}초 전`;
+    if (diff < 3600) return `${Math.floor(diff / 60)}분 전`;
+    if (diff < 86400) return `${Math.floor(diff / 3600)}시간 전`;
+    return `${Math.floor(diff / 86400)}일 전`;
+  } catch { return '' }
+};
+
+
 /**
  * 알림 단건 읽음 처리
  * @param {number} alarmId - 알림 ID
@@ -48,16 +81,31 @@ export const getUnreadCount = async (myRoomId) => {
  * @param {number} [options.size] - 페이지 크기 (기본값: 20)
  * @returns {Promise<Object>} 알림 목록 (페이지네이션 포함)
  */
-export const getAlarmList = async (type, myRoomId, options = {}) => {
+export const getAlarmList = async (tabLabel, myRoomId, options = {}) => {
   const { lastId, page = 0, size = 20 } = options;
-  const params = {
-    myRoomId,
-    page,
-    size,
-  };
-  if (lastId !== undefined) {
-    params.lastId = lastId;
-  }
-  return await getRequest(`/api/alarms/list/${type}`, { params });
+  const typeKey = TYPE_KEY[tabLabel] ?? '전체';
+  const params = { myRoomId, page, size };
+  if (lastId != null) params.lastId = lastId;
+
+  const res = await getRequest(`/api/alarms/list/${encodeURIComponent(typeKey)}`, { params });
+  const content = Array.isArray(res?.content) ? res.content : [];
+
+  // 정규화
+  const items = content.map(a => ({
+    id: String(a.alarmId),
+    // 프론트 탭 라벨로 다시 치환
+    type: TYPE_LABEL(a.type, myRoomId, a.senderRoomId, a.receiverRoomId),
+    text: a.body || (a.type === 'SELF_WARNING'
+            ? '내 소음 경고가 감지되었습니다.'
+            : '이웃이 찔렀습니다.'),
+    ago: timeAgo(a.createdAt ?? a.sentAt),
+    read: !!a.read,
+    raw: a, // 필요 시 상세 화면에서 활용
+  }));
+
+  const hasNext = res?.last === false;                // Spring Slice
+  const newLastId = items.length ? Number(items[items.length - 1].raw.alarmId) : (lastId ?? null);
+
+  return { items, page: res?.number ?? page, size: res?.size ?? size, hasNext, lastId: newLastId };
 };
 

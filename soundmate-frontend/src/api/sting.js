@@ -6,42 +6,39 @@
 import { getRequest, postRequest } from './requests';
 
 /**
- * 경고 스팅 생성
- * @param {Object} data - 경고 스팅 데이터
- * @param {number} data.victimRoomId - 피해자 방 ID
- * @param {number} data.stingerRoomId - 찌르는 사람 방 ID
- * @param {number} data.avgDb - 평균 데시벨
- * @param {number} data.maxDb - 최대 데시벨
- * @param {string} data.noiseType - 소음 유형
- * @returns {Promise<Object>} 생성된 경고 스팅 정보
+ * 경고 스팅(단건) 생성
+ * @param {Object} data
+ * @param {number} data.victimRoomId
+ * @param {number} data.stingerRoomId
+ * @param {number} data.avgDb
+ * @param {number} data.maxDb
+ * @param {string} data.noiseType
  */
-export const createWarningSting = async data => {
-  return await postRequest('/api/sting/warning', data);
+export const createWarningSting = async (data) => {
+  return await postRequest('/api/noise/warning', data);
 };
 
 /**
- * 여러 소음 근원지 찌르기
- * @param {Array<Object>} stings - 찌르기 데이터 배열
- * @param {number} stings[].victimRoomId - 피해자 방 ID
- * @param {number} stings[].stingerRoomId - 찌르는 사람 방 ID
- * @param {number} stings[].avgDb - 평균 데시벨
- * @param {number} stings[].maxDb - 최대 데시벨
- * @param {string} stings[].noiseType - 소음 유형
- * @returns {Promise<Array<Object>>} 생성된 찌르기 정보 배열
+ * 여러 소음 근원지 한 번에 찌르기
+ * @param {Array<Object>} stings
+ *  - victimRoomId, stingerRoomId, avgDb, maxDb, noiseType
  */
-export const createMultipleStings = async stings => {
-  return await postRequest('/api/sting/sting', stings);
+export const createMultipleStings = async (stings) => {
+  return await postRequest('/api/noise/sting', stings);
 };
 
 /**
  * 소음 근원지 순위 조회
- * @param {Object} params - 조회 파라미터
+ * @param {Object} params
  * @param {number} params.myRoomId - 내 방 ID
- * @param {string} params.from - 시작 시간 (HH:mm 형식)
- * @param {string} params.to - 종료 시간 (HH:mm 형식)
- * @param {number} params.topN - 상위 N개 (기본값: 10)
- * @returns {Promise<Array<Object>>} 소음 근원지 순위 배열
+ * @param {string} params.from - 시작 시간 (HH:mm)
+ * @param {string} params.to - 종료 시간 (HH:mm)
+ * @param {number} [params.topN=10] - 상위 N개
+ * @returns {Promise<Array<{
+ *   rank:number, roomId:number, avgDb:number, maxDb:number,
+ *   chips:Array<{label:string, percent:number}>, note?:string, score?:number
+ * }>>}
  */
-export const getNoiseRanking = async params => {
+export const getNoiseRanking = async (params) => {
   return await getRequest('/api/noise/rank', { params });
 };
