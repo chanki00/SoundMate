@@ -71,8 +71,9 @@ public class ReportController {
      * GET /api/report/weekly/maxdb?roomId=...
      */
     @GetMapping("/weekly/maxdb")
-    public ResponseEntity<WeeklyDailySummary> weeklyMaxDb(@RequestParam Long roomId) {
-        return ResponseEntity.ok(reportService.getWeeklyMaxDbDaily(roomId));
+    public ResponseEntity<WeeklyDailySummary> weeklyMaxDb(@RequestParam Long roomId,
+                                                          @RequestParam(defaultValue = "-1") int weeksAgo) {
+        return ResponseEntity.ok(reportService.getWeeklyMaxDbDaily(roomId, weeksAgo));
     }
 
     /**
@@ -80,8 +81,9 @@ public class ReportController {
      * GET /api/report/weekly/avgdb?roomId=...
      */
     @GetMapping("/weekly/avgdb")
-    public ResponseEntity<WeeklyDailySummary> weeklyAvgDb(@RequestParam Long roomId) {
-        return ResponseEntity.ok(reportService.getWeeklyAvgDbDaily(roomId));
+    public ResponseEntity<WeeklyDailySummary> weeklyAvgDb(@RequestParam Long roomId,
+                                                          @RequestParam(defaultValue = "-1") int weeksAgo) {
+        return ResponseEntity.ok(reportService.getWeeklyAvgDbDaily(roomId, weeksAgo));
     }
 
     /**
@@ -89,8 +91,9 @@ public class ReportController {
      * GET /api/report/weekly/duration?roomId=...
      */
     @GetMapping("/weekly/duration")
-    public ResponseEntity<WeeklyDailySummary> weeklyDuration(@RequestParam Long roomId) {
-        return ResponseEntity.ok(reportService.getWeeklyDurationDaily(roomId));
+    public ResponseEntity<WeeklyDailySummary> weeklyDuration(@RequestParam Long roomId,
+                                                             @RequestParam(defaultValue = "-1") int weeksAgo) {
+        return ResponseEntity.ok(reportService.getWeeklyDurationDaily(roomId, weeksAgo));
     }
 
     /**

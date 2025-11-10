@@ -34,8 +34,8 @@ public class ReportService {
     @Value("${gms.openai.key:}")
     private String gmsKey;
 
-    @Value("${report.weekly.duration-slot-minutes:5}")
-    private long durationSlotMinutes; // minutes represented by one sound sample
+    @Value("${report.weekly.duration-slot-minutes:1}")
+    private double durationSlotMinutes; // minutes represented by one sound sample (supports decimals)
 
     /** 이번 주(월 00:00 ~ 다음주 월 00:00) */
     private LocalDateTime[] weekRangeNow() {
@@ -94,7 +94,14 @@ public class ReportService {
         } else {
             status = WeeklyStatus.Status.SEVERE; reason = "평균≥75dB 또는 최대≥100dB";
         }
-        return WeeklyStatus.builder().status(status).reason(reason).build();
+        return WeeklyStatus.builder()
+                .status(status)
+                .reason(reason)
+                .weeklyMaxDb(d.getWeeklyMaxDb())
+                .weeklyAvgDb(d.getWeeklyAvgDb())
+                .stingCount(d.getStingCount())
+                .stungCount(d.getStungCount())
+                .build();
     }
 
     public WeeklySummaryLine getWeeklySummaryLine(Long roomId) {
@@ -155,22 +162,34 @@ public class ReportService {
     }
 
     public WeeklyDailySummary getWeeklyMaxDbDaily(Long roomId) {
-        var range = weekRangeLastWeek();
+        return getWeeklyMaxDbDaily(roomId, -1);
+    }
+
+    public WeeklyDailySummary getWeeklyMaxDbDaily(Long roomId, int weeksAgo) {
+        var range = weekRangeWithOffset(weeksAgo);
         List<Map<String,Object>> rows = projection.weeklyDailyMaxDb(roomId, range[0], range[1]);
         return buildDailySummary(roomId, rows, LongUnaryOperator.identity());
     }
 
     public WeeklyDailySummary getWeeklyAvgDbDaily(Long roomId) {
-        var range = weekRangeLastWeek();
+        return getWeeklyAvgDbDaily(roomId, -1);
+    }
+
+    public WeeklyDailySummary getWeeklyAvgDbDaily(Long roomId, int weeksAgo) {
+        var range = weekRangeWithOffset(weeksAgo);
         List<Map<String,Object>> rows = projection.weeklyDailyAvgDb(roomId, range[0], range[1]);
         return buildDailySummary(roomId, rows, LongUnaryOperator.identity());
     }
 
     public WeeklyDailySummary getWeeklyDurationDaily(Long roomId) {
-        var range = weekRangeLastWeek();
+        return getWeeklyDurationDaily(roomId, -1);
+    }
+
+    public WeeklyDailySummary getWeeklyDurationDaily(Long roomId, int weeksAgo) {
+        var range = weekRangeWithOffset(weeksAgo);
         List<Map<String,Object>> rows = projection.weeklyDailyDurationCount(roomId, range[0], range[1]);
-        long slotMinutes = durationSlotMinutes <= 0 ? 1 : durationSlotMinutes;
-        LongUnaryOperator toMinutes = value -> value * slotMinutes;
+        double slotMinutes = durationSlotMinutes > 0 ? durationSlotMinutes : 1d;
+        LongUnaryOperator toMinutes = value -> Math.round(value * slotMinutes);
         return buildDailySummary(roomId, rows, toMinutes);
     }
 

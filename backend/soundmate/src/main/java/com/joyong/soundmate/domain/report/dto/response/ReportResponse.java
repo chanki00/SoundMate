@@ -20,6 +20,10 @@ public class ReportResponse {
         public enum Status { GOOD, NORMAL, SEVERE }
         private Status status;
         private String reason;
+        private long weeklyMaxDb;
+        private long weeklyAvgDb;
+        private long stingCount;
+        private long stungCount;
     }
 
     @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
