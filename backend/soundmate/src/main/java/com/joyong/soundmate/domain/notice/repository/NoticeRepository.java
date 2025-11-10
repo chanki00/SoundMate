@@ -9,5 +9,5 @@ public interface NoticeRepository extends JpaRepository<Notice, Long> {
 
     List<Notice> findAllByOrderByStartDateDescStartTimeDesc();
 
-    List<Notice> findAllByRoom_IdOrderByStartDateDescStartTimeDesc(Long roomId);
+    List<Notice> findAllByRoom_IdNotOrderByStartDateDescStartTimeDesc(Long roomId);
 }

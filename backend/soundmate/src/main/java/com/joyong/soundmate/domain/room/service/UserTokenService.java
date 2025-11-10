@@ -2,6 +2,7 @@ package com.joyong.soundmate.domain.room.service;
 
 import com.joyong.soundmate.domain.room.dto.request.DeviceRegisterRequest;
 import com.joyong.soundmate.domain.room.dto.request.RegistrationTokenIssueRequest;
+import com.joyong.soundmate.domain.room.dto.response.DeviceRegisterResponse;
 import com.joyong.soundmate.domain.room.dto.response.RegistrationTokenIssueResponse;
 import com.joyong.soundmate.domain.room.entity.Room;
 import com.joyong.soundmate.domain.room.entity.UserToken;
@@ -32,8 +33,8 @@ public class UserTokenService {
     private static final long REGISTRATION_TTL_SECONDS = 180L;
 
     public RegistrationTokenIssueResponse issueRegistrationToken(RegistrationTokenIssueRequest request) {
-        Room room = roomRepository.findById(request.roomId())
-                .orElseThrow(() -> new EntityNotFoundException("Room not found. id=" + request.roomId()));
+        Room room = roomRepository.findByRoomNumber(request.roomNumber())
+                .orElseThrow(() -> new EntityNotFoundException("Room not found. roomNumber=" + request.roomNumber()));
 
         userTokenRepository.findFirstByRoom_IdAndTokenTypeAndRegistrationConsumedAtIsNull(
                         room.getId(), TokenType.JWT)
@@ -62,13 +63,14 @@ public class UserTokenService {
         return new RegistrationTokenIssueResponse(registrationCode, expiresAt);
     }
 
-    public void registerDevice(DeviceRegisterRequest request) {
+    public DeviceRegisterResponse registerDevice(DeviceRegisterRequest request) {
         UserToken userToken = userTokenRepository.findByRegistrationCodeAndTokenTypeAndRegistrationConsumedAtIsNull(
                         request.registrationCode(), TokenType.JWT)
                 .orElseThrow(() -> new IllegalArgumentException("Registration code not found or already used"));
 
         // 코드가 유효하면 기기 토큰을 저장하고 FIREBASE 타입으로 전환한다.
         userToken.consumeRegistrationToken(request.registrationCode(), request.deviceToken(), clock);
+        return new DeviceRegisterResponse(userToken.getRoom().getRoomNumber());
     }
 
     public void register(Long roomId, TokenType tokenType, String deviceToken) {
