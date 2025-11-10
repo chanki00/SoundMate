@@ -99,8 +99,7 @@ export default function DateTimePickerComponent({
   const formatTime = date => {
     if (!date) return '선택 안 함';
     const hours = String(date.getHours()).padStart(2, '0');
-    const minutes = String(date.getMinutes()).padStart(2, '0');
-    return `${hours}:${minutes}`;
+    return `${hours}:00`;
   };
 
   // TextInput에서 날짜 파싱
@@ -121,7 +120,7 @@ export default function DateTimePickerComponent({
   };
 
   // TextInput에서 시간 파싱
-  const ALLOWED_MINUTES = [0, 10, 20, 30, 40, 50];
+  const ALLOWED_MINUTES = [0];
 
   const closestAllowedMinute = minute => {
     const clamped = Math.max(0, Math.min(59, minute));
@@ -202,7 +201,7 @@ export default function DateTimePickerComponent({
             width: '100%',
             boxSizing: 'border-box',
           },
-          step: 600, // 10분 단위
+          step: 3600, // 60분 단위
           min: '09:00',
           max: '21:00',
         });
