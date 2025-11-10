@@ -1,7 +1,8 @@
 // app/household-register.js
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import React, { useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -25,6 +26,19 @@ export default function HouseholdRegisterScreen() {
   const [showKeypad, setShowKeypad] = useState(true); // 기본적으로 키패드 표시
   const [isLoading, setIsLoading] = useState(false); // 등록 중 로딩 상태
   const [isIssuingCode, setIsIssuingCode] = useState(false); // 등록 코드 발급 중
+  const [issuedRegistrationCode, setIssuedRegistrationCode] = useState(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      setStep(1);
+      setHouseholdNumber('');
+      setCode('');
+      setShowKeypad(true);
+      setIsLoading(false);
+      setIsIssuingCode(false);
+      setIssuedRegistrationCode(null);
+    }, []),
+  );
 
   const handleNumberPress = num => {
     if (step === 1) {
@@ -55,8 +69,11 @@ export default function HouseholdRegisterScreen() {
       // 호수로 등록 코드 발급
       const registrationCode = await issueRegistrationCode(householdNumber.trim());
 
-      // 받은 등록 코드를 자동으로 입력
-      setCode(registrationCode);
+      // 새로 발급된 등록 코드 저장 (사용자 안내용)
+      setIssuedRegistrationCode(registrationCode);
+
+      // 다음 단계로 이동하며 입력값 초기화
+      setCode('');
 
       // 다음 단계로 이동
       setStep(2);
@@ -211,6 +228,7 @@ export default function HouseholdRegisterScreen() {
     if (step === 2) {
       setStep(1);
       setCode('');
+      setIssuedRegistrationCode(null);
       setShowKeypad(true); // 이전 단계로 이동 시 키패드 표시
     }
     // 첫 번째 단계에서는 뒤로가기 불가 (처음 실행 화면이므로)
@@ -261,6 +279,12 @@ export default function HouseholdRegisterScreen() {
                   ))}
                 </View>
               </Pressable>
+          {issuedRegistrationCode && (
+            <View style={styles.codeNotice}>
+              <Text style={styles.codeNoticeLabel}>발급된 인증 코드</Text>
+              <Text style={styles.codeNoticeValue}>{issuedRegistrationCode}</Text>
+            </View>
+          )}
             </>
           )}
         </View>
@@ -428,6 +452,21 @@ const styles = StyleSheet.create({
   codeDotFilled: {
     backgroundColor: '#242424',
     borderColor: '#242424',
+  },
+  codeNotice: {
+    marginTop: 16,
+    alignItems: 'center',
+    gap: 4,
+  },
+  codeNoticeLabel: {
+    fontSize: 14,
+    color: '#6F6F6F',
+  },
+  codeNoticeValue: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#F77735',
+    letterSpacing: 2,
   },
   keypadContainer: {
     marginTop: 32,

@@ -7,22 +7,20 @@ import axiosInstance from './axiosInstance';
 
 /**
  * 등록 코드 발급 API 호출
- * @param {number|string} roomId - 호수 (roomId)
+ * @param {number|string} roomNumber - 호수 (room_number)
  * @returns {Promise<string>} 8자리 등록 코드
  */
-export async function issueRegistrationCode(roomId) {
+export async function issueRegistrationCode(roomNumber) {
   try {
-    console.log('등록 코드 발급 시작:', { roomId });
+    const normalizedRoomNumber = String(roomNumber ?? '').trim();
+    console.log('등록 코드 발급 시작:', { room_number: normalizedRoomNumber });
 
-    // roomId를 숫자로 변환
-    const roomIdNumber = typeof roomId === 'string' ? parseInt(roomId, 10) : roomId;
-
-    if (isNaN(roomIdNumber)) {
+    if (!normalizedRoomNumber || !/^\d+$/.test(normalizedRoomNumber)) {
       throw new Error('유효하지 않은 호수입니다.');
     }
 
     // API 호출
-    const requestData = { roomId: roomIdNumber };
+    const requestData = { room_number: normalizedRoomNumber };
     console.log('등록 코드 발급 요청 데이터:', requestData);
 
     const response = await axiosInstance.post('/api/room/user-token/issue', requestData);
