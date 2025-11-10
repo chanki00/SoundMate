@@ -34,7 +34,7 @@ const COLORS = {
 };
 
 // ⛳️ 실제 컨텍스트로 교체
-const MY_ROOM_ID = 2;
+const MY_ROOM_ID = 1;
 
 function toHHmm(date) {
   const hh = String(date.getHours()).padStart(2, '0');

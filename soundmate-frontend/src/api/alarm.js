@@ -6,12 +6,11 @@ import { getRequest, patchRequest } from './requests';
 
 // 탭 → 서버 typeKey 매핑 (서버는 한글/영문 모두 인식 가능하게 구현돼 있음)
 const TYPE_KEY = {
-  '전체': '전체',
-  '찌르기 알림': '찌르기당함',   // 내가 받은 찌르기 = received
-  '내 찌르기': '찌르기',         // 내가 보낸 찌르기 = sent
-  '내 소리': '자가경고',          // SELF_WARNING
+  '전체': 'all',
+  '찌르기 알림': 'received',   // 내가 받은 찌르기
+  '내 찌르기': 'sent',         // 내가 보낸 찌르기
+  '내 소리': 'self_warning',   // SELF_WARNING
 };
-
 // 서버 AlarmType → 프론트 탭 라벨
 const TYPE_LABEL = (serverType, myRoomId, senderRoomId, receiverRoomId) => {
   // STING이면 sender/receiver 기준으로 탭 라벨을 정리
@@ -83,7 +82,7 @@ export const getUnreadCount = async (myRoomId) => {
  */
 export const getAlarmList = async (tabLabel, myRoomId, options = {}) => {
   const { lastId, page = 0, size = 20 } = options;
-  const typeKey = TYPE_KEY[tabLabel] ?? '전체';
+  const typeKey = TYPE_KEY[tabLabel] ?? 'all';
   const params = { myRoomId, page, size };
   if (lastId != null) params.lastId = lastId;
 
@@ -91,21 +90,39 @@ export const getAlarmList = async (tabLabel, myRoomId, options = {}) => {
   const content = Array.isArray(res?.content) ? res.content : [];
 
   // 정규화
-  const items = content.map(a => ({
-    id: String(a.alarmId),
-    // 프론트 탭 라벨로 다시 치환
-    type: TYPE_LABEL(a.type, myRoomId, a.senderRoomId, a.receiverRoomId),
-    text: a.body || (a.type === 'SELF_WARNING'
-            ? '내 소음 경고가 감지되었습니다.'
-            : '이웃이 찔렀습니다.'),
-    ago: timeAgo(a.createdAt ?? a.sentAt),
-    read: !!a.read,
-    raw: a, // 필요 시 상세 화면에서 활용
-  }));
+  const items = content.map(a => {
+   const isReceived = String(a.receiverRoomId) === String(myRoomId);
+   const isSentByMe = String(a.senderRoomId) === String(myRoomId);
+   // ✅ “안읽음”은 내가 받은 알림 + 읽힘표시가 아직 false 인 것만
+   const unreadByPolicy =
+     isReceived
+     && !a.read
+     && (
+       a.type === 'SELF_WARNING'
+       || (a.type === 'STING' && !isSentByMe) // 찌르기 당함
+     );
 
+   return {
+     id: String(a.alarmId),
+     // 프론트 탭 라벨로 다시 치환
+     type: TYPE_LABEL(a.type, myRoomId, a.senderRoomId, a.receiverRoomId),
+     text: a.body || (a.type === 'SELF_WARNING'
+             ? '내 소음 경고가 감지되었습니다.'
+             : '이웃이 찔렀습니다.'),
+     ago: timeAgo(a.createdAt ?? a.sentAt),
+     // DB 원본 read 값 (참고용)
+     read: !!a.read,
+     // 🔸 배지/집계는 이 값만 사용하세요
+     unread: unreadByPolicy,
+     raw: a, // 필요 시 상세 화면에서 활용
+   };
+ });
+ const unreadCount = items.reduce((acc, it) => acc + (it.unread ? 1 : 0), 0);
+ 
   const hasNext = res?.last === false;                // Spring Slice
   const newLastId = items.length ? Number(items[items.length - 1].raw.alarmId) : (lastId ?? null);
 
-  return { items, page: res?.number ?? page, size: res?.size ?? size, hasNext, lastId: newLastId };
+  return { items, page: res?.number ?? page, size: res?.size ?? size, hasNext, lastId: newLastId, unreadCount};
 };
+
 
