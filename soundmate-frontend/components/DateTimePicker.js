@@ -222,15 +222,13 @@ export default function DateTimePickerComponent({
   };
 
   // 휠 피커 버튼 (시간)
-  const renderTimePickerButton = (value, onPress, placeholder) => {
-    return (
-      <TouchableOpacity style={styles.textInput} onPress={onPress} activeOpacity={0.7}>
-        <Text style={[styles.buttonText, !value && styles.buttonTextPlaceholder]}>
-          {value ? formatTime(value) : placeholder || 'HH:MM'}
-        </Text>
-      </TouchableOpacity>
-    );
-  };
+  const renderTimePickerButton = (value, onPress, placeholder) => (
+    <TouchableOpacity style={styles.textInput} onPress={onPress} activeOpacity={0.7}>
+      <Text style={[styles.buttonText, !value && styles.buttonTextPlaceholder]}>
+        {value ? formatTime(value) : placeholder || 'HH:00'}
+      </Text>
+    </TouchableOpacity>
+  );
 
   // 날짜 휠 피커 컴포넌트
   const DateWheelPicker = ({ visible, onClose, value, onChange, title }) => {
@@ -383,7 +381,6 @@ export default function DateTimePickerComponent({
 
   // 시간 휠 피커 컴포넌트
   const TimeWheelPicker = ({ visible, onClose, value, onChange, title }) => {
-    // 24시간 형식을 12시간 형식으로 변환
     const get12HourFormat = hour24 => {
       if (hour24 === 0) return { hour12: 12, isPM: false };
       if (hour24 < 12) return { hour12: hour24, isPM: false };
@@ -394,28 +391,20 @@ export default function DateTimePickerComponent({
     const initialTime = value ? get12HourFormat(value.getHours()) : { hour12: 12, isPM: false };
 
     const [selectedHour12, setSelectedHour12] = useState(initialTime.hour12);
-    const getAlignedMinute = initialValue =>
-      value ? closestAllowedMinute(value.getMinutes()) : closestAllowedMinute(initialValue);
-
-    const [selectedMinute, setSelectedMinute] = useState(getAlignedMinute(0));
     const [selectedAmPm, setSelectedAmPm] = useState(initialTime.isPM ? 'PM' : 'AM');
 
     const hours12 = Array.from({ length: 12 }, (_, i) => i + 1);
-    const minutes = ALLOWED_MINUTES;
     const amPmOptions = ['AM', 'PM'];
 
-    // value가 변경될 때 초기값 업데이트
     useEffect(() => {
       if (visible && value) {
         const time12 = get12HourFormat(value.getHours());
         setSelectedHour12(time12.hour12);
-        setSelectedMinute(closestAllowedMinute(value.getMinutes()));
         setSelectedAmPm(time12.isPM ? 'PM' : 'AM');
       }
     }, [visible, value]);
 
     const handleConfirm = () => {
-      // 12시간 형식을 24시간 형식으로 변환
       let hour24 = selectedHour12;
       if (selectedAmPm === 'PM' && selectedHour12 !== 12) {
         hour24 = selectedHour12 + 12;
@@ -425,7 +414,7 @@ export default function DateTimePickerComponent({
 
       const date = new Date();
       date.setHours(hour24);
-      date.setMinutes(selectedMinute);
+      date.setMinutes(0);
       date.setSeconds(0);
       date.setMilliseconds(0);
       onChange(date);
@@ -450,70 +439,6 @@ export default function DateTimePickerComponent({
               </View>
             </View>
             <View style={styles.wheelContainer}>
-              {/* 시 (1~12) */}
-              <View style={styles.wheelColumn}>
-                <Text style={styles.wheelLabel}>시</Text>
-                <ScrollView
-                  style={styles.wheelScrollView}
-                  contentContainerStyle={styles.wheelContent}
-                  showsVerticalScrollIndicator={false}
-                  snapToInterval={ITEM_HEIGHT}
-                  decelerationRate="fast"
-                >
-                  {hours12.map(hour => (
-                    <TouchableOpacity
-                      key={hour}
-                      style={[
-                        styles.wheelItem,
-                        selectedHour12 === hour && styles.wheelItemSelected,
-                      ]}
-                      onPress={() => setSelectedHour12(hour)}
-                    >
-                      <Text
-                        style={[
-                          styles.wheelItemText,
-                          selectedHour12 === hour && styles.wheelItemTextSelected,
-                        ]}
-                      >
-                        {String(hour).padStart(2, '0')}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
-              </View>
-
-              {/* 분 */}
-              <View style={styles.wheelColumn}>
-                <Text style={styles.wheelLabel}>분</Text>
-                <ScrollView
-                  style={styles.wheelScrollView}
-                  contentContainerStyle={styles.wheelContent}
-                  showsVerticalScrollIndicator={false}
-                  snapToInterval={ITEM_HEIGHT}
-                  decelerationRate="fast"
-                >
-                  {minutes.map(minute => (
-                    <TouchableOpacity
-                      key={minute}
-                      style={[
-                        styles.wheelItem,
-                        selectedMinute === minute && styles.wheelItemSelected,
-                      ]}
-                      onPress={() => setSelectedMinute(minute)}
-                    >
-                      <Text
-                        style={[
-                          styles.wheelItemText,
-                          selectedMinute === minute && styles.wheelItemTextSelected,
-                        ]}
-                      >
-                        {String(minute).padStart(2, '0')}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
-              </View>
-
               {/* 오전/오후 */}
               <View style={styles.wheelColumn}>
                 <Text style={styles.wheelLabel}>오전/오후</Text>
@@ -537,6 +462,38 @@ export default function DateTimePickerComponent({
                         ]}
                       >
                         {amPm}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              </View>
+
+              {/* 시간 */}
+              <View style={styles.wheelColumn}>
+                <Text style={styles.wheelLabel}>시간</Text>
+                <ScrollView
+                  style={styles.wheelScrollView}
+                  contentContainerStyle={styles.wheelContent}
+                  showsVerticalScrollIndicator={false}
+                  snapToInterval={ITEM_HEIGHT}
+                  decelerationRate="fast"
+                >
+                  {hours12.map(hour => (
+                    <TouchableOpacity
+                      key={hour}
+                      style={[
+                        styles.wheelItem,
+                        selectedHour12 === hour && styles.wheelItemSelected,
+                      ]}
+                      onPress={() => setSelectedHour12(hour)}
+                    >
+                      <Text
+                        style={[
+                          styles.wheelItemText,
+                          selectedHour12 === hour && styles.wheelItemTextSelected,
+                        ]}
+                      >
+                        {String(hour).padStart(2, '0')}
                       </Text>
                     </TouchableOpacity>
                   ))}
