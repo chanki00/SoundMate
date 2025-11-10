@@ -1,18 +1,21 @@
 // app/(tabs)/sting.js
-import React, { useState } from 'react';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
-  View,
-  StyleSheet,
-  Pressable,
+  ActivityIndicator,
   LayoutAnimation,
   Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
   UIManager,
+  View,
 } from 'react-native';
-import { Text } from '../../components/Themed';
+import ListCard from '../../components/ListCard';
 import NavBar from '../../components/NavBar';
 import PageHeader from '../../components/PageHeader';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import ListCard from '../../components/ListCard';
+import { Text } from '../../components/Themed';
+import { getNoiseRanking } from '../../src/api/sting'; // <-- 경로 확인
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -28,41 +31,73 @@ const COLORS = {
   bg: '#FFFDFB',
 };
 
-const DATA = [
-  {
-    id: 'row-1',
-    time: '16:38',
-    avg: 63,
-    max: 88,
-    preds: [
-      { label: '가구 이동', prob: 95 },
-      { label: '골프 퍼팅', prob: 3 },
-      { label: '드럼 세탁기', prob: 2 },
-    ],
-  },
-  {
-    id: 'row-2',
-    time: '16:12',
-    avg: 67,
-    max: 92,
-    preds: [
-      { label: '맨발 보행', prob: 72 },
-      { label: '의자 끌림', prob: 18 },
-      { label: '문 닫힘', prob: 10 },
-    ],
-  },
-];
+// ⛳️ 실제 컨텍스트에서 가져오도록 교체하세요.
+const MY_ROOM_ID = 2;
+
+function toHHmm(date) {
+  const hh = String(date.getHours()).padStart(2, '0');
+  const mm = String(date.getMinutes()).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
 
 export default function StingScreen() {
-  // ✅ 여러 개 동시에 펼칠 수 있도록 Set으로 관리
   const [openSet, setOpenSet] = useState(new Set());
+  const [rows, setRows] = useState([]);
+  const [fromText, setFromText] = useState('');
+  const [toText, setToText] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [err, setErr] = useState('');
+
+  const computeWindow = useCallback(() => {
+    const now = new Date();
+    const oneHourAgo = new Date(now.getTime() - 60 * 60 * 1000);
+    return { from: toHHmm(oneHourAgo), to: toHHmm(now) };
+  }, []);
+
+  const fetchRanking = useCallback(async () => {
+    setLoading(true);
+    setErr('');
+    try {
+      const { from, to } = computeWindow();
+      setFromText(from);
+      setToText(to);
+
+      const resp = await getNoiseRanking({
+        myRoomId: MY_ROOM_ID,
+        from,
+        to,
+        topN: 10,
+      });
+
+      // API 응답 → 화면 데이터로 매핑
+      const mapped = (resp || []).map((it) => ({
+        id: `rank-${it.rank}-${it.roomId}`,
+        rank: it.rank,
+        avg: it.avgDb,
+        max: it.maxDb,
+        preds: (it.chips || []).map((c) => ({ label: c.label, prob: c.percent })),
+        note: it.note,
+        roomId: it.roomId,
+      }));
+
+      setRows(mapped);
+    } catch (e) {
+      setErr(e?.message || '순위 조회 중 오류가 발생했어요.');
+    } finally {
+      setLoading(false);
+    }
+  }, [computeWindow]);
+
+  useEffect(() => {
+    fetchRanking();
+  }, [fetchRanking]);
 
   const toggleTypeBox = (id) => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setOpenSet((prev) => {
       const next = new Set(prev);
-      if (next.has(id)) next.delete(id);  // 누르면 닫힘
-      else next.add(id);                  // 누르면 열림 (다른 열린 카드들 유지)
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
       return next;
     });
   };
@@ -92,12 +127,28 @@ export default function StingScreen() {
           style={{ marginRight: 8 }}
         />
         <Text style={styles.timeLabel}>기준 시각</Text>
-        <Text style={styles.timeText}>&nbsp;15:00 ~ 16:00</Text>
+        <Text style={styles.timeText}>&nbsp;{fromText} ~ {toText}</Text>
+
+        <Pressable onPress={fetchRanking} style={styles.refreshBtn} hitSlop={8}>
+          <MaterialCommunityIcons name="refresh" size={20} color={COLORS.sub} />
+        </Pressable>
       </View>
 
+      {/* 로딩/에러 */}
+      {loading && (
+        <View style={{ paddingTop: 12 }}>
+          <ActivityIndicator />
+        </View>
+      )}
+      {!!err && (
+        <View style={{ paddingTop: 12 }}>
+          <Text style={{ color: 'crimson' }}>{err}</Text>
+        </View>
+      )}
+
       {/* 본문 */}
-      <View style={styles.body}>
-        {DATA.map((row) => {
+      <ScrollView contentContainerStyle={styles.body}>
+        {rows.map((row) => {
           const isOpen = openSet.has(row.id);
           return (
             <ListCard
@@ -108,13 +159,13 @@ export default function StingScreen() {
               style={styles.cardWrap}
             >
               <View style={styles.cardTop}>
-                {/* 좌측: 시간/평균/최대 + (조건부) 예측칩 */}
+                {/* 좌측: 순위/평균/최대 + (펼치면) 예측칩 */}
                 <View style={{ flex: 1 }}>
                   <View style={styles.inline}>
                     <View style={[styles.filledPill, { marginRight: 8 }]}>
-                      <Text style={styles.filledPillText}>시간</Text>
+                      <Text style={styles.filledPillText}>순위</Text>
                     </View>
-                    <Text style={styles.mainNum}>{row.time}</Text>
+                    <Text style={styles.mainNum}>{row.rank}</Text>
 
                     <View style={[styles.filledPill, { marginLeft: 18, marginRight: 8 }]}>
                       <Text style={styles.filledPillText}>평균</Text>
@@ -140,6 +191,12 @@ export default function StingScreen() {
                       ))}
                     </View>
                   )}
+
+                  {isOpen && !!row.note && (
+                    <View style={{ marginTop: 10 }}>
+                      <Text style={{ color: COLORS.sub, fontSize: 14 }}>{row.note}</Text>
+                    </View>
+                  )}
                 </View>
 
                 {/* 우측: 소음 종류 확인 (항상 상단 고정) */}
@@ -159,7 +216,13 @@ export default function StingScreen() {
             </ListCard>
           );
         })}
-      </View>
+
+        {!loading && rows.length === 0 && !err && (
+          <View style={{ paddingTop: 20 }}>
+            <Text style={{ color: COLORS.sub }}>표시할 순위가 없습니다.</Text>
+          </View>
+        )}
+      </ScrollView>
     </View>
   );
 }
@@ -186,12 +249,17 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: '700',
   },
+  refreshBtn: {
+    marginLeft: 8,
+    padding: 6,
+    borderRadius: 8,
+  },
 
   body: {
-    flex: 1,
     alignItems: 'center',
     paddingHorizontal: 20,
     paddingTop: 6,
+    paddingBottom: 16,
   },
 
   cardWrap: {
@@ -201,7 +269,6 @@ const styles = StyleSheet.create({
     marginVertical: 8,
   },
 
-  // 버튼 위치 고정(상단 정렬)
   cardTop: {
     flexDirection: 'row',
     alignItems: 'flex-start',
