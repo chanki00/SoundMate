@@ -91,9 +91,19 @@ public interface ReportProjection extends Repository<SoundData, Long> {
 
     // 주간 시계열 비교(DAY)
     @Query(value = """
-        WITH my_apt AS (
+        WITH params AS (
+          SELECT CAST(:from AS timestamp) AS from_ts,
+                 CAST(:to   AS timestamp) AS to_ts
+        ),
+        my_apt AS (
           SELECT r.apt_id AS apt_id
             FROM room r WHERE r.room_id = :roomId LIMIT 1
+        ),
+        days AS (
+          SELECT generate_series(date_trunc('day', p.from_ts),
+                                 date_trunc('day', p.to_ts) - interval '1 day',
+                                 interval '1 day') AS bucket
+            FROM params p
         ),
         hd AS (
           SELECT date_trunc('day', sd.start_time) AS bucket,
@@ -101,8 +111,8 @@ public interface ReportProjection extends Repository<SoundData, Long> {
                  MAX(sd.max_dB)        AS max_db
             FROM sound_data sd
            WHERE sd.room_id = :roomId
-             AND sd.start_time >= :from
-             AND sd.start_time <  :to
+             AND sd.start_time >= (SELECT from_ts FROM params)
+             AND sd.start_time <  (SELECT to_ts   FROM params)
            GROUP BY 1
         ),
         bd AS (
@@ -112,15 +122,16 @@ public interface ReportProjection extends Repository<SoundData, Long> {
             FROM sound_data sd
             JOIN room r ON r.room_id = sd.room_id
             JOIN my_apt a ON a.apt_id = r.apt_id
-           WHERE sd.start_time >= :from
-             AND sd.start_time <  :to
+           WHERE sd.start_time >= (SELECT from_ts FROM params)
+             AND sd.start_time <  (SELECT to_ts   FROM params)
            GROUP BY 1
         )
-        SELECT to_char(COALESCE(hd.bucket, bd.bucket),'YYYY-MM-DD') AS bucket,
+        SELECT to_char(d.bucket,'YYYY-MM-DD') AS bucket,
                hd.avg_db AS hd_avg, hd.max_db AS hd_max,
                bd.avg_db AS bd_avg, bd.max_db AS bd_max
-          FROM hd
-          FULL OUTER JOIN bd ON hd.bucket = bd.bucket
+          FROM days d
+          LEFT JOIN hd ON d.bucket = hd.bucket
+          LEFT JOIN bd ON d.bucket = bd.bucket
          ORDER BY bucket
         """, nativeQuery = true)
     List<Map<String,Object>> dailyCompare(@Param("roomId") Long roomId,
