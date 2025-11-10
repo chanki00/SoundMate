@@ -7,7 +7,6 @@ import ListCard from '../../components/ListCard';
 import NavBar from '../../components/NavBar';
 import PageHeader from '../../components/PageHeader';
 import { Text } from '../../components/Themed';
-import ToggleButton from '../../components/ToggleButton';
 import { getNotices } from '../../src/api/notice';
 
 const levelMap = {
@@ -19,7 +18,6 @@ const levelMap = {
 };
 
 export default function NoticeScreen() {
-  const [sortOrder, setSortOrder] = useState('latest'); // 'latest' 또는 'distance'
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -81,15 +79,10 @@ export default function NoticeScreen() {
 
   // 정렬된 이벤트 목록
   const sortedEvents = [...events].sort((a, b) => {
-    if (sortOrder === 'latest') {
-      // 최신순 정렬 (시작 일시 기준)
-      return getStartTimestamp(b) - getStartTimestamp(a);
-    } else {
-      // 거리순 정렬 (실제로는 거리 계산 필요)
-      const idA = (a.noticeId ?? a.id ?? '').toString();
-      const idB = (b.noticeId ?? b.id ?? '').toString();
-      return idA.localeCompare(idB);
-    }
+    // 거리순 정렬 (실제로는 거리 계산 필요)
+    const idA = (a.noticeId ?? a.id ?? '').toString();
+    const idB = (b.noticeId ?? b.id ?? '').toString();
+    return idA.localeCompare(idB);
   });
 
   const hasEvents = !loading && sortedEvents.length > 0;
@@ -110,26 +103,6 @@ export default function NoticeScreen() {
           />
         }
       />
-
-      {/* 정렬 버튼 */}
-      {hasEvents && (
-        <View style={styles.sortContainer}>
-          <ToggleButton
-            options={[
-              { label: '날짜 순', value: 'latest' },
-              { label: '거리 순', value: 'distance' },
-            ]}
-            value={sortOrder}
-            onValueChange={setSortOrder}
-            activeColor="#FFFFFF"
-            inactiveColor="#FFFFFF"
-            containerColor="#EBEAE9"
-            fullWidth={false}
-            size="sm"
-            style={styles.toggleButton}
-          />
-        </View>
-      )}
 
       {/* 메인 콘텐츠 */}
       {loading ? (
@@ -156,8 +129,7 @@ export default function NoticeScreen() {
           renderItem={({ item }) => {
             const levelKey = (item.noiseLevel || '').toUpperCase();
             const levelInfo = levelMap[levelKey] || levelMap.DEFAULT;
-            const displayUnit =
-              item.roomLabel ?? (item.roomId ? `${item.roomId}호` : '전체 공지');
+            const displayUnit = item.roomLabel ?? (item.roomId ? `${item.roomId}호` : '전체 공지');
             const displayDate = formatDateRange(item.startDate, item.endDate);
             const displayTime = formatTimeRange(item.startTime, item.endTime);
             return (
@@ -206,15 +178,12 @@ export default function NoticeScreen() {
             style={styles.emptyIcon}
           />
           <Text style={styles.emptyText}>등록된 소음 이벤트가 없습니다.</Text>
-          
+
           {/* 플로팅 액션 버튼 - 빈 상태일 때만 표시 */}
           <View style={styles.fabContainer}>
             <Pressable
               onPress={() => router.push('/register')}
-              style={({ pressed }) => [
-                styles.fabButton,
-                pressed && styles.fabButtonPressed,
-              ]}
+              style={({ pressed }) => [styles.fabButton, pressed && styles.fabButtonPressed]}
             >
               <View style={styles.fabButtonContent}>
                 <MaterialCommunityIcons name="plus" size={18} color="#FFFFFF" />
@@ -230,10 +199,7 @@ export default function NoticeScreen() {
         <View style={styles.fabContainer}>
           <Pressable
             onPress={() => router.push('/register')}
-            style={({ pressed }) => [
-              styles.fabButton,
-              pressed && styles.fabButtonPressed,
-            ]}
+            style={({ pressed }) => [styles.fabButton, pressed && styles.fabButtonPressed]}
           >
             <View style={styles.fabButtonContent}>
               <MaterialCommunityIcons name="plus" size={18} color="#FFFFFF" />
@@ -289,9 +255,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#F0F0F0',
     alignItems: 'flex-start',
-  },
-  toggleButton: {
-    alignSelf: 'flex-start',
   },
   listContainer: {
     paddingHorizontal: 20,
@@ -400,6 +363,11 @@ const styles = StyleSheet.create({
   fabText: {
     fontSize: 14,
     color: '#FFFFFF',
+    fontWeight: '600',
+  },
+  sortLabel: {
+    fontSize: 14,
+    color: '#6B6B6B',
     fontWeight: '600',
   },
 });
