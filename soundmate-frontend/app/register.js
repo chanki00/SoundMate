@@ -83,7 +83,7 @@ export default function RegisterScreen() {
     const noiseLevelMap = {
       normal: 'NORMAL',
       high: 'HIGH',
-      very_high: 'VERY_HIGH',
+      very_high: 'VERYHIGH',
     };
     return noiseLevelMap[level] || 'NORMAL';
   };
