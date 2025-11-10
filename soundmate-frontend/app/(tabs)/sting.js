@@ -3,7 +3,6 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   LayoutAnimation,
   Platform,
   Pressable,
@@ -12,11 +11,13 @@ import {
   UIManager,
   View,
 } from 'react-native';
+import { router } from 'expo-router';
 import ListCard from '../../components/ListCard';
 import NavBar from '../../components/NavBar';
 import PageHeader from '../../components/PageHeader';
 import { Text } from '../../components/Themed';
-import { createMultipleStings, getNoiseRanking } from '../../src/api/sting'; // ✅ 추가 import
+import { createMultipleStings, getNoiseRanking } from '../../src/api/sting';
+import PopUp from '../../components/PopUp'; // ✅ 공용 모달
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -41,6 +42,15 @@ function toHHmm(date) {
   return `${hh}:${mm}`;
 }
 
+// 모달 타임 라벨 예: "Nov.10.2025 1:16 PM"
+function toTimeLabel(date = new Date()) {
+  const m = date.toLocaleString('en-US', { month: 'short' });
+  const d = String(date.getDate());
+  const y = date.getFullYear();
+  const t = date.toLocaleString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+  return `${m}.${d}.${y} ${t}`;
+}
+
 export default function StingScreen() {
   const [openSet, setOpenSet] = useState(new Set());
   const [rows, setRows] = useState([]);
@@ -52,6 +62,12 @@ export default function StingScreen() {
   // ✅ 항상 보이는 선택 상태
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [sending, setSending] = useState(false);
+
+  // ✅ 모달 상태
+  const [popupVisible, setPopupVisible] = useState(false);
+  const [popupTitle, setPopupTitle] = useState('찌르기 완료');
+  const [popupMsg, setPopupMsg] = useState('');
+  const [popupTime, setPopupTime] = useState(toTimeLabel());
 
   const computeWindow = useCallback(() => {
     const now = new Date();
@@ -148,10 +164,20 @@ export default function StingScreen() {
     try {
       setSending(true);
       await createMultipleStings(payload);
-      Alert.alert('완료', `${selectedRows.length}개 방에 찌르기를 보냈습니다.`);
-      setSelectedIds(new Set());
+
+      // ✅ 모달 내용 구성 (전송 대상 요약)
+      setPopupTitle('찌르기 완료');
+      setPopupMsg(`${selectedRows.length}개 방에 알림을 보냈어요.`);
+      setPopupTime(toTimeLabel(new Date()));
+      setPopupVisible(true);
+
+      setSelectedIds(new Set()); // 선택 해제
     } catch (e) {
-      Alert.alert('오류', e?.message || '찌르기 전송 중 문제가 발생했어요.');
+      // ❗에러도 모달로 보여주기
+      setPopupTitle('전송 실패');
+      setPopupMsg(e?.message || '찌르기 전송 중 문제가 발생했어요.');
+      setPopupTime(toTimeLabel(new Date()));
+      setPopupVisible(true);
     } finally {
       setSending(false);
     }
@@ -216,6 +242,7 @@ export default function StingScreen() {
         {rows.map((row) => {
           const isOpen = openSet.has(row.id);
           const isSelected = selectedIds.has(row.id);
+          const hasChips = Array.isArray(row.preds) && row.preds.length > 0;
 
           return (
             <ListCard
@@ -251,22 +278,28 @@ export default function StingScreen() {
 
                     <View style={[styles.filledPill, { marginLeft: 18, marginRight: 8 }]}>
                       <Text style={styles.filledPillText}>최대</Text>
-                      </View>
+                    </View>
                     <Text style={styles.mainNum}>{row.max}</Text>
                     <Text style={styles.mainUnit}>dB</Text>
                   </View>
 
-                  {/* 펼치면 칩/노트 */}
+                  {/* 펼치면 칩/노트 (없으면 안내 문구) */}
                   {isOpen && (
-                    <View style={[styles.inline, { marginTop: 10, flexWrap: 'wrap' }]}>
-                      {row.preds.map((p, i) => (
-                        <View key={i} style={[styles.outlinedChip, i > 0 && { marginLeft: 8 }]}>
-                          <Text style={styles.outlinedChipText}>
-                            {p.label} {p.prob}%
-                          </Text>
-                        </View>
-                      ))}
-                    </View>
+                    hasChips ? (
+                      <View style={[styles.inline, { marginTop: 10, flexWrap: 'wrap' }]}>
+                        {row.preds.map((p, i) => (
+                          <View key={i} style={[styles.outlinedChip, i > 0 && { marginLeft: 8 }]}>
+                            <Text style={styles.outlinedChipText}>
+                              {p.label} {p.prob}%
+                            </Text>
+                          </View>
+                        ))}
+                      </View>
+                    ) : (
+                      <View style={{ marginTop: 10 }}>
+                        <Text style={{ color: COLORS.sub, fontSize: 14 }}>소음 정보 없음</Text>
+                      </View>
+                    )
                   )}
                   {isOpen && !!row.note && (
                     <View style={{ marginTop: 10 }}>
@@ -277,11 +310,14 @@ export default function StingScreen() {
 
                 {/* 우측: 소음 종류 확인 (카드 접기/펼치기) */}
                 <Pressable
-                  style={styles.typeBtn}
-                  onPress={() => toggleTypeBox(row.id)}
+                  style={[styles.typeBtn, !hasChips && { opacity: 0.6 }]}
+                  onPress={() => hasChips && toggleTypeBox(row.id)}
+                  disabled={!hasChips}
                   hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel={hasChips ? '소음 종류 확인' : '소음 정보 없음'}
                 >
-                  <Text style={styles.typeBtnText}>소음 종류 확인</Text>
+                  <Text style={styles.typeBtnText}>{hasChips ? '소음 종류 확인' : '소음 정보 없음'}</Text>
                   <MaterialCommunityIcons
                     name={isOpen ? 'chevron-up' : 'chevron-down'}
                     size={22}
@@ -314,13 +350,28 @@ export default function StingScreen() {
               <ActivityIndicator />
             ) : (
               <>
-                <MaterialCommunityIcons name="send" size={18} color="#FFFFFF" />
+                <MaterialCommunityIcons name="send" size={24} color="#FFFFFF" />
                 <Text style={styles.sendBtnText}>한 번에 찌르기</Text>
               </>
             )}
           </Pressable>
         </View>
       )}
+
+      {/* ✅ 성공/에러 공용 모달 */}
+      <PopUp
+        visible={popupVisible}
+        onClose={() => setPopupVisible(false)}
+        onConfirm={() => {
+          setPopupVisible(false);
+          router.push('/home'); // ← 이동 경로 원하는 곳으로 변경 가능
+        }}
+        timeLabel={popupTime}
+        title={popupTitle}
+        message={popupMsg}
+        confirmText="확인"
+        cancelText="닫기"
+      />
     </View>
   );
 }
@@ -362,7 +413,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 20,
     paddingTop: 6,
-    paddingBottom: 80, // 하단 바 공간
+    paddingBottom: 120, // ✅ 하단 바 커진 만큼 공간 확보
   },
 
   cardWrap: {
@@ -416,28 +467,35 @@ const styles = StyleSheet.create({
   },
   typeBtnText: { fontSize: 14, color: COLORS.text, marginRight: 6 },
 
-  // ✅ 하단 액션바
+  // ✅ 하단 액션바 (크기 키운 버전)
   bottomBar: {
     position: 'absolute',
     left: 0, right: 0, bottom: 0,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: 20,
+    paddingVertical: 18,
+    minHeight: 88,
     backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
     borderTopColor: COLORS.border,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    shadowColor: '#000',
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: -2 },
+    elevation: 6,
   },
-  bottomBarText: { fontSize: 16, color: COLORS.text, fontWeight: '700' },
+  bottomBarText: { fontSize: 18, color: COLORS.text, fontWeight: '800' },
   sendBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
     backgroundColor: COLORS.primary,
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    borderRadius: 16,
+    paddingHorizontal: 22,
+    paddingVertical: 14,
+    minHeight: 52,
   },
-  sendBtnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
+  sendBtnText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
 });
