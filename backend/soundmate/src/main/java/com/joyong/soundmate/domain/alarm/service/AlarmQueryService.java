@@ -56,7 +56,14 @@ public class AlarmQueryService {
     private AlarmListItem toItemForPerspective(Alarm a, Long myRoomId) {
         Long sId = a.getSender() != null ? a.getSender().getId() : null;
         Long rId = a.getReceiver() != null ? a.getReceiver().getId() : null;
+        boolean isMine = Objects.equals(a.getSender().getId(), myRoomId);
+        boolean isReceived = Objects.equals(a.getReceiver().getId(), myRoomId);
 
+        // 내가 찌른 알림은 항상 읽은 것으로 간주
+        boolean read = isMine ? true : a.isRead();
+
+        // unread는 “읽지 않은 수신 알림만”
+        boolean unread = isReceived && !read;
         String displayBody;
 
         if (a.getType() == AlarmType.SELF_WARNING) {
@@ -92,7 +99,8 @@ public class AlarmQueryService {
                 displayBody,        // ← 관점 치환된 문구를 body로 내려줌
                 a.isRead(),
                 a.getCreatedAt(),
-                a.getSentAt()
+                a.getSentAt(),
+                unread
         );
     }
 }
