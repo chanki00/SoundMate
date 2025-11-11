@@ -18,4 +18,8 @@ public interface FcmTokenRepository extends JpaRepository<FcmToken, Long> {
     @Query("select t.token from FcmToken t where t.room.id = :roomId and t.enabled = true")
     List<String> findTokensByRoomIdEnabledTrue(Long roomId);
 
+
+    Optional<FcmToken> findByToken(String token);
+    Optional<FcmToken> findByRoom_IdAndToken(Long roomId, String token);
+    boolean existsByRoom_IdAndToken(Long roomId, String token);
 }
