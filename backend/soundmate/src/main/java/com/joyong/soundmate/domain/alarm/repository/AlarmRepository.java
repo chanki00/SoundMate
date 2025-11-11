@@ -129,6 +129,26 @@ public interface AlarmRepository extends JpaRepository<Alarm, Long> {
                                 @Param("lastId") Long lastId,
                                 Pageable pageable);
 
-
-
+    @Query("""
+    select a from Alarm a
+    where a.sender.id = :roomId
+      and a.receiver.id <> :roomId
+      and a.type = :type
+      and (:lastId is null or a.alarmId < :lastId)
+    order by a.alarmId desc
+""")
+    Slice<Alarm> findSentToOthers(@Param("roomId") Long roomId,
+                                  @Param("type") AlarmType type,
+                                  @Param("lastId") Long lastId,
+                                  Pageable pageable);
+    @Query("""
+  select count(a)
+  from Alarm a
+  where a.read = false
+    and (
+      (a.receiver.id = :roomId and a.type = 'STING' and a.sender.id <> :roomId)
+      or (a.receiver.id = :roomId and a.type = 'SELF_WARNING')
+    )
+""")
+    long countUnreadByReceiverPerspective(@Param("roomId") Long roomId);
 }

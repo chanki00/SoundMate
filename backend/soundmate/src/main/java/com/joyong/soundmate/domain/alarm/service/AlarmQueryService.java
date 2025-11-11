@@ -28,16 +28,19 @@ public class AlarmQueryService {
         String k = (typeKey == null ? "all" : typeKey.trim().toLowerCase(Locale.ROOT));
 
         Slice<Alarm> slice = switch (k) {
+            // ✅ “내가 찌른 알림”
             case "찌르기", "sent", "poke" ->
-                // ✅ 이제 ACK만 가져옴
-                    alarmRepository.findSentAckOnly(myRoomId, AlarmType.STING, lastId, pageable);
+                    alarmRepository.findSentToOthers(myRoomId, AlarmType.STING, lastId, pageable);
 
+            // ✅ “내가 찔린 알림”
             case "찌르기당함", "received", "stung" ->
                     alarmRepository.findReceivedByType(myRoomId, AlarmType.STING, lastId, pageable);
 
+            // ✅ “자가 경고”
             case "자가경고", "self", "self_warning" ->
                     alarmRepository.findSentByType(myRoomId, AlarmType.SELF_WARNING, lastId, pageable);
 
+            // ✅ “전체”
             case "전체", "all" ->
                     alarmRepository.findAllForRoom(myRoomId, lastId, pageable);
 
@@ -46,13 +49,21 @@ public class AlarmQueryService {
         };
 
 
+
         return slice.map(a -> toItemForPerspective(a, myRoomId)); // 👈 관점 매핑
     }
 
     private AlarmListItem toItemForPerspective(Alarm a, Long myRoomId) {
         Long sId = a.getSender() != null ? a.getSender().getId() : null;
         Long rId = a.getReceiver() != null ? a.getReceiver().getId() : null;
+        boolean isMine = Objects.equals(a.getSender().getId(), myRoomId);
+        boolean isReceived = Objects.equals(a.getReceiver().getId(), myRoomId);
 
+        // 내가 찌른 알림은 항상 읽은 것으로 간주
+        boolean read = isMine ? true : a.isRead();
+
+        // unread는 “읽지 않은 수신 알림만”
+        boolean unread = isReceived && !read;
         String displayBody;
 
         if (a.getType() == AlarmType.SELF_WARNING) {
@@ -88,7 +99,8 @@ public class AlarmQueryService {
                 displayBody,        // ← 관점 치환된 문구를 body로 내려줌
                 a.isRead(),
                 a.getCreatedAt(),
-                a.getSentAt()
+                a.getSentAt(),
+                unread
         );
     }
 }
