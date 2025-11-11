@@ -148,7 +148,8 @@ export default function Report() {
     return defaultRoomId;
   }, [roomIdParam, defaultRoomId]);
   const navTitle = getRoomDisplayLabel(unitInfo);
-  const roomLabel = unitInfo?.unit ? `${unitInfo.unit}호` : roomId ? `${roomId}호` : '세대 미등록';
+  const roomNumber = unitInfo?.unit ?? unitInfo?.roomNumber ?? unitInfo?.room_number;
+  const roomLabel = roomNumber ? `${roomNumber}호` : roomId ? `${roomId}호` : '세대 미등록';
 
   const [weeklyData, setWeeklyData] = useState(null);
   const [weeklySummaryLine, setWeeklySummaryLine] = useState(null);
@@ -311,7 +312,7 @@ export default function Report() {
             {/* 🔸 상단 infoCard — 1페이지만 렌더 */}
             <View style={styles.infoCard}>
               <Text style={styles.infoRoom}>
-                <Text style={styles.infoRoomStrong}>{roomId}호</Text>
+                <Text style={styles.infoRoomStrong}>{roomLabel}</Text>
                 <Text style={styles.infoPeriod}> | {periodLabel}</Text>
               </Text>
               <View style={styles.infoDivider} />

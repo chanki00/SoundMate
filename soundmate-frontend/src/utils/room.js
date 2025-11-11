@@ -18,8 +18,9 @@ export function mapRoomNumberToRoomId(roomNumber) {
 
 export function getRoomDisplayLabel(unitInfo) {
   if (!unitInfo) return '세대 미등록';
-  if (unitInfo.unit) {
-    return `${unitInfo.unit}호`;
+  const roomNumber = unitInfo.unit ?? unitInfo.roomNumber ?? unitInfo.room_number;
+  if (roomNumber) {
+    return `${roomNumber}호`;
   }
   if (unitInfo.roomId) {
     return `${unitInfo.roomId}호`;

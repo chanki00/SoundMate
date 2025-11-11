@@ -200,6 +200,7 @@ export default function SoundScreen() {
     });
     return out;
   }, [noiseEvents]);
+  const hasEvents = decoratedData.length > 0;
 
   return (
     <View style={styles.screen}>
