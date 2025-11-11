@@ -17,6 +17,8 @@ import NavBar from '../../components/NavBar';
 import PageHeader from '../../components/PageHeader';
 import { Text } from '../../components/Themed';
 import { createMultipleStings, getNoiseRanking } from '../../src/api/sting'; // ✅ 추가 import
+import useUnitStore from '../../src/store/unitStore';
+import { getRoomDisplayLabel } from '../../src/utils/room';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -32,9 +34,6 @@ const COLORS = {
   bg: '#FFFDFB',
 };
 
-// ⛳️ 실제 컨텍스트로 교체
-const MY_ROOM_ID = 2;
-
 function toHHmm(date) {
   const hh = String(date.getHours()).padStart(2, '0');
   const mm = String(date.getMinutes()).padStart(2, '0');
@@ -48,6 +47,10 @@ export default function StingScreen() {
   const [toText, setToText] = useState('');
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState('');
+  const unitInfo = useUnitStore(state => state.unitInfo);
+  const roomId = unitInfo?.roomId ?? null;
+  const navTitle = getRoomDisplayLabel(unitInfo);
+  const isRoomRegistered = Boolean(roomId);
 
   // ✅ 항상 보이는 선택 상태
   const [selectedIds, setSelectedIds] = useState(new Set());
@@ -60,6 +63,12 @@ export default function StingScreen() {
   }, []);
 
   const fetchRanking = useCallback(async () => {
+    if (!roomId) {
+      setRows([]);
+      setErr('');
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setErr('');
     try {
@@ -68,7 +77,7 @@ export default function StingScreen() {
       setToText(to);
 
       const resp = await getNoiseRanking({
-        myRoomId: MY_ROOM_ID,
+        myRoomId: roomId,
         from,
         to,
         topN: 10,
@@ -92,7 +101,7 @@ export default function StingScreen() {
     } finally {
       setLoading(false);
     }
-  }, [computeWindow]);
+  }, [computeWindow, roomId]);
 
   useEffect(() => {
     fetchRanking();
@@ -136,9 +145,13 @@ export default function StingScreen() {
 
   const handleSendMultiple = async () => {
     if (selectedRows.length === 0) return;
+    if (!roomId) {
+      Alert.alert('세대 정보 없음', '세대 정보를 먼저 등록해주세요.');
+      return;
+    }
 
     const payload = selectedRows.map((r) => ({
-      victimRoomId: MY_ROOM_ID,
+      victimRoomId: roomId,
       stingerRoomId: r.roomId,
       avgDb: r.avg ?? 0,
       maxDb: r.max ?? 0,
@@ -164,11 +177,12 @@ export default function StingScreen() {
         subtitle="이웃에게 소음 관련 알림을 보내보세요."
         rightSlot={
           <NavBar
-            title="101호"
+            title={navTitle}
             showBottomBorder={false}
             textColor="#242424"
             iconColor="#242424"
             bgColor="transparent"
+            myRoomId={roomId ?? undefined}
           />
         }
       />
@@ -201,9 +215,15 @@ export default function StingScreen() {
         </Pressable>
       </View>
 
-      {loading && (
+      {(!isRoomRegistered || loading) && (
         <View style={{ paddingTop: 12 }}>
-          <ActivityIndicator />
+          {!isRoomRegistered ? (
+            <Text style={{ color: COLORS.sub, textAlign: 'center' }}>
+              세대 정보가 없습니다. 먼저 세대를 등록해주세요.
+            </Text>
+          ) : (
+            <ActivityIndicator />
+          )}
         </View>
       )}
       {!!err && (
@@ -293,7 +313,7 @@ export default function StingScreen() {
           );
         })}
 
-        {!loading && rows.length === 0 && !err && (
+      {!loading && rows.length === 0 && !err && isRoomRegistered && (
           <View style={{ paddingTop: 20 }}>
             <Text style={{ color: COLORS.sub }}>표시할 순위가 없습니다.</Text>
           </View>

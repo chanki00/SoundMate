@@ -6,6 +6,8 @@ import React, { useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { Badge, IconButton } from 'react-native-paper';
 import NotificationSheet from '../components/NotificationSheet';
+import useUnitStore from '../src/store/unitStore';
+import { getRoomDisplayLabel } from '../src/utils/room';
 import { Text } from './Themed';
 
 const COLORS = {
@@ -17,7 +19,7 @@ const COLORS = {
 };
 
 export default function NavBar({
-  title = '101호',
+  title,
   onPressBell,
   bellCount = 0,
   reportCount = 0,
@@ -29,9 +31,11 @@ export default function NavBar({
   // ⬇️ 왼쪽 로고 관련 prop
   leftLogoSource,            // 예: require('../../assets/images/logo_black.png')
   onPressLeftLogo,           // 로고 눌렀을 때 (옵션)
-  myRoomId = 1,
-
+  myRoomId: myRoomIdProp,
 }) {
+  const unitInfo = useUnitStore(state => state.unitInfo);
+  const derivedTitle = title ?? getRoomDisplayLabel(unitInfo);
+  const resolvedRoomId = myRoomIdProp ?? unitInfo?.roomId ?? null;
   const [notifOpen, setNotifOpen] = useState(false);
 
   const handleBellPress = () => {
@@ -66,7 +70,7 @@ export default function NavBar({
 
         {/* 오른쪽: 타이틀 + 아이콘 */}
         <View style={styles.rightWrap}>
-          <Text style={[styles.title, { color: textColor }]}>{title}</Text>
+          <Text style={[styles.title, { color: textColor }]}>{derivedTitle}</Text>
 
           {/* 알림 아이콘 */}
           <NavIcon
@@ -94,7 +98,7 @@ export default function NavBar({
         onClose={() => setNotifOpen(false)}
         topOffset={88}      // 네비게이션 높이만큼 아래 배치
         /** 내부에서 /api/alarms/list/{type} + unread-count 호출 */
-        myRoomId={myRoomId}
+        myRoomId={resolvedRoomId || undefined}
         /** 선택: 초기 탭 지정 가능 ('전체' | '찌르기 알림' | '내 찌르기' | '내 소리') */
         initialTab="전체"
         width={380}         // 패널 너비 (태블릿 기준)

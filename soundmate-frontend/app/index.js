@@ -1,9 +1,9 @@
 // app/index.js
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
-import { getItem } from '../src/utils/storage';
 import Home from './(tabs)/home';
 import HouseholdRegisterScreen from './household-register';
+import useUnitStore from '../src/store/unitStore';
 
 /**
  * 웹(Firebase Web SDK)에서만 FCM 초기화/토큰 발급을 수행합니다.
@@ -82,8 +82,14 @@ async function setupWebFcm({ resetTokenOnce = false } = {}) {
 }
 
 export default function Index() {
-  const [isRegistered, setIsRegistered] = useState(null); // null = 로딩 중
+  const unitInfo = useUnitStore(state => state.unitInfo);
+  const loadUnitInfo = useUnitStore(state => state.loadUnitInfo);
   const [isLoading, setIsLoading] = useState(true);
+
+  const isRegistered = useMemo(() => {
+    if (!unitInfo) return false;
+    return Boolean(unitInfo.building && unitInfo.unit && unitInfo.code);
+  }, [unitInfo]);
 
   useEffect(() => {
     // 1) 웹에서만 FCM 준비
@@ -93,30 +99,14 @@ export default function Index() {
     });
 
     // 2) 기존 등록 상태 체크 (당신 로직 유지)
-    checkRegistrationStatus();
-  }, []);
-
-  const checkRegistrationStatus = async () => {
-    try {
-      const unitInfoString = await getItem('unitInfo');
-      if (unitInfoString) {
-        const unitInfo = JSON.parse(unitInfoString);
-        // building, unit, code가 모두 있어야 등록 완료로 간주
-        if (unitInfo.building && unitInfo.unit && unitInfo.code) {
-          setIsRegistered(true);
-        } else {
-          setIsRegistered(false);
-        }
-      } else {
-        setIsRegistered(false);
-      }
-    } catch (error) {
-      console.error('등록 상태 확인 실패:', error);
-      setIsRegistered(false);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+    loadUnitInfo()
+      .catch(error => {
+        console.error('등록 상태 확인 실패:', error);
+      })
+      .finally(() => {
+        setIsLoading(false);
+      });
+  }, [loadUnitInfo]);
 
   // 로딩 중
   if (isLoading) {

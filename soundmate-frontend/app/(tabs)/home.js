@@ -6,6 +6,8 @@ import React from 'react';
 import { Image, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import NavBar from '../../components/NavBar';
 import { Text } from '../../components/Themed';
+import useUnitStore from '../../src/store/unitStore';
+import { getRoomDisplayLabel } from '../../src/utils/room';
 
 // ✅ 로고 경로 맞게 변경
 const LOGO = require('../../assets/images/logo_white.png');
@@ -15,6 +17,8 @@ export default function Home() {
   const isWide = width >= 720;
   const isS10 = width < 420; // 갤럭시 S10 (모바일) - 420px 미만
   const isTab = width >= 420; // 갤럭시 탭 (태블릿) - 420px 이상
+  const unitInfo = useUnitStore(state => state.unitInfo);
+  const navTitle = getRoomDisplayLabel(unitInfo);
 
   // 🔧 전체 영역 너비 및 간격 설정
   const contentMaxW = Math.min(width * 0.92, 1080);
@@ -42,7 +46,7 @@ export default function Home() {
       {/* 갤럭시 S10일 때만 네비게이션 바 위치 20px 아래로 */}
       <View style={{ paddingTop: isS10 ? 20 : 8 }}>
         <NavBar
-          title="101 호"
+          title={navTitle}
           showBottomBorder={false}
           textColor="#FFFFFF"
           iconColor="#FFFFFF"

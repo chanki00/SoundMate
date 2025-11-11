@@ -15,6 +15,8 @@ import PageHeader from '../../components/PageHeader';
 import { useLocalSearchParams } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import Svg, { G, Path, Circle } from 'react-native-svg';
+import useUnitStore from '../../src/store/unitStore';
+import { getRoomDisplayLabel } from '../../src/utils/room';
 
 const COLORS = {
   text: '#1A1A1A',
@@ -47,10 +49,17 @@ export default function Report() {
   const [page, setPage] = useState(0);
 
   const { roomId: roomIdParam } = useLocalSearchParams();
+  const unitInfo = useUnitStore(state => state.unitInfo);
+  const defaultRoomId = unitInfo?.roomId ?? null;
   const roomId = useMemo(() => {
     const n = Number(roomIdParam);
-    return Number.isFinite(n) && n > 0 ? n : 101;
-  }, [roomIdParam]);
+    if (Number.isFinite(n) && n > 0) {
+      return n;
+    }
+    return defaultRoomId;
+  }, [roomIdParam, defaultRoomId]);
+  const navTitle = getRoomDisplayLabel(unitInfo);
+  const roomLabel = unitInfo?.unit ? `${unitInfo.unit}호` : roomId ? `${roomId}호` : '세대 미등록';
 
   // 1페이지용 더미 데이터
   const dummy = {
@@ -85,11 +94,12 @@ export default function Report() {
         subtitle={`지난 일주일 간 어떤 소리가 났는지 확인하세요.`}
         rightSlot={
           <NavBar
-            title={`${roomId}호`}
+            title={navTitle}
             showBottomBorder={false}
             textColor={COLORS.text}
             iconColor={COLORS.text}
             bgColor="transparent"
+            myRoomId={roomId ?? undefined}
           />
         }
       />
@@ -111,7 +121,7 @@ export default function Report() {
             {/* 🔸 상단 infoCard — 1페이지만 렌더 */}
             <View style={styles.infoCard}>
               <Text style={styles.infoRoom}>
-                <Text style={styles.infoRoomStrong}>{roomId}호</Text>
+                <Text style={styles.infoRoomStrong}>{roomLabel}</Text>
                 <Text style={styles.infoPeriod}> | {dummy.period}</Text>
               </Text>
               <View style={styles.infoDivider} />

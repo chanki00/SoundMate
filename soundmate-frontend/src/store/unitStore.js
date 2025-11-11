@@ -1,9 +1,30 @@
 // src/store/unitStore.js
-import create from 'zustand/traditional';
+import { create } from 'zustand';
 
 import { getItem, removeItem, setItem } from '../utils/storage';
+import { mapRoomNumberToRoomId } from '../utils/room';
 
 const STORAGE_KEY = 'unitInfo';
+
+function normalizeUnitInfo(raw) {
+  if (!raw) return null;
+
+  const unitCandidate = raw.unit ?? raw.roomNumber ?? raw.room_number ?? null;
+  const normalizedUnit =
+    unitCandidate !== null && unitCandidate !== undefined
+      ? String(unitCandidate).trim()
+      : null;
+  const resolvedRoomId =
+    raw.roomId ??
+    raw.room_id ??
+    (normalizedUnit ? mapRoomNumberToRoomId(normalizedUnit) : null);
+
+  return {
+    ...raw,
+    unit: normalizedUnit,
+    roomId: resolvedRoomId ?? null,
+  };
+}
 
 const useUnitStore = create((set, get) => ({
   unitInfo: null,
@@ -13,10 +34,11 @@ const useUnitStore = create((set, get) => ({
    * @returns {Promise<void>}
    */
   setUnitInfo: async (info) => {
-    set({ unitInfo: info });
+    const normalized = normalizeUnitInfo(info);
+    set({ unitInfo: normalized });
 
-    if (info) {
-      await setItem(STORAGE_KEY, JSON.stringify(info));
+    if (normalized) {
+      await setItem(STORAGE_KEY, JSON.stringify(normalized));
     } else {
       await removeItem(STORAGE_KEY);
     }
@@ -35,8 +57,9 @@ const useUnitStore = create((set, get) => ({
 
     try {
       const parsed = JSON.parse(stored);
-      set({ unitInfo: parsed });
-      return parsed;
+      const normalized = normalizeUnitInfo(parsed);
+      set({ unitInfo: normalized });
+      return normalized;
     } catch (error) {
       console.warn('unitInfo 파싱 실패:', error);
       set({ unitInfo: null });

@@ -11,6 +11,8 @@ import PageHeader from '../components/PageHeader';
 import { Text } from '../components/Themed';
 
 import { createNotice } from '../src/api/notice';
+import useUnitStore from '../src/store/unitStore';
+import { getRoomDisplayLabel } from '../src/utils/room';
 
 // 이벤트 종류/라벨
 const EVENT_TYPES = [
@@ -82,6 +84,9 @@ const getNoiseLevelForAPI = level => {
 
 export default function RegisterScreen() {
   const navigation = useNavigation();
+  const unitInfo = useUnitStore(state => state.unitInfo);
+  const roomId = unitInfo?.roomId ?? null;
+  const navTitle = getRoomDisplayLabel(unitInfo);
 
   const showAlert = (title, message, onConfirm) => {
     if (Platform.OS === 'web') {
@@ -139,8 +144,12 @@ export default function RegisterScreen() {
       return;
     }
 
+    if (!roomId) {
+      showAlert('세대 정보 없음', '세대 정보를 먼저 등록해주세요.');
+      return;
+    }
+
     // 2) 변환
-    const roomId = 1; // TODO: 실제 방 ID를 상태/스토리지에서 가져오도록 교체
     const payload = {
       roomId,
       content: getEventContent(eventType),
@@ -195,11 +204,12 @@ export default function RegisterScreen() {
         subtitle="예정된 소음 일정을 공유해 주세요."
         rightSlot={
           <NavBar
-            title="101 호"
+            title={navTitle}
             showBottomBorder={false}
             onPressBell={() => {}}
             onPressReport={() => {}}
             bgColor="transparent"
+            myRoomId={roomId ?? undefined}
           />
         }
       />

@@ -15,11 +15,13 @@ import {
 import BaseButton from '../components/BaseButton';
 import { Text } from '../components/Themed';
 import { issueRegistrationCode, registerDevice } from '../src/api/userToken';
-import { setItem } from '../src/utils/storage';
+import useUnitStore from '../src/store/unitStore';
+import { mapRoomNumberToRoomId } from '../src/utils/room';
 
 const NUMBERS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
 
 export default function HouseholdRegisterScreen() {
+  const setUnitInfo = useUnitStore(state => state.setUnitInfo);
   const [step, setStep] = useState(1); // 1: 호수 입력, 2: 코드 입력
   const [householdNumber, setHouseholdNumber] = useState('');
   const [code, setCode] = useState('');
@@ -132,15 +134,30 @@ export default function HouseholdRegisterScreen() {
 
     try {
       // 1. API 호출하여 디바이스 등록 (FCM 토큰은 registerDevice 내부에서 자동 획득)
-      await registerDevice(code);
+      const registrationResult = await registerDevice(code);
+
+      const rawRoomNumber =
+        registrationResult?.roomNumber ??
+        registrationResult?.room_number ??
+        householdNumber.trim();
+      const normalizedRoomNumber = rawRoomNumber ? String(rawRoomNumber).trim() : householdNumber.trim();
+      const resolvedRoomId =
+        registrationResult?.roomId ??
+        registrationResult?.room_id ??
+        mapRoomNumberToRoomId(normalizedRoomNumber);
+
+      if (!resolvedRoomId) {
+        throw new Error('roomId를 계산할 수 없습니다.');
+      }
 
       // 2. 세대 정보 저장
       const unitInfo = {
-        building: 'A', // 필요시 동 번호도 입력받을 수 있음
-        unit: householdNumber.trim(),
+        building: registrationResult?.building ?? 'A', // 필요시 동 번호도 입력받을 수 있음
+        unit: normalizedRoomNumber,
         code: code,
+        roomId: resolvedRoomId,
       };
-      await setItem('unitInfo', JSON.stringify(unitInfo));
+      await setUnitInfo(unitInfo);
 
       // 3. 인덱스로 이동 (AsyncStorage 확인 후 자동으로 홈 화면 표시)
       router.replace('/');

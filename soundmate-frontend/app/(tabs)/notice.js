@@ -8,6 +8,8 @@ import NavBar from '../../components/NavBar';
 import PageHeader from '../../components/PageHeader';
 import { Text } from '../../components/Themed';
 import { getNotices } from '../../src/api/notice';
+import useUnitStore from '../../src/store/unitStore';
+import { getRoomDisplayLabel } from '../../src/utils/room';
 
 const levelMap = {
   VERY_HIGH: { label: '매우 높음', color: '#E53935' },
@@ -21,12 +23,21 @@ export default function NoticeScreen() {
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const unitInfo = useUnitStore(state => state.unitInfo);
+  const roomId = unitInfo?.roomId ?? null;
+  const navTitle = getRoomDisplayLabel(unitInfo);
+  const isRoomRegistered = Boolean(roomId);
 
   const fetchNotices = useCallback(async () => {
+    if (!roomId) {
+      setEvents([]);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
-      const data = await getNotices(1);
+      const data = await getNotices(roomId);
       setEvents(Array.isArray(data) ? data : []);
     } catch (err) {
       console.error('Failed to fetch notices', err);
@@ -35,7 +46,7 @@ export default function NoticeScreen() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [roomId]);
 
   useEffect(() => {
     fetchNotices();
@@ -95,17 +106,23 @@ export default function NoticeScreen() {
         subtitle="등록된 주변 세대의 소음 이벤트를 확인해보세요!"
         rightSlot={
           <NavBar
-            title="101 호"
+            title={navTitle}
             showBottomBorder={false}
             onPressBell={() => {}}
             onPressReport={() => {}}
             bgColor="transparent"
+            myRoomId={roomId ?? undefined}
           />
         }
       />
 
       {/* 메인 콘텐츠 */}
-      {loading ? (
+      {!isRoomRegistered ? (
+        <View style={styles.stateContainer}>
+          <MaterialCommunityIcons name="alert-circle-outline" size={48} color="#BFBFBF" />
+          <Text style={styles.stateText}>세대 정보가 없습니다. 먼저 세대를 등록해주세요.</Text>
+        </View>
+      ) : loading ? (
         <View style={styles.stateContainer}>
           <ActivityIndicator size="large" color="#F77735" />
           <Text style={styles.stateText}>공지 정보를 불러오는 중입니다...</Text>

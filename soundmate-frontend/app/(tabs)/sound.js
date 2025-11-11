@@ -3,13 +3,15 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import dayjs from 'dayjs';
 import timezone from 'dayjs/plugin/timezone';
 import utc from 'dayjs/plugin/utc';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import ListCard from '../../components/ListCard';
 import NavBar from '../../components/NavBar';
 import PageHeader from '../../components/PageHeader';
 import { Text } from '../../components/Themed';
 import { getNoiseEvents } from '../../src/api/sound';
+import useUnitStore from '../../src/store/unitStore';
+import { getRoomDisplayLabel } from '../../src/utils/room';
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -30,9 +32,10 @@ export default function SoundScreen() {
   const [timeFilter, setTimeFilter] = useState(1); // 기본값: 1시간 전
   const [showTimeFilter, setShowTimeFilter] = useState(false);
   const [expanded, setExpanded] = useState({});
-
-  // TODO: 실제로는 storage나 context에서 roomId를 가져와야 합니다
-  const roomId = 1;
+  const unitInfo = useUnitStore(state => state.unitInfo);
+  const roomId = unitInfo?.roomId ?? null;
+  const navTitle = getRoomDisplayLabel(unitInfo);
+  const isRoomRegistered = Boolean(roomId);
   const toggleExpand = (id) => {
     setExpanded(prev => ({ ...prev, [id]: !prev[id] }));
   };
@@ -45,16 +48,18 @@ export default function SoundScreen() {
 
 
   // 소음 이벤트 조회
-  const fetchNoiseEvents = async () => {
+  const fetchNoiseEvents = useCallback(async () => {
+    if (!roomId) {
+      setNoiseEvents([]);
+      return;
+    }
     try {
       setIsLoading(true);
-      // const start = getStartTime();
-      // const end = new Date().toISOString();
 
       const end = dayjs().add(1, 'second').format('YYYY-MM-DDTHH:mm:ss.SSS');
       const start = formatAsKST(new Date(Date.now() - timeFilter * 60 * 60 * 1000));
 
-       console.log('[sound] params', { roomId, start, end });
+      console.log('[sound] params', { roomId, start, end });
       const events = await getNoiseEvents(roomId, start, end);
       setNoiseEvents(events || []);
     } catch (error) {
@@ -64,12 +69,12 @@ export default function SoundScreen() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [roomId, timeFilter]);
 
   // 컴포넌트 마운트 시 및 시간 필터 변경 시 데이터 조회
   useEffect(() => {
     fetchNoiseEvents();
-  }, [timeFilter]);
+  }, [fetchNoiseEvents]);
 
   // 시간 포맷팅 (HH:mm)
   const formatTime = dateString => {
@@ -100,11 +105,12 @@ export default function SoundScreen() {
         showBack={true}
         rightSlot={
           <NavBar
-            title={`${roomId} 호`}
+            title={navTitle}
             showBottomBorder={false}
             onPressBell={() => {}}
             onPressReport={() => {}}
             bgColor="transparent"
+            myRoomId={roomId ?? undefined}
           />
         }
       />
@@ -150,7 +156,11 @@ export default function SoundScreen() {
       )}
 
       {/* 메인 콘텐츠 */}
-      {isLoading ? (
+      {!isRoomRegistered ? (
+        <View style={styles.emptyState}>
+          <Text style={styles.emptyText}>세대 정보가 없습니다. 먼저 세대를 등록해주세요.</Text>
+        </View>
+      ) : isLoading ? (
         <View style={styles.loadingContainer}>
           <Text style={styles.loadingText}>로딩 중...</Text>
         </View>
