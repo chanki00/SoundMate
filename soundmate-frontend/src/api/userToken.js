@@ -4,6 +4,8 @@ import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import axiosInstance from './axiosInstance';
+import { mapRoomNumberToRoomId } from '../utils/room';
+import { syncFcmToken } from './fcmTokens';
 
 /**
  * 등록 코드 발급 API 호출
@@ -115,7 +117,18 @@ export async function issueRegistrationCode(roomNumber) {
  * @param {string} registrationCode - 8자리 등록 코드
  * @returns {Promise} API 응답
  */
-export async function registerDevice(registrationCode, deviceTokenOverride = undefined) {
+export async function registerDevice(params, legacyOverride) {
+  let registrationCode = params;
+  let roomNumberHint;
+  let deviceTokenOverride = legacyOverride;
+
+  if (typeof params === 'object' && params !== null) {
+    registrationCode = params.registrationCode;
+    roomNumberHint = params.roomNumber ?? params.room_number ?? params.unit;
+    deviceTokenOverride =
+      params.deviceTokenOverride !== undefined ? params.deviceTokenOverride : legacyOverride;
+  }
+
   try {
     console.log('디바이스 등록 시작:', { registrationCode });
 
@@ -160,7 +173,34 @@ export async function registerDevice(registrationCode, deviceTokenOverride = und
     const response = await axiosInstance.post('/api/room/user-token/register', requestData);
 
     console.log('디바이스 등록 성공:', response.data);
-    return response.data;
+
+    const normalizedRoomInfo = normalizeRegistrationResponse(response?.data, {
+      roomNumberHint,
+      registrationCode,
+    });
+
+    if (normalizedRoomInfo.roomId) {
+      try {
+        await syncFcmToken(normalizedRoomInfo.roomId, deviceToken);
+      } catch (syncError) {
+        console.error('FCM 토큰 동기화 실패:', {
+          message: syncError.message,
+          status: syncError.response?.status,
+          data: syncError.response?.data,
+        });
+        throw syncError;
+      }
+    } else {
+      console.warn('roomId를 확인할 수 없어 FCM 토큰을 동기화하지 못했습니다.');
+    }
+
+    return {
+      ...response.data,
+      roomId: normalizedRoomInfo.roomId ?? response.data?.roomId,
+      roomNumber: normalizedRoomInfo.roomNumber ?? response.data?.roomNumber,
+      building: normalizedRoomInfo.building ?? response.data?.building,
+      deviceToken,
+    };
   } catch (error) {
     console.error('디바이스 등록 실패:', {
       message: error.message,
@@ -170,6 +210,54 @@ export async function registerDevice(registrationCode, deviceTokenOverride = und
     });
     throw error;
   }
+}
+
+function normalizeRegistrationResponse(raw, { roomNumberHint, registrationCode }) {
+  if (!raw) {
+    return {
+      roomId: null,
+      roomNumber: roomNumberHint ?? null,
+      building: null,
+    };
+  }
+
+  const roomNumber =
+    raw?.roomNumber ??
+    raw?.room_number ??
+    raw?.room?.number ??
+    roomNumberHint ??
+    raw?.unit ??
+    raw?.room?.name ??
+    null;
+
+  const building =
+    raw?.building ??
+    raw?.buildingName ??
+    raw?.room?.building ??
+    raw?.room?.buildingName ??
+    raw?.room?.dong ??
+    raw?.dong ??
+    null;
+
+  const roomIdCandidate =
+    raw?.roomId ??
+    raw?.room_id ??
+    raw?.room?.id ??
+    raw?.room?.roomId ??
+    raw?.data?.roomId ??
+    raw?.data?.room_id ??
+    null;
+
+  const resolvedRoomId =
+    roomIdCandidate ??
+    (roomNumber ? mapRoomNumberToRoomId(roomNumber) : null) ??
+    (registrationCode ? mapRoomNumberToRoomId(registrationCode) : null);
+
+  return {
+    roomId: resolvedRoomId,
+    roomNumber,
+    building,
+  };
 }
 
 /**

@@ -8,11 +8,14 @@ import { MD3LightTheme, Provider as PaperProvider, configureFonts } from 'react-
 
 // ✅ 웹 FCM 토큰 발급/리스너 + 서버 등록 API 임포트
 //    (경로 별칭 @ 가 없다면 실제 상대경로로 바꿔주세요)
-import { registerWebPushToken } from '../src/api/push.js';
 import { getFcmTokenForWeb, listenForegroundMessages } from '../src/lib/firebaseWebPush.js';
+import useUnitStore from '../src/store/unitStore';
+import { syncFcmToken } from '../src/api/fcmTokens';
 
 export default function RootLayout() {
   const [ready, setReady] = useState(false);
+  const unitInfo = useUnitStore(state => state.unitInfo);
+  const roomId = unitInfo?.roomId ?? null;
 
   useEffect(() => {
     (async () => {
@@ -33,6 +36,10 @@ export default function RootLayout() {
   useEffect(() => {
     if (!ready) return;
     if (Platform.OS !== 'web') return;
+    if (!roomId) {
+      console.log('웹 FCM: roomId가 없어 토큰 등록을 건너뜁니다.');
+      return;
+    }
 
     let unsub = () => {};
     (async () => {
@@ -40,7 +47,7 @@ export default function RootLayout() {
         const token = await getFcmTokenForWeb();
         if (token) {
           console.log('✅ Web FCM Token:', token);
-          await registerWebPushToken(token); // 서버에 등록 (세대 헤더는 axiosInstance에서 자동 첨부)
+          await syncFcmToken(roomId, token);
         } else {
           console.log('⚠️ 알림 권한 거부 or 미지원 브라우저');
         }
@@ -56,7 +63,7 @@ export default function RootLayout() {
     })();
 
     return () => unsub();
-  }, [ready]);
+  }, [ready, roomId]);
 
   // react-native-paper 폰트 테마만 Pretendard로 설정
   const fontConfig = {

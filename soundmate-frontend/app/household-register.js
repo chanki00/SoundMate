@@ -134,13 +134,15 @@ export default function HouseholdRegisterScreen() {
 
     try {
       // 1. API 호출하여 디바이스 등록 (FCM 토큰은 registerDevice 내부에서 자동 획득)
-      const registrationResult = await registerDevice(code);
+      const trimmedRoomNumber = householdNumber.trim();
+      const registrationResult = await registerDevice({
+        registrationCode: code,
+        roomNumber: trimmedRoomNumber,
+      });
 
       const rawRoomNumber =
-        registrationResult?.roomNumber ??
-        registrationResult?.room_number ??
-        householdNumber.trim();
-      const normalizedRoomNumber = rawRoomNumber ? String(rawRoomNumber).trim() : householdNumber.trim();
+        registrationResult?.roomNumber ?? registrationResult?.room_number ?? trimmedRoomNumber;
+      const normalizedRoomNumber = rawRoomNumber ? String(rawRoomNumber).trim() : trimmedRoomNumber;
       const resolvedRoomId =
         registrationResult?.roomId ??
         registrationResult?.room_id ??

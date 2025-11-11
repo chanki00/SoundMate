@@ -1,7 +1,8 @@
 // src/store/unitStore.js
-import { create } from 'zustand';
+const { create } = require('zustand');
 
 import { getItem, removeItem, setItem } from '../utils/storage';
+import { deactivateCurrentFcmToken } from '../api/fcmTokens';
 import { mapRoomNumberToRoomId } from '../utils/room';
 
 const STORAGE_KEY = 'unitInfo';
@@ -73,6 +74,7 @@ const useUnitStore = create((set, get) => ({
    */
   clearUnitInfo: async () => {
     set({ unitInfo: null });
+    await deactivateCurrentFcmToken();
     await removeItem(STORAGE_KEY);
   },
   /**

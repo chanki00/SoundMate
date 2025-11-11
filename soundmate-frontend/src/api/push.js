@@ -1,11 +1,9 @@
 // src/api/push.js
-import http from '../api/axiosInstance.js';
+import { syncFcmToken } from './fcmTokens';
 
 /**
- * 웹 FCM 토큰을 서버에 등록
- * @param {string} fcmToken
- * 서버 엔드포인트 예시: POST /push/register  body: { fcmToken }
+ * @deprecated syncFcmToken(roomId, token)를 직접 사용하세요.
  */
-export async function registerWebPushToken(fcmToken) {
-  return http.post('/push/register', { fcmToken });
+export async function registerWebPushToken(roomId, fcmToken) {
+  return syncFcmToken(roomId, fcmToken);
 }
