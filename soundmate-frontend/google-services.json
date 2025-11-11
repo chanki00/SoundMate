@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "893605826795",
+    "project_id": "soundmate-e3fb4",
+    "storage_bucket": "soundmate-e3fb4.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:893605826795:android:9173785fb8676bb2f0aeae",
+        "android_client_info": {
+          "package_name": "com.leejeongyeon.soundmate"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBKJGII9hk9g-ezKYxYvJTXb2XjspPTo7c"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
