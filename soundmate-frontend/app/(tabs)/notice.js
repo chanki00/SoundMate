@@ -1,8 +1,17 @@
-// app/(tabs)/notice.js  (PageHeader 적용본 · 다른 부분 절대 변경 없음)
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  Modal,
+  Pressable,
+  StyleSheet,
+  TouchableWithoutFeedback,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { Calendar } from 'react-native-calendars';
 import ListCard from '../../components/ListCard';
 import NavBar from '../../components/NavBar';
 import PageHeader from '../../components/PageHeader';
@@ -11,15 +20,64 @@ import { getNotices } from '../../src/api/notice';
 import useUnitStore from '../../src/store/unitStore';
 import { getRoomDisplayLabel } from '../../src/utils/room';
 
+// 내 호수(프로젝트 전역 값으로 교체 권장)
+const MY_ROOM_ID = 2;
+
+// 레벨(LOW 제거)
 const levelMap = {
   VERY_HIGH: { label: '매우 높음', color: '#E53935' },
   HIGH: { label: '높음', color: '#FB8C00' },
   NORMAL: { label: '보통', color: '#43A047' },
-  LOW: { label: '낮음', color: '#1E88E5' },
   DEFAULT: { label: '정보 없음', color: '#6B6B6B' },
+};
+const LEVEL_KEYS = ['VERY_HIGH', 'HIGH', 'NORMAL'];
+
+// 유틸
+const normalizeLevelKey = val => (val || '').toUpperCase();
+const pad = n => `${n}`.padStart(2, '0');
+const dateToStr = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const strToDate = s => {
+  if (!s) return null;
+  const [y, m, d] = s.split('-').map(v => parseInt(v, 10));
+  if (!y || !m || !d) return null;
+  return new Date(y, m - 1, d);
+};
+const startOfDayMs = d => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+const endOfDayMs = d =>
+  new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999).getTime();
+const trimTime = time => (time ? time.slice(0, 5) : null);
+const formatTimeRange = (startTime, endTime) => {
+  const s = trimTime(startTime);
+  const e = trimTime(endTime);
+  if (s && e) return `${s} ~ ${e}`;
+  if (s || e) return s || e;
+  return '시간 정보 없음';
+};
+const formatDateRangeText = (startDateStr, endDateStr) => {
+  if (startDateStr && endDateStr)
+    return startDateStr === endDateStr ? startDateStr : `${startDateStr} ~ ${endDateStr}`;
+  if (startDateStr || endDateStr) return startDateStr || endDateStr;
+  return '날짜 정보 없음';
+};
+const endDateStrOrSelf = (startStr, endStr) => endStr || startStr;
+const isRangeOverlap = (selStart, selEnd, noticeStartStr, noticeEndStr) => {
+  if (!selStart && !selEnd) return true;
+  const ns = strToDate(noticeStartStr);
+  const ne = strToDate(endDateStrOrSelf(noticeStartStr, noticeEndStr));
+  if (!ns && !ne) return false;
+  const noticeStart = ns ? startOfDayMs(ns) : -Infinity;
+  const noticeEnd = ne ? endOfDayMs(ne) : Infinity;
+  let s = selStart ? startOfDayMs(selStart) : selEnd ? startOfDayMs(selEnd) : -Infinity;
+  let e = selEnd ? endOfDayMs(selEnd) : selStart ? endOfDayMs(selStart) : Infinity;
+  if (isFinite(s) && isFinite(e) && s > e) [s, e] = [e, s];
+  return s <= noticeEnd && e >= noticeStart;
 };
 
 export default function NoticeScreen() {
+  const { width } = useWindowDimensions();
+  const isWide = width >= 900;
+  const TAB_BAR_HEIGHT = 65;
+
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -27,6 +85,17 @@ export default function NoticeScreen() {
   const roomId = unitInfo?.roomId ?? null;
   const navTitle = getRoomDisplayLabel(unitInfo);
   const isRoomRegistered = Boolean(roomId);
+
+  // 필터
+  const [selectedLevels, setSelectedLevels] = useState([]); // ['HIGH','NORMAL']
+  const [startDate, setStartDate] = useState(null); // Date | null
+  const [endDate, setEndDate] = useState(null); // Date | null
+  const [selectedQuick, setSelectedQuick] = useState(null); // 'today' | 'week' | null
+
+  // 캘린더 모달
+  const [rangeModalOpen, setRangeModalOpen] = useState(false);
+  const [tempStart, setTempStart] = useState(null);
+  const [tempEnd, setTempEnd] = useState(null);
 
   const fetchNotices = useCallback(async () => {
     if (!roomId) {
@@ -52,58 +121,299 @@ export default function NoticeScreen() {
     fetchNotices();
   }, [fetchNotices]);
 
-  const formatDateRange = (startDate, endDate) => {
-    if (startDate && endDate) {
-      return startDate === endDate ? startDate : `${startDate} ~ ${endDate}`;
-    }
-    if (startDate || endDate) {
-      return startDate || endDate;
-    }
-    return '날짜 정보 없음';
+  // 정렬
+  const sortedEvents = useMemo(() => {
+    const arr = Array.isArray(events) ? [...events] : [];
+    arr.sort((a, b) => {
+      const idA = (a.noticeId ?? a.id ?? '').toString();
+      const idB = (b.noticeId ?? b.id ?? '').toString();
+      return idA.localeCompare(idB);
+    });
+    return arr;
+  }, [events]);
+
+  // 필터링
+  const filteredEvents = useMemo(() => {
+    return sortedEvents.filter(item => {
+      const passLevel =
+        selectedLevels.length === 0 || selectedLevels.includes(normalizeLevelKey(item.noiseLevel));
+      const passDate = isRangeOverlap(startDate, endDate, item.startDate, item.endDate);
+      return passLevel && passDate;
+    });
+  }, [sortedEvents, selectedLevels, startDate, endDate]);
+
+  const hasEvents = !loading && filteredEvents.length > 0;
+
+  // 레벨 토글
+  const toggleLevel = key => {
+    setSelectedLevels(prev => (prev.includes(key) ? prev.filter(k => k !== key) : [...prev, key]));
   };
 
-  const trimTime = time => {
-    if (!time) return null;
-    return time.slice(0, 5);
+  // 기간 모달 열기/닫기
+  const openRangeModal = () => {
+    setTempStart(startDate);
+    setTempEnd(endDate);
+    setRangeModalOpen(true);
   };
+  const closeRangeModal = () => setRangeModalOpen(false);
 
-  const formatTimeRange = (startTime, endTime) => {
-    const start = trimTime(startTime);
-    const end = trimTime(endTime);
-
-    if (start && end) {
-      return `${start} ~ ${end}`;
+  // 기간 선택(캘린더)
+  const onPickDay = day => {
+    const picked = strToDate(day.dateString);
+    setSelectedQuick(null);
+    if (!tempStart || (tempStart && tempEnd)) {
+      setTempStart(picked);
+      setTempEnd(null);
+      return;
     }
-    if (start || end) {
-      return start || end;
+    if (picked < tempStart) {
+      setTempEnd(tempStart);
+      setTempStart(picked);
+    } else {
+      setTempEnd(picked);
     }
-    return '시간 정보 없음';
   };
 
-  const getStartTimestamp = notice => {
-    const date = notice?.startDate;
-    const time = notice?.startTime || '00:00:00';
-    if (!date) return 0;
-    const timestamp = new Date(`${date}T${time}`).getTime();
-    return Number.isNaN(timestamp) ? 0 : timestamp;
+  // 기간 적용
+  const applyRange = () => {
+    setStartDate(tempStart);
+    setEndDate(tempEnd);
+    setRangeModalOpen(false);
   };
 
-  // 정렬된 이벤트 목록
-  const sortedEvents = [...events].sort((a, b) => {
-    // 거리순 정렬 (실제로는 거리 계산 필요)
-    const idA = (a.noticeId ?? a.id ?? '').toString();
-    const idB = (b.noticeId ?? b.id ?? '').toString();
-    return idA.localeCompare(idB);
-  });
+  // 빠른 범위
+  const applyToday = () => {
+    const t = new Date();
+    setStartDate(t);
+    setEndDate(t);
+    setSelectedQuick('today');
+  };
+  const applyThisWeek = () => {
+    const s = new Date();
+    const e = new Date();
+    e.setDate(e.getDate() + 7);
+    setStartDate(s);
+    setEndDate(e);
+    setSelectedQuick('week');
+  };
 
-  const hasEvents = !loading && sortedEvents.length > 0;
+  // 초기화
+  const clearFilters = () => {
+    setSelectedLevels([]);
+    setStartDate(null);
+    setEndDate(null);
+    setSelectedQuick(null);
+  };
+
+  // 캘린더 마킹
+  const markedDates = useMemo(() => {
+    const marks = {};
+    if (tempStart) {
+      const s = dateToStr(tempStart);
+      marks[s] = { startingDay: true, color: '#F77735', textColor: '#FFFFFF' };
+      if (tempEnd) {
+        let d = new Date(tempStart);
+        while (d <= tempEnd) {
+          const key = dateToStr(d);
+          marks[key] = { ...(marks[key] || {}), color: '#FFE9DA', textColor: '#242424' };
+          d.setDate(d.getDate() + 1);
+        }
+        const e = dateToStr(tempEnd);
+        marks[e] = { ...marks[e], endingDay: true, color: '#F77735', textColor: '#FFFFFF' };
+        marks[s] = { ...marks[s], color: '#F77735', textColor: '#FFFFFF' };
+      }
+    }
+    return marks;
+  }, [tempStart, tempEnd]);
+
+  // 왼쪽 필터 패널 (버튼 포함)
+  const FilterPane = () => (
+    <View
+      style={[
+        styles.filterBar,
+        isWide && styles.filterBarWide, // 넓은 화면에서는 세로로 늘리고 하단에 버튼 고정
+      ]}
+    >
+      <View style={{ gap: 14 }}>
+        {/* 레벨 */}
+        <View style={styles.filterRow}>
+          <Text style={styles.filterLabel}>소음 수준</Text>
+          <View style={styles.chipsWrap}>
+            {LEVEL_KEYS.map(k => {
+              const active = selectedLevels.includes(k);
+              return (
+                <Pressable
+                  key={k}
+                  onPress={() => toggleLevel(k)}
+                  style={({ pressed }) => [
+                    styles.chip,
+                    active && styles.chipActive,
+                    pressed && styles.chipPressed,
+                  ]}
+                >
+                  <View style={styles.chipDotWrap}>
+                    <View style={[styles.chipDot, { backgroundColor: levelMap[k].color }]} />
+                  </View>
+                  <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                    {levelMap[k].label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* 기간 */}
+        <View style={styles.filterRow}>
+          <Text style={styles.filterLabel}>기간</Text>
+
+          {/* 빠른 범위 */}
+          <View style={styles.quickRow}>
+            <Pressable
+              onPress={applyToday}
+              style={({ pressed }) => [
+                styles.quickBtn,
+                selectedQuick === 'today' && styles.quickBtnActive,
+                pressed && { opacity: 0.9 },
+              ]}
+            >
+              <MaterialCommunityIcons
+                name="calendar-today"
+                size={18}
+                color={selectedQuick === 'today' ? '#FFFFFF' : '#242424'}
+              />
+              <Text style={[styles.quickText, selectedQuick === 'today' && styles.quickTextActive]}>
+                오늘
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={applyThisWeek}
+              style={({ pressed }) => [
+                styles.quickBtn,
+                selectedQuick === 'week' && styles.quickBtnActive,
+                pressed && { opacity: 0.9 },
+              ]}
+            >
+              <MaterialCommunityIcons
+                name="calendar-week"
+                size={18}
+                color={selectedQuick === 'week' ? '#FFFFFF' : '#242424'}
+              />
+              <Text style={[styles.quickText, selectedQuick === 'week' && styles.quickTextActive]}>
+                이번 주
+              </Text>
+            </Pressable>
+          </View>
+
+          {/* 수동 기간 선택 */}
+          <View style={styles.dateRow}>
+            <Pressable
+              onPress={openRangeModal}
+              style={({ pressed }) => [styles.dateButton, pressed && styles.dateButtonPressed]}
+            >
+              <MaterialCommunityIcons name="calendar-range" size={20} color="#242424" />
+              <Text style={styles.dateText}>
+                {startDate || endDate
+                  ? `${startDate ? dateToStr(startDate) : '?'} ~ ${endDate ? dateToStr(endDate) : '?'}`
+                  : '기간 선택'}
+              </Text>
+              {(startDate || endDate) && (
+                <Pressable
+                  onPress={() => {
+                    setStartDate(null);
+                    setEndDate(null);
+                    setSelectedQuick(null);
+                  }}
+                  hitSlop={10}
+                  style={styles.clearX}
+                >
+                  <MaterialCommunityIcons name="close-circle" size={20} color="#BFBFBF" />
+                </Pressable>
+              )}
+            </Pressable>
+
+            <Pressable
+              onPress={clearFilters}
+              style={({ pressed }) => [styles.resetBtn, pressed && styles.resetBtnPressed]}
+            >
+              <MaterialCommunityIcons name="backup-restore" size={18} color="#242424" />
+              <Text style={styles.resetText}>모두 해제</Text>
+            </Pressable>
+          </View>
+        </View>
+      </View>
+
+      {/* ⬇️ 왼쪽 패널 하단 고정 버튼(넓은 화면에서 바닥에 붙음) */}
+      <View style={styles.leftFooter}>
+        <Pressable
+          onPress={() => router.push('/register')}
+          style={({ pressed }) => [styles.fabButtonInline, pressed && styles.fabButtonPressed]}
+        >
+          <View style={styles.fabButtonContentInline}>
+            <MaterialCommunityIcons name="plus" size={20} color="#FFFFFF" />
+            <Text style={styles.fabTextInline}>이벤트 등록하기</Text>
+          </View>
+        </Pressable>
+      </View>
+    </View>
+  );
+
+  // 카드 렌더
+  const renderItem = ({ item }) => {
+    const levelKey = normalizeLevelKey(item.noiseLevel);
+    const levelInfo = levelMap[levelKey] || levelMap.DEFAULT;
+    const displayUnit = item.roomLabel ?? (item.roomId ? `${item.roomId}호` : '전체 공지');
+    const displayDate = formatDateRangeText(item.startDate, item.endDate);
+    const displayTime = formatTimeRange(item.startTime, item.endTime);
+    const isMyHome = item?.isMyRoom === true || (item?.roomId && item.roomId === MY_ROOM_ID);
+
+    return (
+      <ListCard
+        accentColor="#F77735"
+        bgColor="#FFFFFF"
+        borderColor="#BFBFBF"
+        style={styles.eventCard}
+      >
+        <View style={styles.cardHeader}>
+          <Text style={styles.unitText}>{displayUnit}</Text>
+          <Text style={styles.titleText} numberOfLines={2}>
+            {item.content}
+          </Text>
+
+          {isMyHome && (
+            <View style={styles.myBadge}>
+              <MaterialCommunityIcons name="home-heart" size={14} color="#F77735" />
+              <Text style={styles.myBadgeText}>우리 집</Text>
+            </View>
+          )}
+        </View>
+
+        <View style={styles.cardDetails}>
+          <View style={styles.detailRow}>
+            <MaterialCommunityIcons name="calendar-outline" size={18} color="#6B6B6B" />
+            <Text style={styles.detailText}>{displayDate}</Text>
+          </View>
+          <View style={styles.detailRow}>
+            <MaterialCommunityIcons name="clock-outline" size={18} color="#6B6B6B" />
+            <Text style={styles.detailText}>{displayTime}</Text>
+          </View>
+          <View style={styles.detailRow}>
+            <MaterialCommunityIcons name="volume-high" size={18} color={levelInfo.color} />
+            <Text style={[styles.detailText, { color: levelInfo.color }]}>
+              예상 소음 수준 : {levelMap[levelKey]?.label || '정보 없음'}
+            </Text>
+          </View>
+        </View>
+      </ListCard>
+    );
+  };
 
   return (
     <View style={styles.container}>
-      {/* 상단 헤더 영역 (PageHeader로 통일) */}
       <PageHeader
-        title="소음 이벤트"
-        subtitle="등록된 주변 세대의 소음 이벤트를 확인해보세요!"
+        title="소음 일정 공지"
+        subtitle="등록된 주변 세대의 소음 일정을 확인해보세요!"
         rightSlot={
           <NavBar
             title={navTitle}
@@ -129,7 +439,7 @@ export default function NoticeScreen() {
         </View>
       ) : error ? (
         <View style={styles.stateContainer}>
-          <MaterialCommunityIcons name="alert-circle-outline" size={48} color="#BFBFBF" />
+          <MaterialCommunityIcons name="alert-circle-outline" size={56} color="#BFBFBF" />
           <Text style={styles.stateText}>{error}</Text>
           <Pressable
             onPress={fetchNotices}
@@ -138,253 +448,364 @@ export default function NoticeScreen() {
             <Text style={styles.retryButtonText}>다시 시도</Text>
           </Pressable>
         </View>
-      ) : hasEvents ? (
-        <FlatList
-          data={sortedEvents}
-          keyExtractor={(item, index) => (item.noticeId ?? item.id ?? index).toString()}
-          contentContainerStyle={styles.listContainer}
-          renderItem={({ item }) => {
-            const levelKey = (item.noiseLevel || '').toUpperCase();
-            const levelInfo = levelMap[levelKey] || levelMap.DEFAULT;
-            const displayUnit = item.roomLabel ?? (item.roomId ? `${item.roomId}호` : '전체 공지');
-            const displayDate = formatDateRange(item.startDate, item.endDate);
-            const displayTime = formatTimeRange(item.startTime, item.endTime);
-            return (
-              <ListCard
-                accentColor="#F77735"
-                bgColor="#FFFFFF"
-                borderColor="#BFBFBF"
-                style={styles.eventCard}
-              >
-                {/* 상단: 호수 + 제목 */}
-                <View style={styles.cardHeader}>
-                  <Text style={styles.unitText}>{displayUnit}</Text>
-                  <Text style={styles.titleText} numberOfLines={2}>
-                    {item.content}
-                  </Text>
-                </View>
-
-                {/* 하단: 날짜 / 시간 / 예상 소음 수준 */}
-                <View style={styles.cardDetails}>
-                  <View style={styles.detailRow}>
-                    <MaterialCommunityIcons name="calendar-outline" size={16} color="#6B6B6B" />
-                    <Text style={styles.detailText}>{displayDate}</Text>
-                  </View>
-                  <View style={styles.detailRow}>
-                    <MaterialCommunityIcons name="clock-outline" size={16} color="#6B6B6B" />
-                    <Text style={styles.detailText}>{displayTime}</Text>
-                  </View>
-                  <View style={styles.detailRow}>
-                    <MaterialCommunityIcons name="volume-high" size={16} color={levelInfo.color} />
-                    <Text style={[styles.detailText, { color: levelInfo.color }]}>
-                      예상 소음 수준 : {levelInfo.label}
-                    </Text>
-                  </View>
-                </View>
-              </ListCard>
-            );
-          }}
-          showsVerticalScrollIndicator={true}
-        />
       ) : (
-        <View style={styles.emptyState}>
-          <MaterialCommunityIcons
-            name="message-text-outline"
-            size={80}
-            color="#BFBFBF"
-            style={styles.emptyIcon}
-          />
-          <Text style={styles.emptyText}>등록된 소음 이벤트가 없습니다.</Text>
-
-          {/* 플로팅 액션 버튼 - 빈 상태일 때만 표시 */}
-          <View style={styles.fabContainer}>
-            <Pressable
-              onPress={() => router.push('/register')}
-              style={({ pressed }) => [styles.fabButton, pressed && styles.fabButtonPressed]}
-            >
-              <View style={styles.fabButtonContent}>
-                <MaterialCommunityIcons name="plus" size={18} color="#FFFFFF" />
-                <Text style={styles.fabText}>이벤트 등록하기</Text>
+        <>
+          {isWide ? (
+            <View style={styles.horizontalWrap}>
+              {/* ⬅️ 왼쪽 패널(필터 + 하단 버튼 고정) */}
+              <View style={styles.leftPane}>
+                <FilterPane />
               </View>
-            </Pressable>
+
+              {/* ➡️ 오른쪽 리스트(불필요한 하단 여백 제거) */}
+              <View style={styles.rightPane}>
+                {hasEvents ? (
+                  <FlatList
+                    data={filteredEvents}
+                    keyExtractor={(item, index) => (item.noticeId ?? item.id ?? index).toString()}
+                    contentContainerStyle={styles.listContainer}
+                    renderItem={renderItem}
+                    showsVerticalScrollIndicator
+                  />
+                ) : (
+                  <View style={[styles.listContainer, { flex: 1 }]}>
+                    <View style={styles.emptyState}>
+                      <MaterialCommunityIcons
+                        name="message-text-outline"
+                        size={88}
+                        color="#BFBFBF"
+                        style={styles.emptyIcon}
+                      />
+                      <Text style={styles.emptyText}>등록된 소음 이벤트가 없습니다.</Text>
+                    </View>
+                  </View>
+                )}
+              </View>
+            </View>
+          ) : // 좁은 화면: 필터가 상단에, 버튼은 필터 하단에 자연스럽게 표시됨
+          hasEvents ? (
+            <FlatList
+              data={filteredEvents}
+              keyExtractor={(item, index) => (item.noticeId ?? item.id ?? index).toString()}
+              contentContainerStyle={styles.listContainer}
+              ListHeaderComponent={<FilterPane />}
+              renderItem={renderItem}
+              showsVerticalScrollIndicator
+            />
+          ) : (
+            <FlatList
+              data={[]}
+              ListHeaderComponent={<FilterPane />}
+              ListEmptyComponent={
+                <View style={styles.emptyState}>
+                  <MaterialCommunityIcons
+                    name="message-text-outline"
+                    size={88}
+                    color="#BFBFBF"
+                    style={styles.emptyIcon}
+                  />
+                  <Text style={styles.emptyText}>등록된 소음 이벤트가 없습니다.</Text>
+                </View>
+              }
+              contentContainerStyle={styles.listContainer}
+            />
+          )}
+        </>
+      )}
+
+      {/* ⛔️ 기존 절대 위치 FAB 제거: 오른쪽 리스트 바닥 여백 사라짐 */}
+      {/* (삭제됨) */}
+
+      {/* 기간 선택 모달 */}
+
+      <Modal
+        visible={rangeModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={closeRangeModal}
+      >
+        <TouchableWithoutFeedback onPress={closeRangeModal}>
+          <View style={styles.backdrop} />
+        </TouchableWithoutFeedback>
+
+        <View style={[styles.modalWrap, { bottom: TAB_BAR_HEIGHT + 8 }]}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>기간 선택</Text>
+              <Pressable onPress={closeRangeModal} hitSlop={10} style={styles.modalClose}>
+                <MaterialCommunityIcons name="close" size={22} color="#6B6B6B" />
+              </Pressable>
+            </View>
+
+            <Calendar
+              onDayPress={d => onPickDay(d)}
+              markedDates={markedDates}
+              markingType="period"
+              theme={{
+                calendarBackground: '#FFFFFF',
+                textSectionTitleColor: '#6B6B6B',
+                monthTextColor: '#242424',
+                arrowColor: '#242424',
+                todayTextColor: '#F77735',
+                dayTextColor: '#242424',
+                textDisabledColor: '#C9C9C9',
+                textDayFontSize: 15,
+                textMonthFontSize: 18,
+                textDayHeaderFontSize: 13,
+              }}
+              style={styles.calendar}
+              firstDay={1}
+            />
+
+            <View style={styles.modalFooter}>
+              <View style={styles.rangePreview}>
+                <MaterialCommunityIcons name="calendar-range" size={18} color="#242424" />
+                <Text style={styles.rangeText}>
+                  {tempStart || tempEnd
+                    ? `${tempStart ? dateToStr(tempStart) : '?'} ~ ${tempEnd ? dateToStr(tempEnd) : '?'}`
+                    : '시작일을 선택한 뒤 종료일을 선택하세요'}
+                </Text>
+              </View>
+              <View style={styles.modalButtons}>
+                <Pressable
+                  onPress={() => {
+                    setTempStart(null);
+                    setTempEnd(null);
+                  }}
+                  style={({ pressed }) => [
+                    styles.modalBtn,
+                    styles.modalBtnGhost,
+                    pressed && { opacity: 0.9 },
+                  ]}
+                >
+                  <Text style={styles.modalBtnGhostText}>초기화</Text>
+                </Pressable>
+                <Pressable
+                  onPress={applyRange}
+                  style={({ pressed }) => [
+                    styles.modalBtn,
+                    styles.modalBtnPrimary,
+                    pressed && { opacity: 0.95 },
+                  ]}
+                >
+                  <Text style={styles.modalBtnPrimaryText}>적용</Text>
+                </Pressable>
+              </View>
+            </View>
           </View>
         </View>
-      )}
-
-      {/* 플로팅 액션 버튼 - 이벤트가 있을 때 */}
-      {hasEvents && !loading && !error && (
-        <View style={styles.fabContainer}>
-          <Pressable
-            onPress={() => router.push('/register')}
-            style={({ pressed }) => [styles.fabButton, pressed && styles.fabButtonPressed]}
-          >
-            <View style={styles.fabButtonContent}>
-              <MaterialCommunityIcons name="plus" size={18} color="#FFFFFF" />
-              <Text style={styles.fabText}>이벤트 등록하기</Text>
-            </View>
-          </Pressable>
-        </View>
-      )}
+      </Modal>
     </View>
   );
 }
 
+// 스타일
 const styles = StyleSheet.create({
-  container: {
+  container: { flex: 1, backgroundColor: '#FFF' },
+
+  // 2열 레이아웃
+  horizontalWrap: {
     flex: 1,
-    backgroundColor: '#FFF',
-  },
-  // 아래 스타일들은 기존 코드 보존을 위해 그대로 둠 (헤더는 PageHeader가 처리)
-  headerContainer: {
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#BFBFBF',
-  },
-  headerTop: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
-  },
-  backButton: {
-    marginTop: 4,
-  },
-  headerContent: {
-    flex: 1,
-    gap: 8,
-  },
-  headerRight: {
-    alignItems: 'flex-end',
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: '#242424',
-  },
-  subtitle: {
-    fontSize: 14,
-    color: '#6B6B6B',
-  },
-  sortContainer: {
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F0F0F0',
-    alignItems: 'flex-start',
-  },
-  listContainer: {
-    paddingHorizontal: 20,
+    gap: 20,
+    paddingHorizontal: 120,
+    paddingBottom: 24, // ⬇️ 기존 120 제거로 오른쪽 리스트 바닥 여백 최소화
     paddingTop: 12,
-    paddingBottom: 100, // 플로팅 버튼을 위한 여백
   },
-  eventCard: {
-    marginBottom: 12,
+  leftPane: {
+    width: 380, // ⬅️ 고정 폭(필터 패널)
+    alignSelf: 'stretch', // ⬅️ 세로로 늘려서 하단 버튼 고정에 활용
   },
-  cardHeader: {
+  rightPane: { flex: 1 },
+
+  // 오른쪽 리스트 컨테이너 여백 축소
+  listContainer: { paddingHorizontal: 20, paddingBottom: 24 },
+
+  // 필터 바
+  filterBar: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#F0F0F0',
+    borderRadius: 18,
+    padding: 16,
+    gap: 14,
+  },
+  // 넓은 화면: 필터 박스를 세로로 늘리고 하단에 버튼 고정
+  filterBarWide: {
+    flexGrow: 1,
+    justifyContent: 'space-between',
+    paddingBottom: 16,
+  },
+
+  filterRow: { gap: 10 },
+  filterLabel: { fontSize: 15, color: '#6B6B6B', fontWeight: '700' },
+
+  chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 12,
+    borderRadius: 999,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderWidth: 1,
+    borderColor: '#EAEAEA',
+    backgroundColor: '#FAFAFA',
   },
-  unitText: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#F77735',
-    marginRight: 12,
-  },
-  titleText: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#242424',
-    flex: 1,
-  },
-  cardDetails: {
-    gap: 8,
-  },
-  detailRow: {
+  chipActive: { backgroundColor: '#FFF3EB', borderColor: '#F7C9A8' },
+  chipPressed: { opacity: 0.9 },
+  chipDotWrap: { width: 12, height: 12, borderRadius: 6, marginRight: 8, overflow: 'hidden' },
+  chipDot: { width: '100%', height: '100%', borderRadius: 6 },
+  chipText: { fontSize: 14, color: '#242424', fontWeight: '600' },
+  chipTextActive: { color: '#C9652A' },
+
+  // 빠른 범위
+  quickRow: { flexDirection: 'row', gap: 10 },
+  quickBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#EAEAEA',
+    backgroundColor: '#FFFFFF',
   },
-  detailText: {
-    fontSize: 14,
-    color: '#242424',
+  quickBtnActive: { backgroundColor: '#F77735', borderColor: '#F77735' },
+  quickText: { fontSize: 14, color: '#242424', fontWeight: '600' },
+  quickTextActive: { color: '#FFFFFF' },
+
+  dateRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
+  dateButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#FAFAFA',
+    borderWidth: 1,
+    borderColor: '#EAEAEA',
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 14,
   },
+  dateButtonPressed: { opacity: 0.9 },
+  dateText: { fontSize: 14, color: '#242424', fontWeight: '700' },
+  clearX: { marginLeft: 4 },
+
+  resetBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#EAEAEA',
+    backgroundColor: '#FFFFFF',
+  },
+  resetBtnPressed: { opacity: 0.9 },
+  resetText: { fontSize: 14, color: '#242424', fontWeight: '600' },
+
+  // 카드/상태
+  eventCard: { marginTop: 12 },
+  cardHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 },
+  unitText: { fontSize: 19, fontWeight: '800', color: '#F77735', marginRight: 12, minWidth: 72 },
+  titleText: { fontSize: 18, fontWeight: '700', color: '#242424', flex: 1 },
+  myBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderWidth: 1,
+    borderColor: '#F7C9A8',
+    backgroundColor: '#FFF3EB',
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    borderRadius: 999,
+    marginLeft: 8,
+  },
+  myBadgeText: { fontSize: 12, fontWeight: '700', color: '#C9652A' },
+
+  cardDetails: { gap: 8 },
+  detailRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  detailText: { fontSize: 15, color: '#242424' },
+
   stateContainer: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 16,
+    gap: 18,
     paddingHorizontal: 20,
     paddingBottom: 100,
   },
-  stateText: {
-    fontSize: 16,
-    color: '#6B6B6B',
-    textAlign: 'center',
-  },
+  stateText: { fontSize: 16, color: '#6B6B6B', textAlign: 'center' },
   retryButton: {
     backgroundColor: '#F77735',
     paddingVertical: 10,
     paddingHorizontal: 20,
     borderRadius: 12,
   },
-  retryButtonPressed: {
-    backgroundColor: '#C9652A',
-  },
-  retryButtonText: {
-    fontSize: 14,
-    color: '#FFFFFF',
-    fontWeight: '600',
-  },
+  retryButtonPressed: { backgroundColor: '#C9652A' },
+  retryButtonText: { fontSize: 14, color: '#FFFFFF', fontWeight: '600' },
+
   emptyState: {
-    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 16,
     paddingHorizontal: 20,
-    paddingBottom: 100, // 버튼을 위한 여백
+    paddingVertical: 40,
   },
-  emptyIcon: {
-    marginBottom: 8,
+  emptyIcon: { marginBottom: 8 },
+  emptyText: { fontSize: 16, color: '#6B6B6B', marginBottom: 8 },
+
+  // ⬇️ 왼쪽 패널 하단 버튼(인라인)
+  leftFooter: {
+    marginTop: 12,
   },
-  emptyText: {
-    fontSize: 16,
-    color: '#6B6B6B',
-    marginBottom: 40,
-  },
-  fabContainer: {
-    position: 'absolute',
-    right: 20,
-    bottom: 40,
-  },
-  fabButton: {
+  fabButtonInline: {
     backgroundColor: '#F77735',
-    paddingVertical: 10,
+    paddingVertical: 14, // ⬆️ 살짝 키움
     paddingHorizontal: 20,
-    borderRadius: 12,
-    elevation: 4,
+    borderRadius: 14, // ⬆️ 살짝 둥글게
+    alignSelf: 'flex-start',
+    elevation: 2,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 3.84,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.18,
+    shadowRadius: 2,
   },
-  fabButtonPressed: {
-    backgroundColor: '#C9652A',
+  fabButtonPressed: { backgroundColor: '#C9652A' },
+  fabButtonContentInline: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  fabTextInline: { fontSize: 15, color: '#FFFFFF', fontWeight: '800' }, // ⬆️ 폰트 키움
+
+  // 모달
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
+  modalWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: 16 },
+  modalCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    padding: 14,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 6,
+    elevation: 8,
   },
-  fabButtonContent: {
+  modalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    justifyContent: 'space-between',
+    padding: 6,
+    marginBottom: 10,
   },
-  fabText: {
-    fontSize: 14,
-    color: '#FFFFFF',
-    fontWeight: '600',
-  },
-  sortLabel: {
-    fontSize: 14,
-    color: '#6B6B6B',
-    fontWeight: '600',
-  },
+  modalTitle: { fontSize: 18, fontWeight: '800', color: '#242424' },
+  modalClose: { padding: 8 },
+  calendar: { borderRadius: 12, overflow: 'hidden' },
+  modalFooter: { marginTop: 10, gap: 12 },
+  rangePreview: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  rangeText: { fontSize: 14, color: '#242424', fontWeight: '700' },
+  modalButtons: { flexDirection: 'row', gap: 10, justifyContent: 'flex-end' },
+  modalBtn: { paddingVertical: 12, paddingHorizontal: 16, borderRadius: 12 },
+  modalBtnGhost: { borderWidth: 1, borderColor: '#EAEAEA', backgroundColor: '#FFFFFF' },
+  modalBtnGhostText: { color: '#242424', fontWeight: '800', fontSize: 14 },
+  modalBtnPrimary: { backgroundColor: '#F77735' },
+  modalBtnPrimaryText: { color: '#FFFFFF', fontWeight: '800', fontSize: 14 },
 });

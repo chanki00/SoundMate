@@ -2,7 +2,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Dimensions, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { Button, IconButton, Modal, Text as PaperText, Portal } from 'react-native-paper';
-import { getAlarmList } from '../src/api/alarm';
+import { getAlarmList, markAlarmsAsRead } from '../src/api/alarm';
 // 필요하면 dayjs를 써도 됨
 
 const COLORS = {
@@ -25,6 +25,7 @@ export default function NotificationSheet({
   initialTab = '전체',
   tabs = ['전체', '찌르기 알림', '내 찌르기', '내 소리'],
 }) {
+  const [isFlushing, setIsFlushing] = useState(false);
   const [activeTab, setActiveTab] = useState(initialTab);
   const [items, setItems] = useState([]);
   const [pageInfo, setPageInfo] = useState({ page: 0, size: 20, lastId: null, hasNext: false });
@@ -35,13 +36,7 @@ export default function NotificationSheet({
     maxWidth
   );
 
-  // const filtered = useMemo(() => {
-  //   if (activeTab === '전체') return notifications;
-  //   if (activeTab === '찌르기 알림') return notifications.filter(n => n.type === '찌르기');
-  //   if (activeTab === '내 찌르기') return notifications.filter(n => n.type === '내 찌르기');
-  //   if (activeTab === '내 소리') return notifications.filter(n => n.type === '내 소리');
-  //   return notifications;
-  // }, [activeTab, notifications]);
+
     const load = useCallback(async ({ reset } = { reset: false }) => {
     if (!myRoomId) return;
     setLoading(true);
@@ -67,6 +62,32 @@ export default function NotificationSheet({
     if (visible) load({ reset: true });
   }, [visible, activeTab, load]);
 
+  // ✅ 닫기 직전에 "전체" 기준으로 미읽음 ID 모아서 벌크 읽음 처리
+  const flushUnreadOnClose = useCallback(async () => {
+    if (isFlushing || myRoomId == null) return;
+    setIsFlushing(true);
+    try {
+      // 전체 탭 1페이지 크게 가져와서(필요시 size 조절) unread만 ID 추출
+      const { items: allItems } = await getAlarmList('전체', myRoomId, { page: 0, size: 200 });
+      const unreadIds = allItems.filter(it => it.unread).map(it => Number(it.id));
+      if (unreadIds.length > 0) {
+        await markAlarmsAsRead({ myRoomId, alarmIds: unreadIds });
+      }
+      // 화면에도 즉시 반영(옵티미스틱)
+      setItems(prev => prev.map(it => it.unread ? { ...it, unread: false, read: true } : it));
+    } catch (e) {
+      console.warn('[flushUnreadOnClose] failed', e);
+    } finally {
+      setIsFlushing(false);
+    }
+  }, [myRoomId, isFlushing]);
+
+  // 모달 닫기 핸들러: 먼저 flush → 그 다음 onClose()
+  const handleClose = useCallback(async () => {
+    await flushUnreadOnClose();
+    onClose?.();
+  }, [flushUnreadOnClose, onClose]);
+
   const onEndReached = () => {
     if (!loading && pageInfo.hasNext) {
       load({ reset: false });
@@ -77,7 +98,7 @@ export default function NotificationSheet({
     <Portal>
       <Modal
         visible={visible}
-        onDismiss={onClose}
+        onDismiss={handleClose}
         dismissable
         overlayAccessibilityLabel="알림 패널 배경"
         /** 오른쪽 정렬 + 오른쪽 벽에서 gutter만큼 띄우기 */
@@ -90,14 +111,10 @@ export default function NotificationSheet({
         <View style={[styles.sheet, { width: sheetWidth }]}>
           {/* 헤더 */}
           <View style={styles.header}>
-            {/* <PaperText variant="titleMedium" style={styles.headerTitle}>
-              알림 ({notifications.length})
-            </PaperText> */}
             <PaperText variant="titleMedium" style={styles.headerTitle}>
-              알림 ({items.length})
+              알림 ({items.filter(i => i.unread).length})
             </PaperText>
-            <IconButton icon="close" size={20} onPress={onClose} accessibilityLabel="알림 패널 닫기" />
-          </View>
+            <IconButton icon="close" size={20} onPress={handleClose} accessibilityLabel="알림 패널 닫기" />          </View>
 
           {/* 탭 */}
           <View style={styles.tabsRow}>

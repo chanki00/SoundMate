@@ -72,3 +72,35 @@ export const getWeeklyCompare = async (time, roomId) => {
   });
 };
 
+/**
+ * 요일별 최대 dB 요약 조회
+ * @param {number} roomId - 방 ID
+ * @returns {Promise<Object>} 요약 데이터
+ */
+export const getWeeklyMaxDbDaily = async (roomId) => {
+  return await getRequest('/api/report/weekly/maxdb', {
+    params: { roomId },
+  });
+};
+
+/**
+ * 요일별 평균 dB 요약 조회
+ * @param {number} roomId - 방 ID
+ * @returns {Promise<Object>} 요약 데이터
+ */
+export const getWeeklyAvgDbDaily = async (roomId) => {
+  return await getRequest('/api/report/weekly/avgdb', {
+    params: { roomId },
+  });
+};
+
+/**
+ * 요일별 소음 지속 시간 요약 조회
+ * @param {number} roomId - 방 ID
+ * @returns {Promise<Object>} 요약 데이터
+ */
+export const getWeeklyDurationDaily = async (roomId) => {
+  return await getRequest('/api/report/weekly/duration', {
+    params: { roomId },
+  });
+};
