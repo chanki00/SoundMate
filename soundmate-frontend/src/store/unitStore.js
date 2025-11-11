@@ -1,5 +1,5 @@
 // src/store/unitStore.js
-const { create } = require('zustand');
+import { create } from 'zustand/index.js';
 
 import { getItem, removeItem, setItem } from '../utils/storage';
 import { deactivateCurrentFcmToken } from '../api/fcmTokens';
