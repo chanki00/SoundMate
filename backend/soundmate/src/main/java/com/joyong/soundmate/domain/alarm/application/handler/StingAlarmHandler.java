@@ -30,8 +30,8 @@ public class StingAlarmHandler {
         event.stings().forEach(sting -> {
             Alarm alarm = Alarm.builder()
                     .type(AlarmType.STING)
-                    .sender(sting.getStingerRoom())
-                    .receiver(sting.getVictimRoom())
+                    .sender(sting.getVictimRoom())
+                    .receiver(sting.getStingerRoom())
                     .body("이웃이 나를 찔렀습니다.") // DB에는 피해자 기준 문구로 저장
                     .build();
             alarmService.send(alarm);
