@@ -102,19 +102,29 @@ export const getAlarmList = async (tabLabel, myRoomId, options = {}) => {
        || (a.type === 'STING' && !isSentByMe) // 찌르기 당함
      );
 
+    const text =
+      a.body ??
+      (a.type === 'SELF_WARNING'
+        ? '내 소음 경고가 감지되었습니다.'
+        : (a.type === 'STING'
+            ? (isSentByMe
+                ? '찌르기에 성공했습니다.'       // 내가 보낸 찌르기
+                : (isReceived
+                    ? '이웃이 나를 찔렀습니다.'   // 내가 받은 찌르기
+                    : '알림'))
+            : '알림'
+          )
+      );
+
    return {
      id: String(a.alarmId),
      // 프론트 탭 라벨로 다시 치환
      type: TYPE_LABEL(a.type, myRoomId, a.senderRoomId, a.receiverRoomId),
-     text: a.body || (a.type === 'SELF_WARNING'
-             ? '내 소음 경고가 감지되었습니다.'
-             : '이웃이 찔렀습니다.'),
-     ago: timeAgo(a.createdAt ?? a.sentAt),
-     // DB 원본 read 값 (참고용)
-     read: !!a.read,
-     // 🔸 배지/집계는 이 값만 사용하세요
-     unread: unreadByPolicy,
-     raw: a, // 필요 시 상세 화면에서 활용
+      text,
+      ago: timeAgo(a.createdAt ?? a.sentAt),
+      read: !!a.read,
+      unread: unreadByPolicy,
+      raw: a,
    };
  });
  const unreadCount = items.reduce((acc, it) => acc + (it.unread ? 1 : 0), 0);
