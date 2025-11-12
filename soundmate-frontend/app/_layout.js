@@ -1,8 +1,9 @@
 // app/_layout.js (수정본)
 import * as Font from 'expo-font';
-import { Stack } from 'expo-router';
+import * as Notifications from 'expo-notifications';
+import { Stack, useRouter } from 'expo-router';
 import * as ScreenOrientation from 'expo-screen-orientation';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Platform, SafeAreaView, View } from 'react-native';
 import { MD3LightTheme, Provider as PaperProvider, configureFonts } from 'react-native-paper';
 
@@ -11,11 +12,161 @@ import { MD3LightTheme, Provider as PaperProvider, configureFonts } from 'react-
 import { getFcmTokenForWeb, listenForegroundMessages } from '../src/lib/firebaseWebPush.js';
 import useUnitStore from '../src/store/unitStore';
 import { syncFcmToken } from '../src/api/fcmTokens';
+import PopUp from '../components/PopUp';
 
 export default function RootLayout() {
+  const router = useRouter();
   const [ready, setReady] = useState(false);
   const unitInfo = useUnitStore(state => state.unitInfo);
   const roomId = unitInfo?.roomId ?? null;
+  const [popupData, setPopupData] = useState(null);
+
+  const formatTimeLabel = useCallback(timestamp => {
+    if (!timestamp) {
+      return new Date().toLocaleString('ko-KR', {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+    }
+    const date = new Date(timestamp);
+    if (Number.isNaN(date.getTime())) {
+      return '방금 전';
+    }
+    return date.toLocaleString('ko-KR', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  }, []);
+
+  const ensureObject = useCallback(value => {
+    if (!value) return {};
+    if (typeof value === 'object') return value;
+    if (typeof value === 'string') {
+      try {
+        return JSON.parse(value);
+      } catch {
+        return {};
+      }
+    }
+    return {};
+  }, []);
+
+  const normalizeNotificationPayload = useCallback(
+    raw => {
+      if (!raw) return null;
+      const content = raw?.request?.content ?? raw?.notification ?? raw?.content ?? {};
+      const mergedData =
+        content?.data ??
+        raw?.data ??
+        (raw?.request?.content ? raw?.request?.content?.data : undefined) ??
+        {};
+      const data = ensureObject(mergedData);
+
+      const typeCandidate =
+        data?.alarmType ??
+        data?.type ??
+        data?.category ??
+        data?.alarm_type ??
+        content?.data?.alarmType ??
+        content?.data?.type ??
+        content?.data?.category;
+
+      const type =
+        typeof typeCandidate === 'string'
+          ? typeCandidate.trim().toUpperCase()
+          : null;
+
+      const fallbackTitle =
+        type === 'SELF_WARNING'
+          ? '내 소리 알림'
+          : type === 'STING'
+            ? '찌르기 알림'
+            : '알림';
+      const title =
+        data?.title ??
+        content?.title ??
+        fallbackTitle;
+
+      const fallbackMessage =
+        type === 'SELF_WARNING'
+          ? '내 소음 경고가 감지되었습니다.'
+          : type === 'STING'
+            ? '이웃이 조용히 해달라고 요청했어요.'
+            : '';
+      const message =
+        data?.body ??
+        data?.message ??
+        content?.body ??
+        fallbackMessage;
+
+      const timestamp =
+        data?.sentAt ??
+        data?.createdAt ??
+        data?.timestamp ??
+        content?.data?.sentAt ??
+        content?.data?.createdAt ??
+        raw?.sentAt ??
+        raw?.createdAt ??
+        Date.now();
+
+      return {
+        type,
+        title,
+        message,
+        timestamp,
+      };
+    },
+    [ensureObject],
+  );
+
+  const navigateByAlarmType = useCallback(
+    type => {
+      if (!type) return;
+      const upper = type.toUpperCase();
+      if (upper === 'SELF_WARNING') {
+        router.push('/(tabs)/sound');
+      } else if (upper === 'STING') {
+        router.push('/(tabs)/notice');
+      }
+    },
+    [router],
+  );
+
+  const handleAlarmPayload = useCallback(
+    raw => {
+      const normalized = normalizeNotificationPayload(raw);
+      if (!normalized) return;
+      if (!normalized.type) return;
+      const importantTypes = ['SELF_WARNING', 'STING'];
+      if (!importantTypes.includes(normalized.type)) return;
+
+      setPopupData({
+        type: normalized.type,
+        title: normalized.title,
+        message: normalized.message,
+        timeLabel: formatTimeLabel(normalized.timestamp),
+      });
+    },
+    [formatTimeLabel, normalizeNotificationPayload],
+  );
+
+  const closePopup = useCallback(() => setPopupData(null), []);
+
+  const handleConfirm = useCallback(() => {
+    if (!popupData?.type) {
+      closePopup();
+      return;
+    }
+    const type = popupData.type;
+    closePopup();
+    navigateByAlarmType(type);
+  }, [closePopup, navigateByAlarmType, popupData?.type]);
 
   useEffect(() => {
     (async () => {
@@ -55,7 +206,7 @@ export default function RootLayout() {
         // (선택) 웹 포그라운드 메시지 로그
         unsub = listenForegroundMessages(payload => {
           console.log('🔔 웹 포그라운드 메시지:', payload);
-          // 여기서 토스트/배지 갱신 등 UI 처리 가능
+          handleAlarmPayload(payload);
         });
       } catch (e) {
         console.warn('웹 FCM 초기화 실패:', e);
@@ -63,7 +214,29 @@ export default function RootLayout() {
     })();
 
     return () => unsub();
-  }, [ready, roomId]);
+  }, [handleAlarmPayload, ready, roomId]);
+
+  // 네이티브 앱에서 포그라운드 알림 수신 핸들러
+  useEffect(() => {
+    if (!ready) return;
+    if (Platform.OS === 'web') return;
+
+    const receivedSub = Notifications.addNotificationReceivedListener(notification => {
+      handleAlarmPayload(notification);
+    });
+
+    const responseSub = Notifications.addNotificationResponseReceivedListener(response => {
+      const normalized = normalizeNotificationPayload(response?.notification);
+      if (normalized?.type) {
+        navigateByAlarmType(normalized.type);
+      }
+    });
+
+    return () => {
+      receivedSub?.remove();
+      responseSub?.remove();
+    };
+  }, [handleAlarmPayload, navigateByAlarmType, normalizeNotificationPayload, ready]);
 
   // react-native-paper 폰트 테마만 Pretendard로 설정
   const fontConfig = {
@@ -127,6 +300,16 @@ export default function RootLayout() {
           </Stack>
         </View>
       </SafeAreaView>
+      <PopUp
+        visible={!!popupData}
+        onClose={closePopup}
+        onConfirm={handleConfirm}
+        timeLabel={popupData?.timeLabel ?? ''}
+        title={popupData?.title ?? '알림'}
+        message={popupData?.message ?? ''}
+        confirmText={popupData?.type === 'SELF_WARNING' ? '내 소리 확인' : '알림 확인'}
+        cancelText="닫기"
+      />
     </PaperProvider>
   );
 }
