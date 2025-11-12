@@ -34,6 +34,9 @@ public class SoundData {
     @Column(name = "max_dB")
     private Long maxdB;
 
+    @Column(name = "noisescale")
+    private Integer noiseScale;
+
     // 현재는 GPU 서버 연동 전이라 null 허용
     @OneToMany(mappedBy = "soundData", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
