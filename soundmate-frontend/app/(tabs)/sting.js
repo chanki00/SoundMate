@@ -17,8 +17,7 @@ import NavBar from '../../components/NavBar';
 import PageHeader from '../../components/PageHeader';
 import PopUp from '../../components/PopUp'; // ✅ 공용 모달
 import { Text } from '../../components/Themed';
-import { createMultipleStings, getNoiseRanking } from '../../src/api/sting'; // ✅ 추가 import
-import useUnitStore from '../../src/store/unitStore';
+import { createMultipleStings, getNoiseRanking } from '../../src/api/sting';
 import { getRoomDisplayLabel } from '../../src/utils/room';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -164,8 +163,8 @@ export default function StingScreen() {
     }
 
     const payload = selectedRows.map(r => ({
-      victimRoomId: roomId,
-      stingerRoomId: r.roomId,
+      victimRoomId: r.roomId,
+      stingerRoomId: MY_ROOM_ID,
       avgDb: r.avg ?? 0,
       maxDb: r.max ?? 0,
       noiseType: r.preds?.[0]?.label ?? 'UNKNOWN',
