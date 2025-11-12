@@ -1,20 +1,22 @@
 package com.joyong.soundmate.global.firebase;
 
 import com.google.auth.oauth2.GoogleCredentials;
+import com.google.auth.oauth2.ServiceAccountCredentials;
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.FirebaseOptions;
 import com.google.firebase.messaging.FirebaseMessaging;
-import jakarta.annotation.PostConstruct;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import java.io.File;
 import java.io.FileInputStream;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 
 @Configuration
+@Slf4j
 public class FirebaseConfig {
+
     @Value("${firebase.config.path}")
     private String firebaseConfigPath;
 
@@ -24,24 +26,33 @@ public class FirebaseConfig {
         if (!file.exists()) {
             throw new IllegalStateException("Firebase key file not found: " + file.getAbsolutePath());
         }
+
         try (FileInputStream serviceAccount = new FileInputStream(file)) {
+            GoogleCredentials creds = GoogleCredentials.fromStream(serviceAccount);
+
+            // ▶ 서비스계정에서 projectId 추출 (null일 수도 있으니 체크)
+            String projectId = null;
+            if (creds instanceof ServiceAccountCredentials sac) {
+                projectId = sac.getProjectId();
+                log.info("🔑 ServiceAccount email={}", sac.getClientEmail());
+            }
+
             FirebaseOptions options = FirebaseOptions.builder()
-                    .setCredentials(GoogleCredentials.fromStream(serviceAccount))
+                    .setCredentials(creds)
+                    .setProjectId(projectId)   // ✅ 명시적으로 설정
                     .build();
 
-            if (FirebaseApp.getApps().isEmpty()) {
-                return FirebaseApp.initializeApp(options);
-            } else {
-                // 이미 초기화된 경우 첫 번째 앱 리턴
-                return FirebaseApp.getInstance();
-            }
+            FirebaseApp app = FirebaseApp.getApps().isEmpty()
+                    ? FirebaseApp.initializeApp(options)
+                    : FirebaseApp.getInstance();
+
+            log.info("🔥 Firebase initialized - projectId={}", app.getOptions().getProjectId());
+            return app;
         }
     }
 
-    /** 🔑 여기! FirebaseMessaging 빈을 노출해야 @Autowired 가능 */
     @Bean
     public FirebaseMessaging firebaseMessaging(FirebaseApp app) {
         return FirebaseMessaging.getInstance(app);
     }
-
 }
