@@ -55,13 +55,13 @@ public class AlarmService {
 
     /** 저장 + 발송 트리거: 새 트랜잭션으로 강제 */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public Long send(Alarm alarm) {
+    public Alarm  send(Alarm alarm) {
         log.debug("[DEBUG] AlarmService.send called");
         alarm.markReadyNow();               // createdAt, status=READY
         Alarm saved = alarmRepository.save(alarm);
         log.debug("[DEBUG] Alarm inserted id={}", saved.getAlarmId());
         eventPublisher.publishEvent(new AlarmCreatedEvent(saved)); // 이 이벤트는 또 AFTER_COMMIT에서 발송
-        return saved.getAlarmId();
+        return saved;
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
