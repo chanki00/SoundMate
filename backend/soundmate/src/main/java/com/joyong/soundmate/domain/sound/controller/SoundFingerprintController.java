@@ -1,9 +1,7 @@
 package com.joyong.soundmate.domain.sound.controller;
 
-import com.joyong.soundmate.domain.sound.dto.request.FingerprintCreateRequest;
-import com.joyong.soundmate.domain.sound.dto.request.SoundStemCreateRequest;
-import com.joyong.soundmate.domain.sound.dto.response.FingerprintResponse;
-import com.joyong.soundmate.domain.sound.dto.response.SoundStemResponse;
+import com.joyong.soundmate.domain.sound.dto.request.SoundFingerprintBatchRequest;
+import com.joyong.soundmate.domain.sound.dto.response.SoundFingerprintBatchResponse;
 import com.joyong.soundmate.domain.sound.service.SoundFingerprintService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -20,15 +18,11 @@ public class SoundFingerprintController {
 
     private final SoundFingerprintService soundFingerprintService;
 
-    @PostMapping("/stems")
-    public ResponseEntity<FingerprintResponse> createFingerprintViaStems(@Valid @RequestBody FingerprintCreateRequest request) {
-        Long fingerprintId = soundFingerprintService.createFingerprint(request);
-        return ResponseEntity.status(201).body(new FingerprintResponse(fingerprintId));
-    }
-
     @PostMapping("/fingerprint")
-    public ResponseEntity<SoundStemResponse> createStemViaFingerprint(@Valid @RequestBody SoundStemCreateRequest request) {
-        Long stemId = soundFingerprintService.createStem(request);
-        return ResponseEntity.status(201).body(new SoundStemResponse(stemId));
+    public ResponseEntity<SoundFingerprintBatchResponse> createFingerprintBatch(
+            @Valid @RequestBody SoundFingerprintBatchRequest request
+    ) {
+        SoundFingerprintBatchResponse response = soundFingerprintService.createFingerprints(request);
+        return ResponseEntity.status(201).body(response);
     }
 }

@@ -1,9 +1,9 @@
 package com.joyong.soundmate.domain.sound.dto.request;
 
-import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 
-public record SoundStemCreateRequest(
+public record SoundFingerprintBatchRequest(
         @NotNull Long soundDataId,
-        @NotBlank String stemType
+        @NotNull @Valid StemFingerprintsRequest stems
 ) {}
