@@ -1,5 +1,6 @@
 // app/(tabs)/sting.js
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -11,13 +12,12 @@ import {
   UIManager,
   View,
 } from 'react-native';
-import { router } from 'expo-router';
 import ListCard from '../../components/ListCard';
 import NavBar from '../../components/NavBar';
 import PageHeader from '../../components/PageHeader';
+import PopUp from '../../components/PopUp'; // ✅ 공용 모달
 import { Text } from '../../components/Themed';
 import { createMultipleStings, getNoiseRanking } from '../../src/api/sting';
-import PopUp from '../../components/PopUp'; // ✅ 공용 모달
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -154,8 +154,8 @@ export default function StingScreen() {
     if (selectedRows.length === 0) return;
 
     const payload = selectedRows.map((r) => ({
-      victimRoomId: MY_ROOM_ID,
-      stingerRoomId: r.roomId,
+      victimRoomId: r.roomId,
+      stingerRoomId: MY_ROOM_ID,
       avgDb: r.avg ?? 0,
       maxDb: r.max ?? 0,
       noiseType: r.preds?.[0]?.label ?? 'UNKNOWN',
