@@ -27,6 +27,7 @@ public class SoundIngestionService {
 
     private static final long THRESHOLD_DB = 40L;   // 저장 기준
     private static final long SELF_ALERT_DB = 55L;  // 자가 경고 기준
+    private static final long NOISE_SCALE_BOUNDARY_DB = 100L;
     private final AlarmService alarmService;
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
@@ -46,6 +47,7 @@ public class SoundIngestionService {
                 .startedAt(req.startedAt())
                 .avgdB(req.avgDb())
                 .maxdB(req.maxDb())
+                .noiseScale(determineNoiseScale(req.maxDb()))
                 .build();
 
         // SoundType은 GPU 서버 연동 후에 추가될 예정 (현재 null)
@@ -85,6 +87,13 @@ public class SoundIngestionService {
     private String toJsonOrEmpty(Object o) {
         try { return MAPPER.writeValueAsString(o); }
         catch (Exception e) { return ""; }
+    }
+
+    private int determineNoiseScale(Long maxDb) {
+        if (maxDb == null) {
+            return 1;
+        }
+        return maxDb >= NOISE_SCALE_BOUNDARY_DB ? 2 : 1;
     }
 
 }
