@@ -1,0 +1,13 @@
+{
+    "USE_FIELD": "labelText",
+    "MIN_DUR": 0.5,
+    "MAX_DUR": 5.0,
+    "EPOCHS": 40,
+    "BATCH": 64,
+    "SEED": 42,
+    "USE_MEAN_STD": true,
+    "AUGMENT": true,
+    "AUG_PER_SEG": 2,
+    "AUG_PROB": 0.8,
+    "USE_CLASS_WEIGHT": true
+}

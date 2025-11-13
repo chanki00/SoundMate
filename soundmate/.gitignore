@@ -59,7 +59,6 @@ uploads/
 temp/
 
 # Models
-models/*.h5
 models/*.pkl
 models/*.pt
 models/*.pth
