@@ -5,8 +5,10 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { Badge, IconButton } from 'react-native-paper';
 import NotificationSheet from '../components/NotificationSheet';
-import { Text } from './Themed';
 import { getUnreadAlarmCount } from '../src/api/alarm';
+import useUnitStore from '../src/store/unitStore';
+import { getRoomDisplayLabel } from '../src/utils/room';
+import { Text } from './Themed';
 
 const COLORS = {
   text: '#242424',
@@ -17,28 +19,34 @@ const COLORS = {
 };
 
 export default function NavBar({
-  title = '101호',
+  title,
   onPressBell,
-  bellCount = 0,      // 숫자 뱃지 필요 시 대비(사용 안 해도 OK)
+  bellCount = 0, // 숫자 뱃지 필요 시 대비(사용 안 해도 OK)
   reportCount = 0,
   showBottomBorder = true,
   textColor = COLORS.text,
   iconColor = COLORS.icon,
   bgColor = COLORS.bg,
 
-  // 로고
-  leftLogoSource,
-  onPressLeftLogo,
-
-  myRoomId = 1,
+  // ⬇️ 왼쪽 로고 관련 prop
+  leftLogoSource, // 예: require('../../assets/images/logo_black.png')
+  onPressLeftLogo, // 로고 눌렀을 때 (옵션)
+  myRoomId: myRoomIdProp,
 }) {
+  const unitInfo = useUnitStore(state => state.unitInfo);
+  const derivedTitle = title ?? getRoomDisplayLabel(unitInfo);
+  const resolvedRoomId = myRoomIdProp ?? unitInfo?.roomId ?? null;
   const [notifOpen, setNotifOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
 
   // ✅ 공통 갱신 함수: 프로젝트의 getRequest를 통해 baseURL/헤더 유지
   const fetchUnreadCount = useCallback(async () => {
     try {
-      const res = await getUnreadAlarmCount(myRoomId);
+      if (!resolvedRoomId) {
+        setUnreadCount(0);
+        return;
+      }
+      const res = await getUnreadAlarmCount(resolvedRoomId);
       // getRequest 반환 형태 안전하게 처리 (res.data 또는 res)
       const data = res?.data ?? res;
       setUnreadCount(Number(data?.unreadCount ?? 0));
@@ -46,7 +54,7 @@ export default function NavBar({
       // 실패 시 조용히 무시(표식만 미노출)
       // console.log(e);
     }
-  }, [myRoomId]);
+  }, [resolvedRoomId]);
 
   // 1) 최초 마운트 & myRoomId 변경 시
   useEffect(() => {
@@ -57,7 +65,7 @@ export default function NavBar({
   useFocusEffect(
     useCallback(() => {
       fetchUnreadCount();
-    }, [fetchUnreadCount])
+    }, [fetchUnreadCount]),
   );
 
   // 3) 알림 시트가 닫히면(읽음 반영됐을 가능성) 다시 조회
@@ -102,7 +110,7 @@ export default function NavBar({
 
         {/* 오른쪽: 타이틀 + 아이콘 */}
         <View style={styles.rightWrap}>
-          <Text style={[styles.title, { color: textColor }]}>{title}</Text>
+          <Text style={[styles.title, { color: textColor }]}>{derivedTitle}</Text>
 
           {/* 알림 아이콘: 빨간 점(showDot) */}
           <NavIcon
@@ -128,8 +136,10 @@ export default function NavBar({
       <NotificationSheet
         visible={notifOpen}
         onClose={() => setNotifOpen(false)}
-        topOffset={88}
-        myRoomId={myRoomId}
+        topOffset={88} // 네비게이션 높이만큼 아래 배치
+        /** 내부에서 /api/alarms/list/{type} + unread-count 호출 */
+        myRoomId={resolvedRoomId || undefined}
+        /** 선택: 초기 탭 지정 가능 ('전체' | '찌르기 알림' | '내 찌르기' | '내 소리') */
         initialTab="전체"
         width={380}
       />
@@ -137,7 +147,15 @@ export default function NavBar({
   );
 }
 
-function NavIcon({ name, onPress, count = 0, accessibilityLabel, iconColor, isS10 = false, showDot = false }) {
+function NavIcon({
+  name,
+  onPress,
+  count = 0,
+  accessibilityLabel,
+  iconColor,
+  isS10 = false,
+  showDot = false,
+}) {
   const iconSize = isS10 ? 24 : 34;
   const buttonSize = isS10 ? 28 : 36;
 
@@ -148,7 +166,7 @@ function NavIcon({ name, onPress, count = 0, accessibilityLabel, iconColor, isS1
         size={buttonSize}
         onPress={onPress}
         accessibilityLabel={accessibilityLabel}
-        style={styles.iconButton}   // ✅ 추가: 내부 여백 줄이기
+        style={styles.iconButton} // ✅ 추가: 내부 여백 줄이기
       />
 
       {count > 0 && (
@@ -162,7 +180,6 @@ function NavIcon({ name, onPress, count = 0, accessibilityLabel, iconColor, isS1
     </View>
   );
 }
-
 
 const styles = StyleSheet.create({
   container: {
@@ -198,12 +215,12 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   iconWrap: {
-      justifyContent: 'center',
-      alignItems: 'center',
-      position: 'relative',
+    justifyContent: 'center',
+    alignItems: 'center',
+    position: 'relative',
   },
 
-    // ✅ 아이콘 버튼 자체 여백 줄이기 (점이 더 가까이 붙게)
+  // ✅ 아이콘 버튼 자체 여백 줄이기 (점이 더 가까이 붙게)
   iconButton: {
     margin: 0,
   },
@@ -225,7 +242,7 @@ const styles = StyleSheet.create({
     width: 14,
     height: 14,
     borderRadius: 7,
-    backgroundColor: '#FF3B30',   // 더 쨍한 빨강
+    backgroundColor: '#FF3B30', // 더 쨍한 빨강
     zIndex: 3,
 
     // 살짝 링 느낌이 좋으면 주고, 너무 과하면 borderWidth 줄이거나 0으로 바꿔도 됨

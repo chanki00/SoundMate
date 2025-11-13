@@ -3,8 +3,7 @@ import axios from 'axios';
 
 // 환경변수에서 baseURL 가져오기 (없으면 기본값 사용)
 // 각 API 경로가 /api/...로 시작하므로 baseURL에는 /api를 포함하지 않음
-// let BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL || 'https://k13b106.p.ssafy.io';
-let BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL || 'http://localhost:8080';
+let BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL || 'https://k13b106.p.ssafy.io';
 
 // baseURL에서 끝의 /api를 제거 (혹시 환경변수에 포함되어 있을 경우 대비)
 if (BASE_URL.endsWith('/api')) {

@@ -11,6 +11,8 @@ import PageHeader from '../components/PageHeader';
 import { Text } from '../components/Themed';
 
 import { createNotice } from '../src/api/notice';
+import useUnitStore from '../src/store/unitStore';
+import { getRoomDisplayLabel } from '../src/utils/room';
 
 // 이벤트 종류/라벨
 const EVENT_TYPES = [
@@ -82,6 +84,9 @@ const getNoiseLevelForAPI = level => {
 
 export default function RegisterScreen() {
   const navigation = useNavigation();
+  const unitInfo = useUnitStore(state => state.unitInfo);
+  const roomId = unitInfo?.roomId ?? null;
+  const navTitle = getRoomDisplayLabel(unitInfo);
 
   const showAlert = (title, message, onConfirm) => {
     if (Platform.OS === 'web') {
@@ -139,8 +144,12 @@ export default function RegisterScreen() {
       return;
     }
 
+    if (!roomId) {
+      showAlert('세대 정보 없음', '세대 정보를 먼저 등록해주세요.');
+      return;
+    }
+
     // 2) 변환
-    const roomId = 1; // TODO: 실제 방 ID를 상태/스토리지에서 가져오도록 교체
     const payload = {
       roomId,
       content: getEventContent(eventType),
@@ -195,11 +204,12 @@ export default function RegisterScreen() {
         subtitle="예정된 소음 일정을 공유해 주세요."
         rightSlot={
           <NavBar
-            title="101 호"
+            title={navTitle}
             showBottomBorder={false}
             onPressBell={() => {}}
             onPressReport={() => {}}
             bgColor="transparent"
+            myRoomId={roomId ?? undefined}
           />
         }
       />
@@ -209,158 +219,166 @@ export default function RegisterScreen() {
         contentContainerStyle={styles.contentContainer}
         showsVerticalScrollIndicator
       >
-        {/* 이벤트 종류 */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>이벤트 종류</Text>
-          <View style={styles.chipContainer}>
-            {EVENT_TYPES.map(type => (
-              <Pressable
-                key={type.id}
-                style={[
-                  styles.chip,
-                  eventType === type.id ? styles.chipActive : styles.chipInactive,
-                ]}
-                onPress={() => setEventType(type.id)}
-              >
-                <Text
+        <View style={styles.formWrapper}>
+          {/* 이벤트 종류 */}
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>이벤트 종류</Text>
+            <View style={styles.chipContainer}>
+              {EVENT_TYPES.map(type => (
+                <Pressable
+                  key={type.id}
                   style={[
-                    styles.chipText,
-                    eventType === type.id ? styles.chipTextActive : styles.chipTextInactive,
+                    styles.chip,
+                    eventType === type.id ? styles.chipActive : styles.chipInactive,
                   ]}
+                  onPress={() => setEventType(type.id)}
                 >
-                  {type.label}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-        </View>
-
-        {/* 날짜 선택 */}
-        <View style={styles.section}>
-          <View style={styles.dateTimeRow}>
-            <View style={styles.dateTimeItem}>
-              <Text style={styles.dateTimeLabel}>시작 날짜</Text>
-              <Pressable style={styles.dateTimeInput} onPress={() => setShowStartDatePicker(true)}>
-                <MaterialCommunityIcons name="calendar-outline" size={20} color="#6B6B6B" />
-                <Text style={styles.dateTimeText}>{formatDateLabel(startDate)}</Text>
-              </Pressable>
-            </View>
-            <View style={styles.dateTimeItem}>
-              <Text style={styles.dateTimeLabel}>종료 날짜</Text>
-              <Pressable style={styles.dateTimeInput} onPress={() => setShowEndDatePicker(true)}>
-                <MaterialCommunityIcons name="calendar-outline" size={20} color="#6B6B6B" />
-                <Text style={styles.dateTimeText}>{formatDateLabel(endDate)}</Text>
-              </Pressable>
+                  <Text
+                    style={[
+                      styles.chipText,
+                      eventType === type.id ? styles.chipTextActive : styles.chipTextInactive,
+                    ]}
+                  >
+                    {type.label}
+                  </Text>
+                </Pressable>
+              ))}
             </View>
           </View>
-        </View>
 
-        {/* 시간 선택 */}
-        <View style={styles.section}>
-          <View style={styles.dateTimeRow}>
-            <View style={styles.dateTimeItem}>
-              <Text style={styles.dateTimeLabel}>시작 시간</Text>
-              <Pressable style={styles.dateTimeInput} onPress={() => setShowStartTimePicker(true)}>
-                <MaterialCommunityIcons name="clock-outline" size={20} color="#6B6B6B" />
-                <Text style={styles.dateTimeText}>{formatTimeLabel(startTime)}</Text>
-              </Pressable>
-            </View>
-            <View style={styles.dateTimeItem}>
-              <Text style={styles.dateTimeLabel}>종료 시간</Text>
-              <Pressable style={styles.dateTimeInput} onPress={() => setShowEndTimePicker(true)}>
-                <MaterialCommunityIcons name="clock-outline" size={20} color="#6B6B6B" />
-                <Text style={styles.dateTimeText}>{formatTimeLabel(endTime)}</Text>
-              </Pressable>
+          {/* 날짜 선택 */}
+          <View style={styles.section}>
+            <View style={styles.dateTimeRow}>
+              <View style={styles.dateTimeItem}>
+                <Text style={styles.dateTimeLabel}>시작 날짜</Text>
+                <Pressable
+                  style={styles.dateTimeInput}
+                  onPress={() => setShowStartDatePicker(true)}
+                >
+                  <MaterialCommunityIcons name="calendar-outline" size={20} color="#6B6B6B" />
+                  <Text style={styles.dateTimeText}>{formatDateLabel(startDate)}</Text>
+                </Pressable>
+              </View>
+              <View style={styles.dateTimeItem}>
+                <Text style={styles.dateTimeLabel}>종료 날짜</Text>
+                <Pressable style={styles.dateTimeInput} onPress={() => setShowEndDatePicker(true)}>
+                  <MaterialCommunityIcons name="calendar-outline" size={20} color="#6B6B6B" />
+                  <Text style={styles.dateTimeText}>{formatDateLabel(endDate)}</Text>
+                </Pressable>
+              </View>
             </View>
           </View>
-        </View>
 
-        {/* DateTimePicker 모달 (UI 숨김) */}
-        <View style={styles.dateTimePickerContainer}>
-          <DateTimePicker
-            hideUI
-            startDate={startDate}
-            endDate={endDate}
-            startTime={startTime}
-            endTime={endTime}
-            showStartDateModal={showStartDatePicker}
-            showEndDateModal={showEndDatePicker}
-            showStartTimeModal={showStartTimePicker}
-            showEndTimeModal={showEndTimePicker}
-            onStartDateModalChange={setShowStartDatePicker}
-            onEndDateModalChange={setShowEndDatePicker}
-            onStartTimeModalChange={setShowStartTimePicker}
-            onEndTimeModalChange={setShowEndTimePicker}
-            onStartDateChange={d => {
-              setStartDate(d);
-              setShowStartDatePicker(false);
-            }}
-            onEndDateChange={d => {
-              setEndDate(d);
-              setShowEndDatePicker(false);
-            }}
-            onStartTimeChange={t => {
-              setStartTime(t);
-              setShowStartTimePicker(false);
-            }}
-            onEndTimeChange={t => {
-              setEndTime(t);
-              setShowEndTimePicker(false);
-            }}
-          />
-        </View>
+          {/* 시간 선택 */}
+          <View style={styles.section}>
+            <View style={styles.dateTimeRow}>
+              <View style={styles.dateTimeItem}>
+                <Text style={styles.dateTimeLabel}>시작 시간</Text>
+                <Pressable
+                  style={styles.dateTimeInput}
+                  onPress={() => setShowStartTimePicker(true)}
+                >
+                  <MaterialCommunityIcons name="clock-outline" size={20} color="#6B6B6B" />
+                  <Text style={styles.dateTimeText}>{formatTimeLabel(startTime)}</Text>
+                </Pressable>
+              </View>
+              <View style={styles.dateTimeItem}>
+                <Text style={styles.dateTimeLabel}>종료 시간</Text>
+                <Pressable style={styles.dateTimeInput} onPress={() => setShowEndTimePicker(true)}>
+                  <MaterialCommunityIcons name="clock-outline" size={20} color="#6B6B6B" />
+                  <Text style={styles.dateTimeText}>{formatTimeLabel(endTime)}</Text>
+                </Pressable>
+              </View>
+            </View>
+          </View>
 
-        {/* 예상 소음 */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>예상 소음</Text>
-          <View style={styles.chipContainer}>
-            {NOISE_LEVELS.map(level => (
-              <Pressable
-                key={level.id}
-                style={[
-                  styles.noiseChip,
-                  noiseLevel === level.id
-                    ? [styles.noiseChipActive, { borderColor: level.color }]
-                    : styles.noiseChipInactive,
-                ]}
-                onPress={() => setNoiseLevel(level.id)}
-              >
-                <MaterialCommunityIcons
-                  name="volume-high"
-                  size={18}
-                  color={noiseLevel === level.id ? level.color : '#6B6B6B'}
-                />
-                <Text
+          {/* DateTimePicker 모달 (UI 숨김) */}
+          <View style={styles.dateTimePickerContainer}>
+            <DateTimePicker
+              hideUI
+              startDate={startDate}
+              endDate={endDate}
+              startTime={startTime}
+              endTime={endTime}
+              showStartDateModal={showStartDatePicker}
+              showEndDateModal={showEndDatePicker}
+              showStartTimeModal={showStartTimePicker}
+              showEndTimeModal={showEndTimePicker}
+              onStartDateModalChange={setShowStartDatePicker}
+              onEndDateModalChange={setShowEndDatePicker}
+              onStartTimeModalChange={setShowStartTimePicker}
+              onEndTimeModalChange={setShowEndTimePicker}
+              onStartDateChange={d => {
+                setStartDate(d);
+                setShowStartDatePicker(false);
+              }}
+              onEndDateChange={d => {
+                setEndDate(d);
+                setShowEndDatePicker(false);
+              }}
+              onStartTimeChange={t => {
+                setStartTime(t);
+                setShowStartTimePicker(false);
+              }}
+              onEndTimeChange={t => {
+                setEndTime(t);
+                setShowEndTimePicker(false);
+              }}
+            />
+          </View>
+
+          {/* 예상 소음 */}
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>예상 소음</Text>
+            <View style={styles.chipContainer}>
+              {NOISE_LEVELS.map(level => (
+                <Pressable
+                  key={level.id}
                   style={[
-                    styles.noiseChipText,
-                    noiseLevel === level.id ? { color: level.color } : { color: '#6B6B6B' },
+                    styles.noiseChip,
+                    noiseLevel === level.id
+                      ? [styles.noiseChipActive, { borderColor: level.color }]
+                      : styles.noiseChipInactive,
                   ]}
+                  onPress={() => setNoiseLevel(level.id)}
                 >
-                  {level.label}
-                </Text>
-              </Pressable>
-            ))}
+                  <MaterialCommunityIcons
+                    name="volume-high"
+                    size={18}
+                    color={noiseLevel === level.id ? level.color : '#6B6B6B'}
+                  />
+                  <Text
+                    style={[
+                      styles.noiseChipText,
+                      noiseLevel === level.id ? { color: level.color } : { color: '#6B6B6B' },
+                    ]}
+                  >
+                    {level.label}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
           </View>
-        </View>
 
-        {/* 하단 버튼 */}
-        <View style={styles.buttonContainer}>
-          <BaseButton
-            variant="secondary"
-            bgTone="warm"
-            onPress={handleCancel}
-            style={styles.cancelButton}
-          >
-            취소
-          </BaseButton>
-          <BaseButton
-            variant="primary"
-            onPress={handleRegister}
-            style={styles.registerButton}
-            disabled={isLoading}
-          >
-            {isLoading ? '등록 중...' : '등록'}
-          </BaseButton>
+          {/* 하단 버튼 */}
+          <View style={styles.buttonContainer}>
+            <BaseButton
+              variant="secondary"
+              bgTone="warm"
+              onPress={handleCancel}
+              style={styles.cancelButton}
+            >
+              취소
+            </BaseButton>
+            <BaseButton
+              variant="primary"
+              onPress={handleRegister}
+              style={styles.registerButton}
+              disabled={isLoading}
+            >
+              {isLoading ? '등록 중...' : '등록'}
+            </BaseButton>
+          </View>
         </View>
       </ScrollView>
     </View>
@@ -370,7 +388,13 @@ export default function RegisterScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#FFF' },
   content: { flex: 1 },
-  contentContainer: { paddingHorizontal: 32, paddingTop: 24, paddingBottom: 32 },
+  contentContainer: { paddingTop: 24, paddingBottom: 32 },
+  formWrapper: {
+    width: '100%',
+    maxWidth: 900,
+    alignSelf: 'center',
+    paddingHorizontal: 24,
+  },
   section: { marginBottom: 32 },
   sectionTitle: { fontSize: 16, fontWeight: '600', color: '#242424', marginBottom: 12 },
   chipContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, justifyContent: 'flex-start' },

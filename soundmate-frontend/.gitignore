@@ -38,5 +38,8 @@ yarn-error.*
 
 # generated native folders
 /ios
-/android
+
 .env
+
+soundmate-e3fb4-firebase-adminsdk-fbsvc-e5b3254a05.json
+

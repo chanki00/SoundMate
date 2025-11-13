@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   LayoutAnimation,
   Platform,
   Pressable,
@@ -18,6 +19,8 @@ import PageHeader from '../../components/PageHeader';
 import PopUp from '../../components/PopUp'; // ✅ 공용 모달
 import { Text } from '../../components/Themed';
 import { createMultipleStings, getNoiseRanking } from '../../src/api/sting';
+import useUnitStore from '../../src/store/unitStore';
+import { getRoomDisplayLabel } from '../../src/utils/room';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -32,9 +35,6 @@ const COLORS = {
   btnBg: '#F2F2F2',
   bg: '#FFFDFB',
 };
-
-// ⛳️ 실제 컨텍스트로 교체
-const MY_ROOM_ID = 1;
 
 function toHHmm(date) {
   const hh = String(date.getHours()).padStart(2, '0');
@@ -58,6 +58,10 @@ export default function StingScreen() {
   const [toText, setToText] = useState('');
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState('');
+  const unitInfo = useUnitStore(state => state.unitInfo);
+  const roomId = unitInfo?.roomId ?? null;
+  const navTitle = getRoomDisplayLabel(unitInfo);
+  const isRoomRegistered = Boolean(roomId);
 
   // ✅ 항상 보이는 선택 상태
   const [selectedIds, setSelectedIds] = useState(new Set());
@@ -76,6 +80,12 @@ export default function StingScreen() {
   }, []);
 
   const fetchRanking = useCallback(async () => {
+    if (!roomId) {
+      setRows([]);
+      setErr('');
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setErr('');
     try {
@@ -84,18 +94,18 @@ export default function StingScreen() {
       setToText(to);
 
       const resp = await getNoiseRanking({
-        myRoomId: MY_ROOM_ID,
+        myRoomId: roomId,
         from,
         to,
         topN: 10,
       });
 
-      const mapped = (resp || []).map((it) => ({
+      const mapped = (resp || []).map(it => ({
         id: `rank-${it.rank}-${it.roomId}`,
         rank: it.rank,
         avg: it.avgDb,
         max: it.maxDb,
-        preds: (it.chips || []).map((c) => ({ label: c.label, prob: c.percent })),
+        preds: (it.chips || []).map(c => ({ label: c.label, prob: c.percent })),
         note: it.note,
         roomId: it.roomId,
         score: it.score,
@@ -108,15 +118,15 @@ export default function StingScreen() {
     } finally {
       setLoading(false);
     }
-  }, [computeWindow]);
+  }, [computeWindow, roomId]);
 
   useEffect(() => {
     fetchRanking();
   }, [fetchRanking]);
 
-  const toggleTypeBox = (id) => {
+  const toggleTypeBox = id => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    setOpenSet((prev) => {
+    setOpenSet(prev => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
@@ -124,9 +134,9 @@ export default function StingScreen() {
     });
   };
 
-  const toggleSelect = (id) => {
+  const toggleSelect = id => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    setSelectedIds((prev) => {
+    setSelectedIds(prev => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
@@ -134,28 +144,29 @@ export default function StingScreen() {
     });
   };
 
-  const allSelected = rows.length > 0 && rows.every((r) => selectedIds.has(r.id));
+  const allSelected = rows.length > 0 && rows.every(r => selectedIds.has(r.id));
   const selectedCount = selectedIds.size;
-  const selectedRows = useMemo(
-    () => rows.filter((r) => selectedIds.has(r.id)),
-    [rows, selectedIds]
-  );
+  const selectedRows = useMemo(() => rows.filter(r => selectedIds.has(r.id)), [rows, selectedIds]);
 
   const toggleSelectAll = () => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     if (allSelected) {
       setSelectedIds(new Set());
     } else {
-      setSelectedIds(new Set(rows.map((r) => r.id)));
+      setSelectedIds(new Set(rows.map(r => r.id)));
     }
   };
 
   const handleSendMultiple = async () => {
     if (selectedRows.length === 0) return;
+    if (!roomId) {
+      Alert.alert('세대 정보 없음', '세대 정보를 먼저 등록해주세요.');
+      return;
+    }
 
-    const payload = selectedRows.map((r) => ({
+    const payload = selectedRows.map(r => ({
       victimRoomId: r.roomId,
-      stingerRoomId: MY_ROOM_ID,
+      stingerRoomId: roomId,
       avgDb: r.avg ?? 0,
       maxDb: r.max ?? 0,
       noiseType: r.preds?.[0]?.label ?? 'UNKNOWN',
@@ -190,11 +201,12 @@ export default function StingScreen() {
         subtitle="이웃에게 소음 관련 알림을 보내보세요."
         rightSlot={
           <NavBar
-            title="101호"
+            title={navTitle}
             showBottomBorder={false}
             textColor="#242424"
             iconColor="#242424"
             bgColor="transparent"
+            myRoomId={roomId ?? undefined}
           />
         }
       />
@@ -208,7 +220,9 @@ export default function StingScreen() {
           style={{ marginRight: 8 }}
         />
         <Text style={styles.timeLabel}>기준 시각</Text>
-        <Text style={styles.timeText}>&nbsp;{fromText} ~ {toText}</Text>
+        <Text style={styles.timeText}>
+          &nbsp;{fromText} ~ {toText}
+        </Text>
 
         <Pressable onPress={fetchRanking} style={styles.headerBtn} hitSlop={8}>
           <MaterialCommunityIcons name="refresh" size={20} color={COLORS.sub} />
@@ -227,9 +241,15 @@ export default function StingScreen() {
         </Pressable>
       </View>
 
-      {loading && (
+      {(!isRoomRegistered || loading) && (
         <View style={{ paddingTop: 12 }}>
-          <ActivityIndicator />
+          {!isRoomRegistered ? (
+            <Text style={{ color: COLORS.sub, textAlign: 'center' }}>
+              세대 정보가 없습니다. 먼저 세대를 등록해주세요.
+            </Text>
+          ) : (
+            <ActivityIndicator />
+          )}
         </View>
       )}
       {!!err && (
@@ -239,7 +259,7 @@ export default function StingScreen() {
       )}
 
       <ScrollView contentContainerStyle={styles.body}>
-        {rows.map((row) => {
+        {rows.map(row => {
           const isOpen = openSet.has(row.id);
           const isSelected = selectedIds.has(row.id);
           const hasChips = Array.isArray(row.preds) && row.preds.length > 0;
@@ -257,7 +277,11 @@ export default function StingScreen() {
                 <View style={{ flex: 1 }}>
                   <View style={styles.inline}>
                     {/* ✅ 체크박스는 항상 표시 */}
-                    <Pressable onPress={() => toggleSelect(row.id)} hitSlop={8} style={{ marginRight: 8 }}>
+                    <Pressable
+                      onPress={() => toggleSelect(row.id)}
+                      hitSlop={8}
+                      style={{ marginRight: 8 }}
+                    >
                       <MaterialCommunityIcons
                         name={isSelected ? 'checkbox-marked' : 'checkbox-blank-outline'}
                         size={22}
@@ -284,8 +308,8 @@ export default function StingScreen() {
                   </View>
 
                   {/* 펼치면 칩/노트 (없으면 안내 문구) */}
-                  {isOpen && (
-                    hasChips ? (
+                  {isOpen &&
+                    (hasChips ? (
                       <View style={[styles.inline, { marginTop: 10, flexWrap: 'wrap' }]}>
                         {row.preds.map((p, i) => (
                           <View key={i} style={[styles.outlinedChip, i > 0 && { marginLeft: 8 }]}>
@@ -299,8 +323,7 @@ export default function StingScreen() {
                       <View style={{ marginTop: 10 }}>
                         <Text style={{ color: COLORS.sub, fontSize: 14 }}>소음 정보 없음</Text>
                       </View>
-                    )
-                  )}
+                    ))}
                   {isOpen && !!row.note && (
                     <View style={{ marginTop: 10 }}>
                       <Text style={{ color: COLORS.sub, fontSize: 14 }}>{row.note}</Text>
@@ -317,7 +340,9 @@ export default function StingScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={hasChips ? '소음 종류 확인' : '소음 정보 없음'}
                 >
-                  <Text style={styles.typeBtnText}>{hasChips ? '소음 종류 확인' : '소음 정보 없음'}</Text>
+                  <Text style={styles.typeBtnText}>
+                    {hasChips ? '소음 종류 확인' : '소음 정보 없음'}
+                  </Text>
                   <MaterialCommunityIcons
                     name={isOpen ? 'chevron-up' : 'chevron-down'}
                     size={22}
@@ -329,7 +354,7 @@ export default function StingScreen() {
           );
         })}
 
-        {!loading && rows.length === 0 && !err && (
+        {!loading && rows.length === 0 && !err && isRoomRegistered && (
           <View style={{ paddingTop: 20 }}>
             <Text style={{ color: COLORS.sub }}>표시할 순위가 없습니다.</Text>
           </View>
@@ -470,7 +495,9 @@ const styles = StyleSheet.create({
   // ✅ 하단 액션바 (크기 키운 버전)
   bottomBar: {
     position: 'absolute',
-    left: 0, right: 0, bottom: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
     paddingHorizontal: 20,
     paddingVertical: 18,
     minHeight: 88,

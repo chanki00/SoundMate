@@ -1,27 +1,28 @@
 // app/(tabs)/sound.js
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import dayjs from 'dayjs';
+import 'dayjs/locale/ko';
 import timezone from 'dayjs/plugin/timezone';
 import utc from 'dayjs/plugin/utc';
-import 'dayjs/locale/ko';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   Dimensions,
-  LayoutAnimation,
+  FlatList,
   Platform,
   Pressable,
   StyleSheet,
   UIManager,
   View,
-  FlatList,
 } from 'react-native';
 import ListCard from '../../components/ListCard';
 import NavBar from '../../components/NavBar';
 import PageHeader from '../../components/PageHeader';
 import { Text } from '../../components/Themed';
 import { getNoiseEvents } from '../../src/api/sound';
+import useUnitStore from '../../src/store/unitStore';
+import { getRoomDisplayLabel } from '../../src/utils/room';
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -50,16 +51,14 @@ const TIME_FILTER_OPTIONS = [
   { label: '24시간 전', value: 24 },
 ];
 
-const ROOM_ID = 1;
-
 // ===== 타임존 안전 파싱 유틸 =====
-const hasTZ = (s) => typeof s === 'string' && /(?:Z|[+\-]\d{2}:\d{2})$/.test(s);
-const toUtc = (s) => {
+const hasTZ = s => typeof s === 'string' && /(?:Z|[+\-]\d{2}:\d{2})$/.test(s);
+const toUtc = s => {
   if (!s) return dayjs.invalid();
   // 오프셋 있으면 그대로 파싱→UTC, 없으면 KST로 가정→UTC
   return hasTZ(s) ? dayjs(s).utc() : dayjs.tz(s, 'Asia/Seoul').utc();
 };
-const toLocalKst = (s) => {
+const toLocalKst = s => {
   if (!s) return dayjs.invalid();
   // 오프셋 있으면 해당 타임존→KST, 없으면 KST로 가정
   return hasTZ(s) ? dayjs(s).tz('Asia/Seoul') : dayjs.tz(s, 'Asia/Seoul');
@@ -77,58 +76,52 @@ export default function SoundScreen() {
   const [showTimeFilter, setShowTimeFilter] = useState(false);
   const [expanded, setExpanded] = useState({});
   const [err, setErr] = useState('');
-
   const [fromText, setFromText] = useState('');
   const [toText, setToText] = useState('');
-
-  // 리스트 참조 & 맨위로 버튼
   const listRef = useRef(null);
   const [showToTop, setShowToTop] = useState(false);
   const TO_TOP_THRESHOLD = 220;
-
-  // 드롭다운 위치
   const filterBtnRef = useRef(null);
   const [ddPos, setDdPos] = useState({ top: 0, left: 0, width: 260 });
-
-  const selectedFilterLabel =
-    TIME_FILTER_OPTIONS.find((opt) => opt.value === timeFilter)?.label || '1시간 전';
-
-  const toggleExpand = (key) => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    setExpanded((prev) => ({ ...prev, [key]: !prev[key] }));
+  const unitInfo = useUnitStore(state => state.unitInfo);
+  const roomId = unitInfo?.roomId ?? null;
+  const navTitle = getRoomDisplayLabel(unitInfo);
+  const isRoomRegistered = Boolean(roomId);
+  const toggleExpand = id => {
+    setExpanded(prev => ({ ...prev, [id]: !prev[id] }));
   };
+  const fetchNoiseEvents = useCallback(async () => {
+    if (!roomId) {
+      setNoiseEvents([]);
+      return;
+    }
 
-  // ===== 서버 요청: UTC ISO(Z 포함)로 전달 + 클라 범위 재필터 =====
-  const fetchNoiseEvents = async () => {
     try {
       setIsLoading(true);
       setErr('');
 
-      const nowKst = dayjs(); // KST 현재
+      const nowKst = dayjs(); // 현재 시각 (KST)
       const startKst = nowKst.subtract(timeFilter, 'hour');
 
-      // 화면 표시는 KST
       setFromText(startKst.format('HH:mm'));
       setToText(nowKst.format('HH:mm'));
 
-      // 서버엔 UTC ISO(Z)
       const startUtcISO = startKst.utc().toISOString();
       const endUtcISO = nowKst.utc().add(1, 'second').toISOString();
 
-      console.log('[sound] params(UTC ISO)', { roomId: ROOM_ID, start: startUtcISO, end: endUtcISO });
+      console.log('[sound] params(UTC ISO)', { roomId, start: startUtcISO, end: endUtcISO });
 
-      const raw = await getNoiseEvents(ROOM_ID, startUtcISO, endUtcISO);
+      const raw = await getNoiseEvents(roomId, startUtcISO, endUtcISO);
 
-      // (방탄) [start, end) 범위로 필터 (서버가 오프셋 없이 내려도 안전)
       const startUtc = dayjs(startUtcISO);
       const endUtc = dayjs(endUtcISO);
-      const events = (Array.isArray(raw) ? raw : []).filter((ev) => {
+      const filteredEvents = (Array.isArray(raw) ? raw : []).filter(ev => {
         const tUtc = toUtc(ev?.startedAt);
         if (!tUtc.isValid()) return false;
         return !tUtc.isBefore(startUtc) && tUtc.isBefore(endUtc);
       });
 
-      setNoiseEvents(events);
+      setNoiseEvents(filteredEvents);
     } catch (error) {
       console.error('소음 이벤트 조회 실패:', error);
       setErr('소음 이벤트를 불러오는데 실패했습니다.');
@@ -137,22 +130,24 @@ export default function SoundScreen() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [roomId, timeFilter]);
+
+  const selectedFilterLabel =
+    TIME_FILTER_OPTIONS.find(opt => opt.value === timeFilter)?.label || '1시간 전';
 
   useEffect(() => {
     fetchNoiseEvents();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [timeFilter]);
+  }, [fetchNoiseEvents]);
 
-  const formatTime = (dateString) => {
+  const formatTime = dateString => {
     const d = toLocalKst(dateString);
     return d.isValid() ? d.format('HH:mm') : '--:--';
   };
-  const formatDb = (db) => {
+  const formatDb = db => {
     if (db === null || db === undefined) return '--';
     return Math.round(db);
   };
-  const formatDateLabel = (isoDate) => {
+  const formatDateLabel = isoDate => {
     const d = toLocalKst(isoDate);
     return d.isValid() ? d.format('M월 D일 (dd)') : '';
   };
@@ -177,7 +172,7 @@ export default function SoundScreen() {
   const closeDropdown = () => setShowTimeFilter(false);
 
   // 스크롤 이벤트: 우하단 "맨위로" 버튼 표시/숨김
-  const handleScroll = (e) => {
+  const handleScroll = e => {
     const y = e?.nativeEvent?.contentOffset?.y ?? 0;
     if (!showToTop && y > TO_TOP_THRESHOLD) setShowToTop(true);
     else if (showToTop && y <= TO_TOP_THRESHOLD) setShowToTop(false);
@@ -195,7 +190,7 @@ export default function SoundScreen() {
 
     const out = [];
     let currentDate = null;
-    sorted.forEach((ev) => {
+    sorted.forEach(ev => {
       const d = toLocalKst(ev.startedAt).format('YYYY-MM-DD');
       if (d !== currentDate) {
         currentDate = d;
@@ -205,6 +200,7 @@ export default function SoundScreen() {
     });
     return out;
   }, [noiseEvents]);
+  const hasEvents = decoratedData.length > 0;
 
   return (
     <View style={styles.screen}>
@@ -214,11 +210,12 @@ export default function SoundScreen() {
         showBack={true}
         rightSlot={
           <NavBar
-            title={`${ROOM_ID}호`}
+            title={navTitle}
             showBottomBorder={false}
             textColor="#242424"
             iconColor="#242424"
             bgColor="transparent"
+            myRoomId={roomId ?? undefined}
           />
         }
       />
@@ -232,7 +229,9 @@ export default function SoundScreen() {
           style={{ marginRight: 8 }}
         />
         <Text style={styles.timeLabel}>기준 시각</Text>
-        <Text style={styles.timeText}>&nbsp;{fromText} ~ {toText}</Text>
+        <Text style={styles.timeText}>
+          &nbsp;{fromText} ~ {toText}
+        </Text>
 
         <Pressable onPress={fetchNoiseEvents} style={styles.headerBtn} hitSlop={8}>
           <MaterialCommunityIcons name="refresh" size={20} color={COLORS.sub} />
@@ -259,7 +258,7 @@ export default function SoundScreen() {
               { top: ddPos.top, left: ddPos.left, width: ddPos.width },
             ]}
           >
-            {TIME_FILTER_OPTIONS.map((option) => (
+            {TIME_FILTER_OPTIONS.map(option => (
               <Pressable
                 key={option.value}
                 style={[
@@ -296,8 +295,16 @@ export default function SoundScreen() {
         </View>
       )}
 
-      {/* 리스트 */}
-      {decoratedData.length > 0 ? (
+      {/* 메인 콘텐츠 */}
+      {!isRoomRegistered ? (
+        <View style={styles.emptyState}>
+          <Text style={styles.emptyText}>세대 정보가 없습니다. 먼저 세대를 등록해주세요.</Text>
+        </View>
+      ) : isLoading ? (
+        <View style={styles.loadingContainer}>
+          <Text style={styles.loadingText}>로딩 중...</Text>
+        </View>
+      ) : hasEvents ? (
         <FlatList
           ref={listRef}
           data={decoratedData}

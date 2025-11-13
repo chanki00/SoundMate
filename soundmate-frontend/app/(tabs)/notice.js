@@ -4,12 +4,12 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  Modal,
   Pressable,
   StyleSheet,
-  View,
-  Modal,
   TouchableWithoutFeedback,
   useWindowDimensions,
+  View,
 } from 'react-native';
 import { Calendar } from 'react-native-calendars';
 import ListCard from '../../components/ListCard';
@@ -17,6 +17,8 @@ import NavBar from '../../components/NavBar';
 import PageHeader from '../../components/PageHeader';
 import { Text } from '../../components/Themed';
 import { getNotices } from '../../src/api/notice';
+import useUnitStore from '../../src/store/unitStore';
+import { getRoomDisplayLabel } from '../../src/utils/room';
 
 // 내 호수(프로젝트 전역 값으로 교체 권장)
 const MY_ROOM_ID = 2;
@@ -31,18 +33,19 @@ const levelMap = {
 const LEVEL_KEYS = ['VERY_HIGH', 'HIGH', 'NORMAL'];
 
 // 유틸
-const normalizeLevelKey = (val) => (val || '').toUpperCase();
-const pad = (n) => `${n}`.padStart(2, '0');
-const dateToStr = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const strToDate = (s) => {
+const normalizeLevelKey = val => (val || '').toUpperCase();
+const pad = n => `${n}`.padStart(2, '0');
+const dateToStr = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const strToDate = s => {
   if (!s) return null;
-  const [y, m, d] = s.split('-').map((v) => parseInt(v, 10));
+  const [y, m, d] = s.split('-').map(v => parseInt(v, 10));
   if (!y || !m || !d) return null;
   return new Date(y, m - 1, d);
 };
-const startOfDayMs = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-const endOfDayMs = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999).getTime();
-const trimTime = (time) => (time ? time.slice(0, 5) : null);
+const startOfDayMs = d => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+const endOfDayMs = d =>
+  new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999).getTime();
+const trimTime = time => (time ? time.slice(0, 5) : null);
 const formatTimeRange = (startTime, endTime) => {
   const s = trimTime(startTime);
   const e = trimTime(endTime);
@@ -51,7 +54,8 @@ const formatTimeRange = (startTime, endTime) => {
   return '시간 정보 없음';
 };
 const formatDateRangeText = (startDateStr, endDateStr) => {
-  if (startDateStr && endDateStr) return startDateStr === endDateStr ? startDateStr : `${startDateStr} ~ ${endDateStr}`;
+  if (startDateStr && endDateStr)
+    return startDateStr === endDateStr ? startDateStr : `${startDateStr} ~ ${endDateStr}`;
   if (startDateStr || endDateStr) return startDateStr || endDateStr;
   return '날짜 정보 없음';
 };
@@ -63,8 +67,8 @@ const isRangeOverlap = (selStart, selEnd, noticeStartStr, noticeEndStr) => {
   if (!ns && !ne) return false;
   const noticeStart = ns ? startOfDayMs(ns) : -Infinity;
   const noticeEnd = ne ? endOfDayMs(ne) : Infinity;
-  let s = selStart ? startOfDayMs(selStart) : (selEnd ? startOfDayMs(selEnd) : -Infinity);
-  let e = selEnd ? endOfDayMs(selEnd) : (selStart ? endOfDayMs(selStart) : Infinity);
+  let s = selStart ? startOfDayMs(selStart) : selEnd ? startOfDayMs(selEnd) : -Infinity;
+  let e = selEnd ? endOfDayMs(selEnd) : selStart ? endOfDayMs(selStart) : Infinity;
   if (isFinite(s) && isFinite(e) && s > e) [s, e] = [e, s];
   return s <= noticeEnd && e >= noticeStart;
 };
@@ -77,11 +81,15 @@ export default function NoticeScreen() {
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const unitInfo = useUnitStore(state => state.unitInfo);
+  const roomId = unitInfo?.roomId ?? null;
+  const navTitle = getRoomDisplayLabel(unitInfo);
+  const isRoomRegistered = Boolean(roomId);
 
   // 필터
   const [selectedLevels, setSelectedLevels] = useState([]); // ['HIGH','NORMAL']
   const [startDate, setStartDate] = useState(null); // Date | null
-  const [endDate, setEndDate] = useState(null);     // Date | null
+  const [endDate, setEndDate] = useState(null); // Date | null
   const [selectedQuick, setSelectedQuick] = useState(null); // 'today' | 'week' | null
 
   // 캘린더 모달
@@ -90,10 +98,15 @@ export default function NoticeScreen() {
   const [tempEnd, setTempEnd] = useState(null);
 
   const fetchNotices = useCallback(async () => {
+    if (!roomId) {
+      setEvents([]);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
-      const data = await getNotices(1);
+      const data = await getNotices(roomId);
       setEvents(Array.isArray(data) ? data : []);
     } catch (err) {
       console.error('Failed to fetch notices', err);
@@ -102,7 +115,7 @@ export default function NoticeScreen() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [roomId]);
 
   useEffect(() => {
     fetchNotices();
@@ -121,7 +134,7 @@ export default function NoticeScreen() {
 
   // 필터링
   const filteredEvents = useMemo(() => {
-    return sortedEvents.filter((item) => {
+    return sortedEvents.filter(item => {
       const passLevel =
         selectedLevels.length === 0 || selectedLevels.includes(normalizeLevelKey(item.noiseLevel));
       const passDate = isRangeOverlap(startDate, endDate, item.startDate, item.endDate);
@@ -132,8 +145,8 @@ export default function NoticeScreen() {
   const hasEvents = !loading && filteredEvents.length > 0;
 
   // 레벨 토글
-  const toggleLevel = (key) => {
-    setSelectedLevels((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
+  const toggleLevel = key => {
+    setSelectedLevels(prev => (prev.includes(key) ? prev.filter(k => k !== key) : [...prev, key]));
   };
 
   // 기간 모달 열기/닫기
@@ -145,7 +158,7 @@ export default function NoticeScreen() {
   const closeRangeModal = () => setRangeModalOpen(false);
 
   // 기간 선택(캘린더)
-  const onPickDay = (day) => {
+  const onPickDay = day => {
     const picked = strToDate(day.dateString);
     setSelectedQuick(null);
     if (!tempStart || (tempStart && tempEnd)) {
@@ -226,7 +239,7 @@ export default function NoticeScreen() {
         <View style={styles.filterRow}>
           <Text style={styles.filterLabel}>소음 수준</Text>
           <View style={styles.chipsWrap}>
-            {LEVEL_KEYS.map((k) => {
+            {LEVEL_KEYS.map(k => {
               const active = selectedLevels.includes(k);
               return (
                 <Pressable
@@ -307,7 +320,11 @@ export default function NoticeScreen() {
               </Text>
               {(startDate || endDate) && (
                 <Pressable
-                  onPress={() => { setStartDate(null); setEndDate(null); setSelectedQuick(null); }}
+                  onPress={() => {
+                    setStartDate(null);
+                    setEndDate(null);
+                    setSelectedQuick(null);
+                  }}
                   hitSlop={10}
                   style={styles.clearX}
                 >
@@ -350,13 +367,19 @@ export default function NoticeScreen() {
     const displayDate = formatDateRangeText(item.startDate, item.endDate);
     const displayTime = formatTimeRange(item.startTime, item.endTime);
     const isMyHome = item?.isMyRoom === true || (item?.roomId && item.roomId === MY_ROOM_ID);
-    
 
     return (
-      <ListCard accentColor="#F77735" bgColor="#FFFFFF" borderColor="#BFBFBF" style={styles.eventCard}>
+      <ListCard
+        accentColor="#F77735"
+        bgColor="#FFFFFF"
+        borderColor="#BFBFBF"
+        style={styles.eventCard}
+      >
         <View style={styles.cardHeader}>
           <Text style={styles.unitText}>{displayUnit}</Text>
-          <Text style={styles.titleText} numberOfLines={2}>{item.content}</Text>
+          <Text style={styles.titleText} numberOfLines={2}>
+            {item.content}
+          </Text>
 
           {isMyHome && (
             <View style={styles.myBadge}>
@@ -393,16 +416,23 @@ export default function NoticeScreen() {
         subtitle="등록된 주변 세대의 소음 일정을 확인해보세요!"
         rightSlot={
           <NavBar
-            title="101 호"
+            title={navTitle}
             showBottomBorder={false}
             onPressBell={() => {}}
             onPressReport={() => {}}
             bgColor="transparent"
+            myRoomId={roomId ?? undefined}
           />
         }
       />
 
-      {loading ? (
+      {/* 메인 콘텐츠 */}
+      {!isRoomRegistered ? (
+        <View style={styles.stateContainer}>
+          <MaterialCommunityIcons name="alert-circle-outline" size={48} color="#BFBFBF" />
+          <Text style={styles.stateText}>세대 정보가 없습니다. 먼저 세대를 등록해주세요.</Text>
+        </View>
+      ) : loading ? (
         <View style={styles.stateContainer}>
           <ActivityIndicator size="large" color="#F77735" />
           <Text style={styles.stateText}>공지 정보를 불러오는 중입니다...</Text>
@@ -440,51 +470,64 @@ export default function NoticeScreen() {
                 ) : (
                   <View style={[styles.listContainer, { flex: 1 }]}>
                     <View style={styles.emptyState}>
-                      <MaterialCommunityIcons name="message-text-outline" size={88} color="#BFBFBF" style={styles.emptyIcon} />
+                      <MaterialCommunityIcons
+                        name="message-text-outline"
+                        size={88}
+                        color="#BFBFBF"
+                        style={styles.emptyIcon}
+                      />
                       <Text style={styles.emptyText}>등록된 소음 이벤트가 없습니다.</Text>
                     </View>
                   </View>
                 )}
               </View>
             </View>
+          ) : // 좁은 화면: 필터가 상단에, 버튼은 필터 하단에 자연스럽게 표시됨
+          hasEvents ? (
+            <FlatList
+              data={filteredEvents}
+              keyExtractor={(item, index) => (item.noticeId ?? item.id ?? index).toString()}
+              contentContainerStyle={styles.listContainer}
+              ListHeaderComponent={<FilterPane />}
+              renderItem={renderItem}
+              showsVerticalScrollIndicator
+            />
           ) : (
-            // 좁은 화면: 필터가 상단에, 버튼은 필터 하단에 자연스럽게 표시됨
-            hasEvents ? (
-              <FlatList
-                data={filteredEvents}
-                keyExtractor={(item, index) => (item.noticeId ?? item.id ?? index).toString()}
-                contentContainerStyle={styles.listContainer}
-                ListHeaderComponent={<FilterPane />}
-                renderItem={renderItem}
-                showsVerticalScrollIndicator
-              />
-            ) : (
-              <FlatList
-                data={[]}
-                ListHeaderComponent={<FilterPane />}
-                ListEmptyComponent={
-                  <View style={styles.emptyState}>
-                    <MaterialCommunityIcons name="message-text-outline" size={88} color="#BFBFBF" style={styles.emptyIcon} />
-                    <Text style={styles.emptyText}>등록된 소음 이벤트가 없습니다.</Text>
-                  </View>
-                }
-                contentContainerStyle={styles.listContainer}
-              />
-            )
+            <FlatList
+              data={[]}
+              ListHeaderComponent={<FilterPane />}
+              ListEmptyComponent={
+                <View style={styles.emptyState}>
+                  <MaterialCommunityIcons
+                    name="message-text-outline"
+                    size={88}
+                    color="#BFBFBF"
+                    style={styles.emptyIcon}
+                  />
+                  <Text style={styles.emptyText}>등록된 소음 이벤트가 없습니다.</Text>
+                </View>
+              }
+              contentContainerStyle={styles.listContainer}
+            />
           )}
         </>
       )}
 
       {/* ⛔️ 기존 절대 위치 FAB 제거: 오른쪽 리스트 바닥 여백 사라짐 */}
       {/* (삭제됨) */}
-      
+
       {/* 기간 선택 모달 */}
-      
-      <Modal visible={rangeModalOpen} transparent animationType="fade" onRequestClose={closeRangeModal}>
+
+      <Modal
+        visible={rangeModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={closeRangeModal}
+      >
         <TouchableWithoutFeedback onPress={closeRangeModal}>
           <View style={styles.backdrop} />
         </TouchableWithoutFeedback>
-        
+
         <View style={[styles.modalWrap, { bottom: TAB_BAR_HEIGHT + 8 }]}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
@@ -495,7 +538,7 @@ export default function NoticeScreen() {
             </View>
 
             <Calendar
-              onDayPress={(d) => onPickDay(d)}
+              onDayPress={d => onPickDay(d)}
               markedDates={markedDates}
               markingType="period"
               theme={{
@@ -525,14 +568,25 @@ export default function NoticeScreen() {
               </View>
               <View style={styles.modalButtons}>
                 <Pressable
-                  onPress={() => { setTempStart(null); setTempEnd(null); }}
-                  style={({ pressed }) => [styles.modalBtn, styles.modalBtnGhost, pressed && { opacity: 0.9 }]}
+                  onPress={() => {
+                    setTempStart(null);
+                    setTempEnd(null);
+                  }}
+                  style={({ pressed }) => [
+                    styles.modalBtn,
+                    styles.modalBtnGhost,
+                    pressed && { opacity: 0.9 },
+                  ]}
                 >
                   <Text style={styles.modalBtnGhostText}>초기화</Text>
                 </Pressable>
                 <Pressable
                   onPress={applyRange}
-                  style={({ pressed }) => [styles.modalBtn, styles.modalBtnPrimary, pressed && { opacity: 0.95 }]}
+                  style={({ pressed }) => [
+                    styles.modalBtn,
+                    styles.modalBtnPrimary,
+                    pressed && { opacity: 0.95 },
+                  ]}
                 >
                   <Text style={styles.modalBtnPrimaryText}>적용</Text>
                 </Pressable>
@@ -559,8 +613,8 @@ const styles = StyleSheet.create({
     paddingTop: 12,
   },
   leftPane: {
-    width: 380,                 // ⬅️ 고정 폭(필터 패널)
-    alignSelf: 'stretch',       // ⬅️ 세로로 늘려서 하단 버튼 고정에 활용
+    width: 380, // ⬅️ 고정 폭(필터 패널)
+    alignSelf: 'stretch', // ⬅️ 세로로 늘려서 하단 버튼 고정에 활용
   },
   rightPane: { flex: 1 },
 
@@ -674,13 +728,31 @@ const styles = StyleSheet.create({
   detailRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   detailText: { fontSize: 15, color: '#242424' },
 
-  stateContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 18, paddingHorizontal: 20, paddingBottom: 100 },
+  stateContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 18,
+    paddingHorizontal: 20,
+    paddingBottom: 100,
+  },
   stateText: { fontSize: 16, color: '#6B6B6B', textAlign: 'center' },
-  retryButton: { backgroundColor: '#F77735', paddingVertical: 10, paddingHorizontal: 20, borderRadius: 12 },
+  retryButton: {
+    backgroundColor: '#F77735',
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    borderRadius: 12,
+  },
   retryButtonPressed: { backgroundColor: '#C9652A' },
   retryButtonText: { fontSize: 14, color: '#FFFFFF', fontWeight: '600' },
 
-  emptyState: { alignItems: 'center', justifyContent: 'center', gap: 16, paddingHorizontal: 20, paddingVertical: 40 },
+  emptyState: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 16,
+    paddingHorizontal: 20,
+    paddingVertical: 40,
+  },
   emptyIcon: { marginBottom: 8 },
   emptyText: { fontSize: 16, color: '#6B6B6B', marginBottom: 8 },
 
@@ -690,9 +762,9 @@ const styles = StyleSheet.create({
   },
   fabButtonInline: {
     backgroundColor: '#F77735',
-    paddingVertical: 14,      // ⬆️ 살짝 키움
+    paddingVertical: 14, // ⬆️ 살짝 키움
     paddingHorizontal: 20,
-    borderRadius: 14,         // ⬆️ 살짝 둥글게
+    borderRadius: 14, // ⬆️ 살짝 둥글게
     alignSelf: 'flex-start',
     elevation: 2,
     shadowColor: '#000',
@@ -717,7 +789,13 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     elevation: 8,
   },
-  modalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 6, marginBottom: 10 },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 6,
+    marginBottom: 10,
+  },
   modalTitle: { fontSize: 18, fontWeight: '800', color: '#242424' },
   modalClose: { padding: 8 },
   calendar: { borderRadius: 12, overflow: 'hidden' },
