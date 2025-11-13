@@ -115,6 +115,7 @@ function buildWeeklyDailySeries(summary, roomId) {
   };
 }
 
+// (현재 사용 안 하는 함수지만 원래 코드 유지)
 function buildDurationSeries(summary, roomId) {
   if (!summary?.data) {
     return null;
@@ -331,9 +332,9 @@ export default function Report() {
             </View>
 
             {/* 결과 요약 */}
-            <View style={[styles.summaryWrap, { paddingHorizontal: SIDE_PAD }]}>
+            <View style={[styles.summaryWrap, { paddingHorizontal: SIDE_PAD, marginBottom: 28 }]}>
               <View style={styles.summaryIcon}>
-                <MaterialCommunityIcons name="chart-line" size={28} color={COLORS.brand} />
+                <MaterialCommunityIcons name="chart-line" size={30} color={COLORS.brand} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.summaryHeading}>SOUNDMATE의 리포트 결과</Text>
@@ -391,7 +392,7 @@ export default function Report() {
             style={({ pressed }) => [styles.navBtn, pressed && { opacity: 0.6 }]}
             accessibilityLabel="이전"
           >
-            <MaterialCommunityIcons name="chevron-left" size={36} color={COLORS.border} />
+            <MaterialCommunityIcons name="chevron-left" size={40} color={COLORS.border} />
           </Pressable>
         </View>
       )}
@@ -402,7 +403,7 @@ export default function Report() {
             style={({ pressed }) => [styles.navBtn, pressed && { opacity: 0.6 }]}
             accessibilityLabel="다음"
           >
-            <MaterialCommunityIcons name="chevron-right" size={36} color={COLORS.border} />
+            <MaterialCommunityIcons name="chevron-right" size={40} color={COLORS.border} />
           </Pressable>
         </View>
       )}
@@ -464,13 +465,13 @@ function DailyNoiseSection({ contentWidth, series, loading, error }) {
   const activeSeries = series?.[metric];
 
   const chartWidth = Math.min(contentWidth - SIDE_PAD * 2, 820);
-  const chartHeight = 180;
+  const chartHeight = 170;
   const paddingH = 8;
   const paddingV = 12;
 
   if (loading && !series) {
     return (
-      <View style={{ paddingHorizontal: SIDE_PAD, gap: 12 }}>
+      <View style={{ paddingHorizontal: SIDE_PAD, gap: 8 }}>
         <Text style={styles.sectionTitle}>일별 소음 그래프</Text>
         <Text style={[styles.summaryText, { color: COLORS.sub }]}>
           데이터를 불러오는 중입니다...
@@ -481,7 +482,7 @@ function DailyNoiseSection({ contentWidth, series, loading, error }) {
 
   if (error && !series) {
     return (
-      <View style={{ paddingHorizontal: SIDE_PAD, gap: 12 }}>
+      <View style={{ paddingHorizontal: SIDE_PAD, gap: 8 }}>
         <Text style={styles.sectionTitle}>일별 소음 그래프</Text>
         <Text style={[styles.summaryText, { color: COLORS.sub }]}>
           그래프 데이터를 불러오지 못했습니다.
@@ -492,7 +493,7 @@ function DailyNoiseSection({ contentWidth, series, loading, error }) {
 
   if (!series || !activeSeries) {
     return (
-      <View style={{ paddingHorizontal: SIDE_PAD, gap: 12 }}>
+      <View style={{ paddingHorizontal: SIDE_PAD, gap: 8 }}>
         <Text style={styles.sectionTitle}>일별 소음 그래프</Text>
         <Text style={[styles.summaryText, { color: COLORS.sub }]}>표시할 데이터가 없습니다.</Text>
       </View>
@@ -505,7 +506,7 @@ function DailyNoiseSection({ contentWidth, series, loading, error }) {
 
   if (!numericValues.length) {
     return (
-      <View style={{ paddingHorizontal: SIDE_PAD, gap: 12 }}>
+      <View style={{ paddingHorizontal: SIDE_PAD, gap: 8 }}>
         <Text style={styles.sectionTitle}>일별 소음 그래프</Text>
         <Text style={[styles.summaryText, { color: COLORS.sub }]}>집계된 값이 없습니다.</Text>
       </View>
@@ -568,7 +569,7 @@ function DailyNoiseSection({ contentWidth, series, loading, error }) {
         style={{
           position: 'absolute',
           left: midX - len / 2,
-          top: midY - 1, // 선 두께 2px 기준
+          top: midY - 1,
           width: len,
           height: 2,
           backgroundColor: color,
@@ -580,7 +581,7 @@ function DailyNoiseSection({ contentWidth, series, loading, error }) {
   };
 
   return (
-    <View style={{ paddingHorizontal: SIDE_PAD, gap: 14 }}>
+    <View style={{ paddingHorizontal: SIDE_PAD, gap: 12 }}>
       {/* ⬇️ 타이틀/서브타이틀 — 리포트1 스타일 재사용 */}
       <Text style={styles.sectionTitle}>일별 소음 그래프</Text>
       <Text style={[styles.summaryText, { color: COLORS.sub, marginTop: -2 }]}>
@@ -588,7 +589,7 @@ function DailyNoiseSection({ contentWidth, series, loading, error }) {
       </Text>
 
       {/* 세그먼트 탭 */}
-      <View style={{ flexDirection: 'row', gap: 10, marginTop: 4, alignSelf: 'center' }}>
+      <View style={{ flexDirection: 'row', gap: 8, marginTop: 4, alignSelf: 'center' }}>
         {metricOptions.map(t => {
           const active = metric === t.key;
           return (
@@ -604,7 +605,7 @@ function DailyNoiseSection({ contentWidth, series, loading, error }) {
       </View>
 
       {/* 범례 */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 24, marginTop: 6 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 20, marginTop: 4 }}>
         <Legend color={COLORS.brand} label="우리 집" />
         <Legend color={COLORS.blue} label="다른 세대" />
       </View>
@@ -650,15 +651,15 @@ function DailyNoiseSection({ contentWidth, series, loading, error }) {
       {(() => {
         const pillW =
           labels.length > 0 ? Math.min(72, Math.max(44, chartWidth / labels.length - 8)) : 60;
-        const pillH = 40;
-        const yTop = 6; // 차트 아래 여백
+        const pillH = 34;
+        const yTop = 4;
         return (
           <View
             style={{
               width: chartWidth,
               height: pillH + yTop,
               alignSelf: 'flex-start',
-              marginTop: 6,
+              marginTop: 4,
             }}
           >
             {pointsMy.map((p, i) => (
@@ -680,7 +681,7 @@ function DailyNoiseSection({ contentWidth, series, loading, error }) {
                   },
                 ]}
               >
-                <Text style={{ color: COLORS.border, fontWeight: '600' }}>
+                <Text style={{ color: COLORS.border, fontWeight: '600', fontSize: 14 }}>
                   {labels[i] || `D${i + 1}`}
                 </Text>
               </View>
@@ -698,8 +699,8 @@ function DailyNoiseSection({ contentWidth, series, loading, error }) {
 function Legend({ color, label }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-      <View style={{ width: 28, height: 3, borderRadius: 2, backgroundColor: color }} />
-      <Text style={{ color: COLORS.sub, fontWeight: '700' }}>{label}</Text>
+      <View style={{ width: 26, height: 3, borderRadius: 2, backgroundColor: color }} />
+      <Text style={{ color: COLORS.sub, fontWeight: '700', fontSize: 14 }}>{label}</Text>
     </View>
   );
 }
@@ -719,10 +720,10 @@ function NoiseTypeSection({ data, contentWidth, isLoading, error }) {
   const [active, setActive] = React.useState(0);
 
   // 레이아웃 비율 (왼쪽 카드 폭을 줄여서 이미지처럼)
-  const GAP = 18;
+  const GAP = 16;
   const leftW = Math.min(420, contentWidth * 0.46);
   const rightW = contentWidth - SIDE_PAD * 2 - GAP - leftW;
-  const pieSize = Math.min(rightW, 300);
+  const pieSize = Math.min(rightW, 270);
 
   // 파이 각도 계산
   const sum = items.reduce((acc, v) => acc + v.ratio, 0) || 1;
@@ -740,7 +741,7 @@ function NoiseTypeSection({ data, contentWidth, isLoading, error }) {
 
   if (isLoading && !items.length) {
     return (
-      <View style={{ paddingHorizontal: SIDE_PAD, gap: 12 }}>
+      <View style={{ paddingHorizontal: SIDE_PAD, gap: 8 }}>
         <Text style={styles.sectionTitle}>소리 유형</Text>
         <Text style={[styles.summaryText, { color: COLORS.sub }]}>
           데이터를 불러오는 중입니다...
@@ -751,7 +752,7 @@ function NoiseTypeSection({ data, contentWidth, isLoading, error }) {
 
   if (error && !items.length) {
     return (
-      <View style={{ paddingHorizontal: SIDE_PAD, gap: 12 }}>
+      <View style={{ paddingHorizontal: SIDE_PAD, gap: 8 }}>
         <Text style={styles.sectionTitle}>소리 유형</Text>
         <Text style={[styles.summaryText, { color: COLORS.sub }]}>
           소리 유형 데이터를 불러오지 못했습니다.
@@ -762,7 +763,7 @@ function NoiseTypeSection({ data, contentWidth, isLoading, error }) {
 
   if (!items.length) {
     return (
-      <View style={{ paddingHorizontal: SIDE_PAD, gap: 12 }}>
+      <View style={{ paddingHorizontal: SIDE_PAD, gap: 8 }}>
         <Text style={styles.sectionTitle}>소리 유형</Text>
         <Text style={[styles.summaryText, { color: COLORS.sub }]}>
           표시할 소리 유형이 없습니다.
@@ -772,7 +773,7 @@ function NoiseTypeSection({ data, contentWidth, isLoading, error }) {
   }
 
   return (
-    <View style={{ paddingHorizontal: SIDE_PAD, gap: 12 }}>
+    <View style={{ paddingHorizontal: SIDE_PAD, gap: 10 }}>
       <Text style={styles.sectionTitle}>소리 유형</Text>
       <Text style={[styles.summaryText, { color: COLORS.sub, marginTop: -2 }]}>
         우리 집에서 저번 주에 난 소리 유형 TOP 3를 확인하실 수 있어요.
@@ -780,7 +781,7 @@ function NoiseTypeSection({ data, contentWidth, isLoading, error }) {
 
       <View style={{ flexDirection: 'row', gap: GAP, alignItems: 'center' }}>
         {/* LEFT: 카드 리스트 */}
-        <View style={{ width: leftW, gap: 12 }}>
+        <View style={{ width: leftW, gap: 10 }}>
           {items.map((it, idx) => {
             const isActive = active === idx;
             return (
@@ -800,8 +801,8 @@ function NoiseTypeSection({ data, contentWidth, isLoading, error }) {
                   {it.label}
                 </Text>
 
-                <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
-                  <Text style={[styles.noiseItemPct, isActive && { transform: [{ scale: 1.06 }] }]}>
+                <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 3 }}>
+                  <Text style={[styles.noiseItemPct, isActive && { transform: [{ scale: 1.04 }] }]}>
                     {Math.round(it.ratio * 100)}
                   </Text>
                   <Text style={styles.noiseItemPctUnit}>%</Text>
@@ -811,7 +812,7 @@ function NoiseTypeSection({ data, contentWidth, isLoading, error }) {
           })}
 
           {Number.isFinite(total) && (
-            <Text style={{ color: COLORS.sub, marginTop: 2 }}>
+            <Text style={{ color: COLORS.sub, marginTop: 2, fontSize: 14 }}>
               지난주 소리 이벤트 총 {total.toLocaleString()}건
             </Text>
           )}
@@ -871,7 +872,7 @@ function DonutPie({ size, rOuter, rInner, arcs, activeIndex = 0, onSelect }) {
   }
 
   // SVG 패딩(조각을 바깥으로 살짝 내보낼 때 잘림 방지)
-  const PAD = 12;
+  const PAD = 10;
   const svgW = size + PAD * 2;
   const svgH = size + PAD * 2;
   const cx = PAD + size / 2;
@@ -909,7 +910,7 @@ function DonutPie({ size, rOuter, rInner, arcs, activeIndex = 0, onSelect }) {
       {/* 각 조각 */}
       {arcs.map((seg, i) => {
         const mid = (seg.start + seg.end) / 2;
-        const explode = i === activeIndex ? 12 : 4; // ⬅️ 활성 조각 더 많이 ‘튀어나오게’
+        const explode = i === activeIndex ? 11 : 4;
         const dx = explode * Math.cos((Math.PI / 180) * mid);
         const dy = explode * Math.sin((Math.PI / 180) * mid);
 
@@ -918,15 +919,15 @@ function DonutPie({ size, rOuter, rInner, arcs, activeIndex = 0, onSelect }) {
             <Path
               d={arcPath(seg.start, seg.end)}
               fill={seg.color}
-              stroke={i === activeIndex ? '#EADFD5' : '#F2EAE2'} // 활성 조각 테두리 진하게
-              strokeWidth={i === activeIndex ? 5 : 3}
+              stroke={i === activeIndex ? '#EADFD5' : '#F2EAE2'}
+              strokeWidth={i === activeIndex ? 4 : 3}
             />
           </G>
         );
       })}
 
       {/* 가운데 구멍 + 외곽선 */}
-      <Circle cx={cx} cy={cy} r={rInner} fill="#FFFFFF" stroke="#F2EAE2" strokeWidth={6} />
+      <Circle cx={cx} cy={cy} r={rInner} fill="#FFFFFF" stroke="#F2EAE2" strokeWidth={5} />
     </Svg>
   );
 }
@@ -935,13 +936,13 @@ function DonutPie({ size, rOuter, rInner, arcs, activeIndex = 0, onSelect }) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#FFFFFF' },
 
-  // 각 페이지 래퍼(세로 스크롤 없이 화면 한 장에 맞춤)
+  // 각 페이지 래퍼 — 헤더에서 조금 떨어져 가운데 쪽 배치
   page: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'flex-start',
-    paddingTop: 8,
-    paddingBottom: 24,
+    paddingTop: 32,
+    paddingBottom: 32,
   },
 
   centerWrap: {
@@ -954,42 +955,48 @@ const styles = StyleSheet.create({
   // 1페이지 전용 상단 infoCard
   infoCard: {
     backgroundColor: '#FFFFFFEE',
-    borderRadius: 20,
-    paddingVertical: 16,
-    paddingHorizontal: 22,
+    borderRadius: 18,
+    paddingVertical: 14,
+    paddingHorizontal: 18,
     alignItems: 'center',
     justifyContent: 'center',
     marginHorizontal: 16,
     shadowColor: '#000',
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.04,
+    shadowRadius: 5,
+    shadowOffset: { width: 0, height: 2 },
   },
   infoDivider: {
-    width: 32,
+    width: 28,
     height: 2,
     backgroundColor: COLORS.brand,
-    marginTop: 6,
+    marginTop: 4,
   },
-  infoRoom: { fontSize: 30, color: COLORS.text },
+  infoRoom: { fontSize: 24, color: COLORS.text },
   infoRoomStrong: { color: COLORS.brand, fontWeight: '800' },
-  infoPeriod: { color: '#777', fontWeight: '500' },
+  infoPeriod: { color: '#777', fontWeight: '500', fontSize: 20 },
 
   // 요약 영역 (1페이지)
   summaryWrap: { flexDirection: 'row', gap: 16, alignItems: 'flex-start' },
   summaryIcon: {
-    width: 56,
-    height: 56,
+    width: 52,
+    height: 52,
     borderRadius: 12,
     backgroundColor: COLORS.brandSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  summaryHeading: { fontSize: 30, fontWeight: '700', color: COLORS.brand, marginBottom: 8 },
-  summaryText: { fontSize: 22, lineHeight: 26, color: COLORS.text },
+  summaryHeading: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: COLORS.brand,
+    marginBottom: 6,
+  },
+  summaryText: { fontSize: 18, lineHeight: 23, color: COLORS.text },
+
   // 섹션 타이틀 (전체 공용)
   sectionTitle: {
-    fontSize: 30,
+    fontSize: 24,
     fontWeight: '700',
     color: COLORS.brand,
     marginTop: 4,
@@ -1005,40 +1012,42 @@ const styles = StyleSheet.create({
   },
   tile: {
     backgroundColor: COLORS.tileBg,
-    borderRadius: 26,
-    paddingVertical: 20,
-    paddingHorizontal: 20,
+    borderRadius: 22,
+    paddingVertical: 16,
+    paddingHorizontal: 18,
     shadowColor: '#000',
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
     elevation: 2,
   },
+  // ⬇️ 데시벨 타일 폰트는 유지
   pill: {
     alignSelf: 'flex-start',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 14,
-    borderWidth: 2,
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    borderRadius: 13,
+    borderWidth: 1.5,
     borderColor: COLORS.border,
     backgroundColor: '#FFFFFF',
-    marginBottom: 14,
+    marginBottom: 10,
   },
-  pillText: { fontSize: 18, color: COLORS.border, fontWeight: '600' },
+  pillText: { fontSize: 14, color: COLORS.border, fontWeight: '600' },
 
-  valueRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
-  valueText: { fontSize: 52, fontWeight: '900', color: COLORS.text },
-  unitText: { fontSize: 20, color: COLORS.sub, marginBottom: 6 },
+  valueRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 6 },
+  valueText: { fontSize: 34, fontWeight: '900', color: COLORS.text },
+  unitText: { fontSize: 14, color: COLORS.sub, marginBottom: 3 },
 
-  // 좌/우 네비 버튼
+  // 좌/우 네비 버튼 — 더 크게
   navFloatWrap: {
     position: 'absolute',
-    right: 16, // 다음 버튼 위치
-    top: '45%',
+    right: 16,
+    top: '50%',
+    transform: [{ translateY: -26 }],
   },
   navBtn: {
-    width: 48,
-    height: 48,
+    width: 52,
+    height: 52,
     borderRadius: 999,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
@@ -1046,20 +1055,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#000',
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 3 },
     elevation: 3,
   },
 
   // 페이지 인디케이터 (3개)
   dots: {
     position: 'absolute',
-    bottom: 10,
+    bottom: 8,
     left: 0,
     right: 0,
     flexDirection: 'row',
-    gap: 6,
+    gap: 4,
     justifyContent: 'center',
   },
   dot: {
@@ -1070,17 +1079,8 @@ const styles = StyleSheet.create({
   },
   dotActive: {
     backgroundColor: COLORS.brand,
-    width: 18,
+    width: 14,
   },
-
-  // PAGE3 본문(예비)
-  page3Body: {
-    flex: 1,
-    minHeight: 240,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  page3Text: { fontSize: 28, fontWeight: '700', color: COLORS.brand },
 
   /* 리포트2: 세그먼트/축 */
   seg: {
@@ -1091,12 +1091,11 @@ const styles = StyleSheet.create({
   },
   segActive: {
     backgroundColor: '#EFE6DF',
-    borderWidth: 2,
+    borderWidth: 1.5,
     borderColor: COLORS.border,
   },
-  segText: { color: COLORS.sub, fontWeight: '700' },
+  segText: { color: COLORS.sub, fontWeight: '600', fontSize: 15 },
   segTextActive: { color: COLORS.text },
-  emptyText: { color: COLORS.sub, fontSize: 20, marginTop: 6 },
 
   hLine: {
     position: 'absolute',
@@ -1107,9 +1106,9 @@ const styles = StyleSheet.create({
   },
 
   dayPill: {
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderRadius: 20,
+    paddingVertical: 6,
+    paddingHorizontal: 11,
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: COLORS.axis,
     backgroundColor: '#FFFFFF',
@@ -1120,33 +1119,33 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 14,
-    paddingHorizontal: 18,
-    borderRadius: 16,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 14,
     backgroundColor: '#F7F0EA',
   },
   noiseItemLabel: {
-    fontSize: 20,
+    fontSize: 17,
     fontWeight: '700',
     color: COLORS.text,
     maxWidth: '65%',
   },
   noiseItemPct: {
-    fontSize: 28,
+    fontSize: 26,
     fontWeight: '900',
     color: COLORS.text,
     lineHeight: 30,
   },
   noiseItemPctUnit: {
-    fontSize: 16,
+    fontSize: 13,
     color: COLORS.text,
     opacity: 0.7,
     marginLeft: 1,
   },
   noiseItemActive: {
-    backgroundColor: '#FFF7F1', // 살짝 더 밝은 배경
-    borderWidth: 2,
-    borderColor: COLORS.brand, // 주황 하이라이트
-    transform: [{ scale: 1.02 }], // 살짝 커진 느낌
+    backgroundColor: '#FFF7F1',
+    borderWidth: 1.5,
+    borderColor: COLORS.brand,
+    transform: [{ scale: 1.01 }],
   },
 });
