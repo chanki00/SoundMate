@@ -1,25 +1,26 @@
 // app/(tabs)/report.js
 // 헤더/탭 고정 + 가운데 내용만 가로 스와이프(3페이지)
 // 1페이지만 상단 infoCard(101호 | 기간) 노출
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  View,
-  StyleSheet,
-  ScrollView,
-  useWindowDimensions,
   Pressable,
+  ScrollView,
+  StyleSheet,
+  UIManager,
+  useWindowDimensions,
+  View,
 } from 'react-native';
-import { Text } from '../../components/Themed';
+import Svg, { Circle, G, Path } from 'react-native-svg';
 import NavBar from '../../components/NavBar';
 import PageHeader from '../../components/PageHeader';
-import { useLocalSearchParams } from 'expo-router';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import Svg, { G, Path, Circle } from 'react-native-svg';
+import { Text } from '../../components/Themed';
 import {
-  getWeeklyData,
   getWeeklyAvgDbDaily,
-  getWeeklyMaxDbDaily,
+  getWeeklyData,
   getWeeklyDurationDaily,
+  getWeeklyMaxDbDaily,
   getWeeklyNoiseType,
   getWeeklySummaryLine,
 } from '../../src/api/report';
@@ -43,6 +44,11 @@ const TILE_GAP = 12;
 const FALLBACK_PERIOD = '---';
 const FALLBACK_SUMMARY =
   '“Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Lorem ipsum dolor sit amet, consectetur adipiscing elit.”';
+
+// ✅ 네이티브에 RNSVGCircle 뷰가 실제로 있는지 체크
+const hasRNSVGCircle =
+  !!UIManager.getViewManagerConfig &&
+  !!UIManager.getViewManagerConfig('RNSVGCircle');
 
 function formatPeriodLabelFromBuckets(rawBuckets) {
   const buckets = Array.isArray(rawBuckets) ? rawBuckets.filter(Boolean) : [];
@@ -818,6 +824,39 @@ function NoiseTypeSection({ data, contentWidth, isLoading, error }) {
 
 /* ----- 파이(도넛) 컴포넌트: react-native-svg 사용 ----- */
 function DonutPie({ size, rOuter, rInner, arcs, activeIndex = 0, onSelect }) {
+  // ✅ 네이티브에 SVG 뷰 매니저가 없으면, 안전하게 텍스트 카드만 렌더
+  if (!hasRNSVGCircle) {
+    return (
+      <View
+        style={{
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          borderWidth: 1,
+          borderColor: COLORS.axis,
+          backgroundColor: '#FAF4EF',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: 16,
+        }}
+      >
+        <Text
+          style={{
+            textAlign: 'center',
+            color: COLORS.sub,
+            fontSize: 16,
+            lineHeight: 22,
+          }}
+        >
+          현재 실행 중인 앱 환경에서는{'\n'}
+          차트 모듈을 사용할 수 없어요.{'\n\n'}
+          소리 유형 TOP3는 왼쪽 카드에서{'\n'}
+          텍스트로 확인해주세요.
+        </Text>
+      </View>
+    );
+  }
+
   // SVG 패딩(조각을 바깥으로 살짝 내보낼 때 잘림 방지)
   const PAD = 12;
   const svgW = size + PAD * 2;
