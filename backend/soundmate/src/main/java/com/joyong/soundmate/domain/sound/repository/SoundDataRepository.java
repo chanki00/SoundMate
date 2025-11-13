@@ -32,4 +32,26 @@ public interface SoundDataRepository extends JpaRepository<SoundData, Long> {
                                       @Param("start") LocalDateTime start,
                                       @Param("end") LocalDateTime end);
 
+    @Query("""
+    select distinct sd
+    from SoundData sd
+    join fetch sd.room r
+    left join fetch sd.stems stems
+    where sd.startedAt between :start and :end
+      and r.id <> :excludeRoomId
+      and (:aptId is null or r.apartment.id = :aptId)
+      and (
+          :victimFloor is null
+          or r.floor is null
+          or ABS(r.floor - :victimFloor) <= :maxFloorDiff
+      )
+    order by sd.startedAt desc
+    """)
+    List<SoundData> findNearbyCandidates(@Param("start") LocalDateTime start,
+                                         @Param("end") LocalDateTime end,
+                                         @Param("excludeRoomId") Long excludeRoomId,
+                                         @Param("aptId") Long aptId,
+                                         @Param("victimFloor") Long victimFloor,
+                                         @Param("maxFloorDiff") Integer maxFloorDiff);
+
 }
