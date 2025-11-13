@@ -15,6 +15,32 @@ const VAPID_PUBLIC_KEY = process.env.EXPO_PUBLIC_VAPID_PUBLIC_KEY;
 
 let messaging;
 
+async function waitForServiceWorkerActivation(registration) {
+  if (registration?.active) {
+    return registration;
+  }
+
+  const installing = registration?.installing ?? registration?.waiting;
+  if (installing) {
+    await new Promise((resolve, reject) => {
+      const handleStateChange = () => {
+        if (installing.state === 'activated') {
+          installing.removeEventListener('statechange', handleStateChange);
+          resolve();
+        } else if (installing.state === 'redundant') {
+          installing.removeEventListener('statechange', handleStateChange);
+          reject(new Error('Service worker became redundant during installation.'));
+        }
+      };
+      installing.addEventListener('statechange', handleStateChange);
+    });
+    return registration;
+  }
+
+  // fallback: navigator.serviceWorker.ready resolves once an active SW is controlling the page
+  return navigator.serviceWorker.ready;
+}
+
 /** 웹에서 FCM 토큰 발급 */
 export async function getFcmTokenForWeb() {
   const supported = await isSupported().catch(() => false);
@@ -24,7 +50,8 @@ export async function getFcmTokenForWeb() {
   messaging = getMessaging(app);
 
   // 서비스워커 등록 (public/firebase-messaging-sw.js → /firebase-messaging-sw.js 로 서빙됨)
-  const swReg = await navigator.serviceWorker.register('/firebase-messaging-sw.js');
+  const registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js');
+  const activeRegistration = await waitForServiceWorkerActivation(registration);
 
   // 알림 권한
   const permission = await Notification.requestPermission();
@@ -33,7 +60,7 @@ export async function getFcmTokenForWeb() {
   // FCM 토큰 발급
   const token = await getToken(messaging, {
     vapidKey: VAPID_PUBLIC_KEY,
-    serviceWorkerRegistration: swReg,
+    serviceWorkerRegistration: activeRegistration,
   });
 
   return token;

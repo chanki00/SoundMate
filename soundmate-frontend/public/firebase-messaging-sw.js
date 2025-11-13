@@ -12,12 +12,47 @@ firebase.initializeApp({
   appId: '1:893605826795:web:8fcdfa3b4fa354cff0aeae',
 });
 
-// 백그라운드 메시지 핸들링(선택)
 const messaging = firebase.messaging();
-messaging.onBackgroundMessage(payload => {
-  // 필요 시 간단한 보여주기
-  self.registration.showNotification(payload.notification?.title || '알림', {
+
+function showNotificationFromPayload(payload) {
+  const title = payload.notification?.title || '알림';
+  const options = {
     body: payload.notification?.body || '',
     icon: '/icon.png',
-  });
+    data: {
+      link: payload.fcmOptions?.link || payload.data?.link || '/',
+      ...payload.data,
+    },
+  };
+
+  return self.registration.showNotification(title, options);
+}
+
+self.showNotificationFromPayload = showNotificationFromPayload;
+
+messaging.onBackgroundMessage(payload => {
+  // 디버그 로그
+  console.log('[SW] onBackgroundMessage', payload);
+
+  showNotificationFromPayload(payload);
+});
+
+// 알림 클릭 시 탭 열기/포커스
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const url = event.notification.data?.link || '/';
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then(wins => {
+      const win = wins.find(w => w.url.includes(url));
+      if (win) return win.focus();
+      return clients.openWindow(url);
+    }),
+  );
+});
+
+self.addEventListener('message', event => {
+  const payload = event.data?.payload;
+  if (event.data?.type === 'SHOW_NOTIFICATION' && payload) {
+    showNotificationFromPayload(payload);
+  }
 });

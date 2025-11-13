@@ -3,8 +3,8 @@ import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
-import axiosInstance from './axiosInstance';
 import { mapRoomNumberToRoomId } from '../utils/room';
+import axiosInstance from './axiosInstance';
 import { syncFcmToken } from './fcmTokens';
 
 /**
@@ -21,7 +21,6 @@ export async function issueRegistrationCode(roomNumber) {
       throw new Error('유효하지 않은 호수입니다.');
     }
 
-    // API 호출
     const requestData = { room_number: normalizedRoomNumber };
     console.log('등록 코드 발급 요청 데이터:', requestData);
 
@@ -33,27 +32,19 @@ export async function issueRegistrationCode(roomNumber) {
       headers: response.headers,
     });
 
-    // 응답에서 등록 코드 추출
-    // 응답 형식이 여러 가지일 수 있으므로 다양한 경우 처리
     let registrationCode = null;
 
     if (typeof response.data === 'string') {
-      // 응답이 문자열인 경우
       registrationCode = response.data;
     } else if (response.data?.registrationCode) {
-      // { registrationCode: "..." } 형식
       registrationCode = response.data.registrationCode;
     } else if (response.data?.code) {
-      // { code: "..." } 형식
       registrationCode = response.data.code;
     } else if (response.data?.data?.registrationCode) {
-      // { data: { registrationCode: "..." } } 형식
       registrationCode = response.data.data.registrationCode;
     } else if (response.data?.data?.code) {
-      // { data: { code: "..." } } 형식
       registrationCode = response.data.data.code;
     } else {
-      // 응답 전체를 문자열로 변환 시도
       console.warn('예상하지 못한 응답 형식:', response.data);
       registrationCode = String(response.data);
     }
@@ -63,7 +54,6 @@ export async function issueRegistrationCode(roomNumber) {
       throw new Error('등록 코드를 받지 못했습니다. 서버 응답을 확인해주세요.');
     }
 
-    // 8자리 숫자인지 확인 (경고만, 계속 진행)
     if (registrationCode.length !== 8 || !/^\d+$/.test(registrationCode)) {
       console.warn('등록 코드 형식이 예상과 다릅니다:', registrationCode);
     }
@@ -83,7 +73,6 @@ export async function issueRegistrationCode(roomNumber) {
       },
     });
 
-    // 서버 에러인 경우 더 명확한 에러 메시지 제공
     if (error.response) {
       const status = error.response.status;
       const data = error.response.data;
@@ -114,8 +103,9 @@ export async function issueRegistrationCode(roomNumber) {
 
 /**
  * 디바이스 등록 API 호출
- * @param {string} registrationCode - 8자리 등록 코드
- * @returns {Promise} API 응답
+ * @param {string|{registrationCode:string, roomNumber?:string|number, deviceTokenOverride?:string}} params
+ * @param {string} [legacyOverride]
+ * @returns {Promise<any>}
  */
 export async function registerDevice(params, legacyOverride) {
   let registrationCode = params;
@@ -132,7 +122,7 @@ export async function registerDevice(params, legacyOverride) {
   try {
     console.log('디바이스 등록 시작:', { registrationCode });
 
-    // 1. FCM 토큰 가져오기 (override가 없으면 자동 획득)
+    // 1) FCM 토큰 확보(override 우선)
     let deviceToken = deviceTokenOverride;
     if (deviceToken) {
       console.log('✅ 전달받은 디바이스 토큰 사용:', (deviceToken ?? '').substring(0, 20) + '...');
@@ -142,7 +132,6 @@ export async function registerDevice(params, legacyOverride) {
         console.log('✅ 디바이스 토큰 획득 성공:', (deviceToken ?? '').substring(0, 20) + '...');
       } catch (tokenError) {
         console.error('❌ FCM 토큰 가져오기 실패:', tokenError);
-
         const error = new Error(
           tokenError.details || tokenError.message || 'FCM 토큰을 가져올 수 없습니다.',
         );
@@ -152,14 +141,14 @@ export async function registerDevice(params, legacyOverride) {
       }
     }
 
-    // 2. 디바이스 정보 가져오기
+    // 2) 디바이스 정보
     const deviceInfo = {
       os: Device.osName?.toLowerCase() || Platform.OS.toLowerCase(),
       appVersion: Constants.expoConfig?.version || '1.0.0',
     };
     console.log('디바이스 정보:', deviceInfo);
 
-    // 3. API 호출
+    // 3) 서버 등록
     const requestData = {
       registrationCode,
       deviceToken,
@@ -171,9 +160,9 @@ export async function registerDevice(params, legacyOverride) {
     });
 
     const response = await axiosInstance.post('/api/room/user-token/register', requestData);
-
     console.log('디바이스 등록 성공:', response.data);
 
+    // 4) 응답 정규화 + 토큰 동기화
     const normalizedRoomInfo = normalizeRegistrationResponse(response?.data, {
       roomNumberHint,
       registrationCode,
@@ -214,11 +203,7 @@ export async function registerDevice(params, legacyOverride) {
 
 function normalizeRegistrationResponse(raw, { roomNumberHint, registrationCode }) {
   if (!raw) {
-    return {
-      roomId: null,
-      roomNumber: roomNumberHint ?? null,
-      building: null,
-    };
+    return { roomId: null, roomNumber: roomNumberHint ?? null, building: null };
   }
 
   const roomNumber =
@@ -253,20 +238,17 @@ function normalizeRegistrationResponse(raw, { roomNumberHint, registrationCode }
     (roomNumber ? mapRoomNumberToRoomId(roomNumber) : null) ??
     (registrationCode ? mapRoomNumberToRoomId(registrationCode) : null);
 
-  return {
-    roomId: resolvedRoomId,
-    roomNumber,
-    building,
-  };
+  return { roomId: resolvedRoomId, roomNumber, building };
 }
 
 /**
  * FCM 토큰 가져오기
- * @returns {Promise<string>} 디바이스 토큰
- * @throws {Error} 토큰을 가져올 수 없을 때 에러 발생
+ * - 웹: Firebase Web SDK 사용(getFcmTokenForWeb)
+ * - 네이티브(Android/iOS): Development/EAS 빌드에서 getDevicePushTokenAsync()
+ * @returns {Promise<string>} 디바이스(웹/네이티브) FCM 토큰
  */
 async function getDeviceToken() {
-  // 웹 환경: Firebase Web SDK 사용
+  // ── Web (Firebase Web Messaging)
   if (Platform.OS === 'web') {
     try {
       const { getFcmTokenForWeb } = await import('../lib/firebaseWebPush');
@@ -288,9 +270,7 @@ async function getDeviceToken() {
         stack: error.stack,
       });
 
-      if (error.code === 'FCM_TOKEN_ERROR') {
-        throw error;
-      }
+      if (error.code === 'FCM_TOKEN_ERROR') throw error;
 
       const newError = new Error('FCM 토큰을 가져오는 중 오류가 발생했습니다.');
       newError.code = 'FCM_TOKEN_ERROR';
@@ -300,24 +280,23 @@ async function getDeviceToken() {
     }
   }
 
-  // 네이티브 환경 (Android/iOS)
+  // ── Native (Android/iOS)
   if (!Device.isDevice) {
     const error = new Error('실제 디바이스가 아닙니다. 개발 빌드를 생성하여 테스트해주세요.');
     error.code = 'NOT_REAL_DEVICE';
     error.details =
-      'Expo Go에서는 실제 FCM 토큰을 받을 수 없습니다. npx expo run:android 또는 npx expo run:ios로 빌드하세요.';
+      'Expo Go에서는 실제 FCM 토큰을 받을 수 없습니다. Development/EAS 빌드로 실행해주세요.';
     throw error;
   }
 
   try {
+    // 알림 권한
     const { status: existingStatus } = await Notifications.getPermissionsAsync();
     let finalStatus = existingStatus;
-
     if (existingStatus !== 'granted') {
       const { status } = await Notifications.requestPermissionsAsync();
       finalStatus = status;
     }
-
     if (finalStatus !== 'granted') {
       const error = new Error('알림 권한이 필요합니다. 설정에서 알림 권한을 허용해주세요.');
       error.code = 'NOTIFICATION_PERMISSION_DENIED';
@@ -325,30 +304,27 @@ async function getDeviceToken() {
       throw error;
     }
 
-    const projectId = Constants.expoConfig?.extra?.eas?.projectId;
+    // ✅ FCM 등록 토큰 (Expo Go 불가, Dev/EAS 빌드 필요)
+    const { data: nativeToken, type } = await Notifications.getDevicePushTokenAsync();
 
-    if (!projectId) {
-      const error = new Error('EAS Project ID가 설정되지 않았습니다.');
-      error.code = 'MISSING_PROJECT_ID';
-      error.details = 'app.json의 extra.eas.projectId를 확인해주세요.';
+    // Android 표시 채널 (중요)
+    if (Platform.OS === 'android') {
+      await Notifications.setNotificationChannelAsync('default', {
+        name: 'Default',
+        importance: Notifications.AndroidImportance.MAX,
+      });
+    }
+
+    if (!nativeToken) {
+      const error = new Error('FCM 토큰을 받지 못했습니다.');
+      error.code = 'TOKEN_DATA_MISSING';
+      error.details = 'Firebase/Google Play Services 설정을 확인하세요.';
       throw error;
     }
 
-    console.log('Expo Push Token 요청 중... (projectId:', projectId + ')');
-    const tokenData = await Notifications.getExpoPushTokenAsync({ projectId });
-
-    if (tokenData?.data) {
-      console.log(
-        '✅ 네이티브 FCM 토큰 획득 성공:',
-        (tokenData.data ?? '').substring(0, 20) + '...',
-      );
-      return tokenData.data;
-    }
-
-    const error = new Error('토큰 데이터를 받지 못했습니다.');
-    error.code = 'TOKEN_DATA_MISSING';
-    error.details = '서버에서 토큰을 반환하지 않았습니다.';
-    throw error;
+    console.log('🔑 device push token type:', type); // Android: 'fcm'
+    console.log('✅ FCM token:', (nativeToken ?? '').substring(0, 20) + '...');
+    return nativeToken;
   } catch (error) {
     console.error('❌ 네이티브 FCM 토큰 가져오기 실패:', {
       message: error.message,
@@ -357,9 +333,7 @@ async function getDeviceToken() {
       stack: error.stack,
     });
 
-    if (error.code) {
-      throw error;
-    }
+    if (error.code) throw error;
 
     if (error.message && error.message.includes('FirebaseApp is not initialized')) {
       const newError = new Error('Firebase가 초기화되지 않았습니다. FCM 자격 증명을 설정해주세요.');
@@ -367,9 +341,9 @@ async function getDeviceToken() {
       newError.details =
         'Android에서 FCM을 사용하려면 Firebase 설정이 필요합니다.\n\n' +
         '해결 방법:\n' +
-        '1. https://docs.expo.dev/push-notifications/fcm-credentials/ 가이드를 따라 FCM 자격 증명 설정\n' +
-        '2. app.json에 expo-notifications 플러그인 추가 확인\n' +
-        '3. npx expo prebuild 후 다시 빌드';
+        '1) google-services.json을 android/app 경로에 배치하고 app.json의 android.googleServicesFile 설정\n' +
+        '2) 패키지명(expo.android.package)과 Firebase Android 앱 패키지명 일치 확인\n' +
+        '3) Development/EAS 빌드로 실행 (Expo Go X)';
       newError.original = error;
       throw newError;
     }

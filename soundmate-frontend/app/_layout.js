@@ -9,17 +9,30 @@ import { MD3LightTheme, Provider as PaperProvider, configureFonts } from 'react-
 
 // ✅ 웹 FCM 토큰 발급/리스너 + 서버 등록 API 임포트
 //    (경로 별칭 @ 가 없다면 실제 상대경로로 바꿔주세요)
-import { getFcmTokenForWeb, listenForegroundMessages } from '../src/lib/firebaseWebPush.js';
-import useUnitStore from '../src/store/unitStore';
-import { syncFcmToken } from '../src/api/fcmTokens';
 import PopUp from '../components/PopUp';
+import { syncFcmToken } from '../src/api/fcmTokens';
+import { getFcmTokenForWeb, listenForegroundMessages } from '../src/lib/firebaseWebPush.js';
+import useNotificationQueueStore from '../src/store/notificationQueue';
+import useUnitStore from '../src/store/unitStore';
+
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowAlert: true,
+    shouldPlaySound: false,
+    shouldSetBadge: true,
+  }),
+});
 
 export default function RootLayout() {
   const router = useRouter();
   const [ready, setReady] = useState(false);
   const unitInfo = useUnitStore(state => state.unitInfo);
   const roomId = unitInfo?.roomId ?? null;
-  const [popupData, setPopupData] = useState(null);
+  const enqueueNotification = useNotificationQueueStore(state => state.enqueue);
+  const shiftNotification = useNotificationQueueStore(state => state.shift);
+  const currentNotification = useNotificationQueueStore(state =>
+    state.queue.length ? state.queue[0] : null,
+  );
 
   const formatTimeLabel = useCallback(timestamp => {
     if (!timestamp) {
@@ -77,21 +90,11 @@ export default function RootLayout() {
         content?.data?.type ??
         content?.data?.category;
 
-      const type =
-        typeof typeCandidate === 'string'
-          ? typeCandidate.trim().toUpperCase()
-          : null;
+      const type = typeof typeCandidate === 'string' ? typeCandidate.trim().toUpperCase() : null;
 
       const fallbackTitle =
-        type === 'SELF_WARNING'
-          ? '내 소리 알림'
-          : type === 'STING'
-            ? '찌르기 알림'
-            : '알림';
-      const title =
-        data?.title ??
-        content?.title ??
-        fallbackTitle;
+        type === 'SELF_WARNING' ? '내 소리 알림' : type === 'STING' ? '찌르기 알림' : '알림';
+      const title = data?.title ?? content?.title ?? fallbackTitle;
 
       const fallbackMessage =
         type === 'SELF_WARNING'
@@ -99,11 +102,7 @@ export default function RootLayout() {
           : type === 'STING'
             ? '이웃이 조용히 해달라고 요청했어요.'
             : '';
-      const message =
-        data?.body ??
-        data?.message ??
-        content?.body ??
-        fallbackMessage;
+      const message = data?.body ?? data?.message ?? content?.body ?? fallbackMessage;
 
       const timestamp =
         data?.sentAt ??
@@ -140,33 +139,48 @@ export default function RootLayout() {
 
   const handleAlarmPayload = useCallback(
     raw => {
+      console.log('[handleAlarmPayload] raw payload:', raw);
       const normalized = normalizeNotificationPayload(raw);
-      if (!normalized) return;
-      if (!normalized.type) return;
+      console.log('[handleAlarmPayload] normalized payload:', normalized);
+      if (!normalized) {
+        console.log('[handleAlarmPayload] normalized payload is empty, skip popup.');
+        return;
+      }
+      if (!normalized.type) {
+        console.log('[handleAlarmPayload] notification type missing, skip popup.');
+        return;
+      }
       const importantTypes = ['SELF_WARNING', 'STING'];
-      if (!importantTypes.includes(normalized.type)) return;
+      if (!importantTypes.includes(normalized.type)) {
+        console.log(
+          `[handleAlarmPayload] notification type ${normalized.type} not handled, skip popup.`,
+        );
+        return;
+      }
 
-      setPopupData({
+      enqueueNotification({
         type: normalized.type,
         title: normalized.title,
         message: normalized.message,
         timeLabel: formatTimeLabel(normalized.timestamp),
       });
     },
-    [formatTimeLabel, normalizeNotificationPayload],
+    [enqueueNotification, formatTimeLabel, normalizeNotificationPayload],
   );
 
-  const closePopup = useCallback(() => setPopupData(null), []);
+  const closePopup = useCallback(() => {
+    shiftNotification();
+  }, [shiftNotification]);
 
   const handleConfirm = useCallback(() => {
-    if (!popupData?.type) {
-      closePopup();
+    if (!currentNotification?.type) {
+      shiftNotification();
       return;
     }
-    const type = popupData.type;
-    closePopup();
+    const type = currentNotification.type;
+    shiftNotification();
     navigateByAlarmType(type);
-  }, [closePopup, navigateByAlarmType, popupData?.type]);
+  }, [currentNotification, navigateByAlarmType, shiftNotification]);
 
   useEffect(() => {
     (async () => {
@@ -301,13 +315,13 @@ export default function RootLayout() {
         </View>
       </SafeAreaView>
       <PopUp
-        visible={!!popupData}
+        visible={!!currentNotification}
         onClose={closePopup}
         onConfirm={handleConfirm}
-        timeLabel={popupData?.timeLabel ?? ''}
-        title={popupData?.title ?? '알림'}
-        message={popupData?.message ?? ''}
-        confirmText={popupData?.type === 'SELF_WARNING' ? '내 소리 확인' : '알림 확인'}
+        timeLabel={currentNotification?.timeLabel ?? ''}
+        title={currentNotification?.title ?? '알림'}
+        message={currentNotification?.message ?? ''}
+        confirmText={currentNotification?.type === 'SELF_WARNING' ? '내 소리 확인' : '알림 확인'}
         cancelText="닫기"
       />
     </PaperProvider>

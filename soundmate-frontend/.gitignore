@@ -40,3 +40,6 @@ yarn-error.*
 /ios
 
 .env
+
+soundmate-e3fb4-firebase-adminsdk-fbsvc-e5b3254a05.json
+
