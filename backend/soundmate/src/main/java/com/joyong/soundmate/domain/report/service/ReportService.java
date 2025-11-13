@@ -106,16 +106,54 @@ public class ReportService {
     }
 
     public WeeklySummaryLine getWeeklySummaryLine(Long roomId) {
-        WeeklyData d = getWeeklyData(roomId);
-        String prompt = """
+        WeeklyData data = getWeeklyData(roomId);
+        LocalDateTime[] range = weekRangeLastWeek();
+
+        Map<String,Object> othersAvgMap = projection.weeklyOthersAvg(roomId, range[0], range[1]);
+        Long othersAvgRaw = othersAvgMap == null ? null : readNullableNumber(othersAvgMap.get("weekly_avg"));
+        boolean hasComparison = othersAvgRaw != null;
+        long othersAvgDb = hasComparison ? othersAvgRaw : 0L;
+        long diffDb = hasComparison ? Math.abs(data.getWeeklyAvgDb() - othersAvgDb) : 0L;
+        String comparisonWord = !hasComparison
+                ? ""
+                : (data.getWeeklyAvgDb() >= othersAvgDb ? "높았습니다" : "낮았습니다");
+
+        WeeklyNoiseType noiseType = getWeeklyNoiseTypeTop3(roomId);
+        String mainNoise = (noiseType != null && noiseType.getTop3() != null && !noiseType.getTop3().isEmpty())
+                ? noiseType.getTop3().get(0).getLabel()
+                : null;
+
+        StringBuilder prompt = new StringBuilder("""
             다음 데이터를 바탕으로 주민에게 보여줄 '한 줄 요약'을 한국어로 공손하고 중립적으로 1문장(최대 60자)으로 작성해줘.
             - 주간 평균 dB: %d
             - 주간 최대 dB: %d
-            - 이번주 내가 찌른 횟수: %d
-            - 이번주 내가 찔린 횟수: %d
-            문장 끝에 마침표는 하나만 사용.
-            """.formatted(d.getWeeklyAvgDb(), d.getWeeklyMaxDb(), d.getStingCount(), d.getStungCount());
-        String summary = callGmsOpenAi(prompt);
+            - 저번주 내가 찌른 횟수: %d
+            - 저번주 내가 찔린 횟수: %d
+            """.formatted(data.getWeeklyAvgDb(), data.getWeeklyMaxDb(), data.getStingCount(), data.getStungCount()));
+
+        if (hasComparison) {
+            prompt.append("""
+                - 같은 아파트 다른 동 주간 평균 dB: %d
+                - 내 세대 주간 평균 dB는 다른 동보다 %d dB %s
+                위 비교 정보를 활용해 '다른 동보다 %d dB %s'라는 표현을 정확히 1회 포함해줘.
+                """.formatted(othersAvgDb, diffDb, comparisonWord, diffDb, comparisonWord));
+        } else {
+            prompt.append("같은 아파트 다른 동 데이터가 없으면 비교 문장을 만들지 말아줘.\n");
+        }
+
+        if (mainNoise != null && !mainNoise.isBlank()) {
+            prompt.append("""
+                - 이번 주 주요 소음 유형: %s
+                주요 소음을 자연스럽게 1회 언급하고 '주요 소음'이라는 표현을 포함해줘.
+                """.formatted(mainNoise));
+        } else {
+            prompt.append("소음 유형 정보가 없으면 관련 문장을 생략해줘.\n");
+        }
+
+        prompt.append("문장 끝에는 마침표 하나만 사용하고 다른 특수문자는 넣지 마.\n");
+
+        String summary = callGmsOpenAi(prompt.toString());
+
         return WeeklySummaryLine.builder().summary(summary).build();
     }
 
@@ -254,6 +292,13 @@ public class ReportService {
             return number.longValue();
         }
         return 0L;
+    }
+
+    private Long readNullableNumber(Object value) {
+        if (value instanceof Number number) {
+            return number.longValue();
+        }
+        return null;
     }
 
     /** GMS 프록시(OpenAI) 호출 */

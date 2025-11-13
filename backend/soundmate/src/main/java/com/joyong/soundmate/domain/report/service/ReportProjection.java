@@ -316,4 +316,24 @@ public interface ReportProjection extends Repository<SoundData, Long> {
     Map<String,Object> weeklyNoiseTypeTotal(@Param("roomId") Long roomId,
                                             @Param("from") LocalDateTime from,
                                             @Param("to") LocalDateTime to);
+
+    // 같은 아파트 내 다른 세대 주간 평균 dB
+    @Query(value = """
+        WITH my_apt AS (
+          SELECT r.apt_id AS apt_id
+            FROM room r
+           WHERE r.room_id = :roomId
+           LIMIT 1
+        )
+        SELECT ROUND(AVG(sd.avg_dB)) AS weekly_avg
+          FROM sound_data sd
+          JOIN room r ON r.room_id = sd.room_id
+          JOIN my_apt a ON a.apt_id = r.apt_id
+         WHERE sd.start_time >= :from
+           AND sd.start_time <  :to
+           AND sd.room_id <> :roomId
+        """, nativeQuery = true)
+    Map<String,Object> weeklyOthersAvg(@Param("roomId") Long roomId,
+                                       @Param("from") LocalDateTime from,
+                                       @Param("to") LocalDateTime to);
 }
