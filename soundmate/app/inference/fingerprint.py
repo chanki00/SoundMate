@@ -127,29 +127,75 @@ def get_flat_fingerprint_list(audio_bytes: bytes) -> list[tuple]:
     return flat_list
 
 
+def get_flat_fingerprint_list_from_waveform(y: 'np.ndarray', sr: int) -> list[tuple]:
+    """
+    이미 로드된 waveform으로부터 핑거프린트를 생성 (최적화된 버전)
+    
+    Args:
+        y: 오디오 waveform (numpy array)
+        sr: 샘플링 레이트
+    
+    Returns:
+        [(stem_type, hash_value, time_offset), ...]
+        
+    Example:
+        >>> y, sr = load_audio_from_bytes(audio_bytes)
+        >>> fp_list = get_flat_fingerprint_list_from_waveform(y, sr)
+        >>> fp_list[0]
+        ('harmonic', '20_9_6', 0.048)
+    """
+    import numpy as np
+    
+    try:
+        # 1. HPSS 분리
+        stems = separate_hpss(y, sr)
+        
+        # 2. 각 stem에 대해 Fingerprint 생성
+        flat_list = []
+        
+        for stem_name, stem_audio in stems.items():
+            fp = fingerprint(stem_audio, sr)
+            fp_index = fp.get("index", {})
+            
+            # 평면화
+            for hash_str, time_list in fp_index.items():
+                for time_offset in time_list:
+                    flat_list.append((stem_name, hash_str, float(time_offset)))
+        
+        return flat_list
+        
+    except Exception as e:
+        print(f"⚠️ Fingerprint 생성 실패 (waveform): {e}")
+        return []
+
+
 def create_fingerprint_items(fp_list: list[tuple]):
     """
-    평면 리스트를 FingerprintItem 객체 리스트로 변환
+    평면 리스트를 stem별로 그룹화된 FingerprintItem 딕셔너리로 변환
     
     Args:
         fp_list: [(stem_type, hash_value, time_offset), ...] 형식의 리스트
     
     Returns:
-        List[FingerprintItem]: FingerprintItem 객체 리스트
+        Dict[str, List[FingerprintItem]]: Stem 타입별로 그룹화된 핑거프린트
         
     Example:
         >>> fp_list = get_flat_fingerprint_list(audio_bytes)
-        >>> items = create_fingerprint_items(fp_list)
-        >>> items[0].stem_type
-        'harmonic'
+        >>> grouped = create_fingerprint_items(fp_list)
+        >>> grouped['harmonic'][0].hash_value
+        '20_9_6'
     """
     from ..schemas.fingerprint import FingerprintItem
+    from collections import defaultdict
     
-    return [
-        FingerprintItem(
-            stem_type=stem_type,
+    # Stem 타입별로 그룹화
+    grouped = defaultdict(list)
+    
+    for stem_type, hash_value, time_offset in fp_list:
+        item = FingerprintItem(
             hash_value=hash_value,
             time_offset=time_offset
         )
-        for stem_type, hash_value, time_offset in fp_list
-    ]
+        grouped[stem_type].append(item)
+    
+    return dict(grouped)

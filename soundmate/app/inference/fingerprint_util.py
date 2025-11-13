@@ -56,18 +56,18 @@ CONFIG = {
     "n_mels": 64,
     "mfcc_n": 13,
     "stft_nfft": 1024,
-    "stft_hop": 256,
+    "stft_hop": 256,               # 원래 값 복원
     "hpss_margin": (1.0, 1.0),
     "fp_peak_neighborhood": (15, 5),
-    "fp_target_time_window": (0.05, 0.35),
+    "fp_target_time_window": (0.05, 0.35),  # 원래 값 복원
     "fp_target_freq_window": (0, 4000),
-    "fp_top_peaks_per_frame": 5,
+    "fp_top_peaks_per_frame": 5,   # 원래 값 복원
     "fp_hash_time_quant": 0.02,
     "fp_freq_quant": 20.0,
-    "match_min_hashes": 10,        # 80 → 10 (짧은 구간 매칭을 위해 완화)
-    "match_precision_min": 0.3,    # 0.6 → 0.3 (부분 매칭 허용)
-    "match_offset_std_max": 0.15,  # 0.03 → 0.15 (시간 정렬 허용 범위 확대)
-    "decision_db_margin": 1.0,     # 5.0 → 1.0 (가해/피해 판단 기준 완화)
+    "match_min_hashes": 80,        # 원래 값 복원
+    "match_precision_min": 0.6,    # 원래 값 복원
+    "match_offset_std_max": 0.03,  # 원래 값 복원
+    "decision_db_margin": 5.0,     # 원래 값 복원
 }
 
 def load_mono(path, sr: int) -> Tuple[np.ndarray, int]:

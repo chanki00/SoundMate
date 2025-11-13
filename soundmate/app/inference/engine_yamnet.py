@@ -70,14 +70,43 @@ class NoiseClassifier:
         self._labels = []
 
     def predict(self, audio_bytes: bytes, top_k: int = 5) -> List[Dict[str, Any]]:
+        """
+        오디오 바이트 데이터로부터 소음 분류 예측
+        
+        Args:
+            audio_bytes: 오디오 파일의 바이트 데이터
+            top_k: 반환할 상위 예측 개수
+            
+        Returns:
+            예측 결과 리스트 [{"label": str, "score": float}, ...]
+        """
+        if self._yamnet is None or self._head is None:
+            raise RuntimeError("Model not loaded. Call load() first.")
+
+        # 1) bytes → waveform(float32 mono, TARGET_SR)
+        y = self._bytes_to_waveform(audio_bytes, target_sr=self._sr)  # (N,)
+        
+        # 2) waveform으로 예측
+        return self.predict_from_waveform(y, top_k=top_k)
+    
+    def predict_from_waveform(self, waveform: np.ndarray, top_k: int = 5) -> List[Dict[str, Any]]:
+        """
+        이미 로드된 waveform으로부터 소음 분류 예측 (최적화된 버전)
+        
+        Args:
+            waveform: 오디오 waveform (numpy array, mono, float32)
+            top_k: 반환할 상위 예측 개수
+            
+        Returns:
+            예측 결과 리스트 [{"label": str, "score": float}, ...]
+        """
         if self._yamnet is None or self._head is None:
             raise RuntimeError("Model not loaded. Call load() first.")
 
         import tensorflow as tf
 
-        # 1) bytes → waveform(float32 mono, TARGET_SR)
-        y = self._bytes_to_waveform(audio_bytes, target_sr=self._sr)  # (N,)
-        wf = tf.convert_to_tensor(y, dtype=tf.float32)
+        # 1) waveform을 tensor로 변환
+        wf = tf.convert_to_tensor(waveform, dtype=tf.float32)
 
         # 2) YAMNet 호출: (scores, embeddings, spectrogram)
         out = self._yamnet(wf)
