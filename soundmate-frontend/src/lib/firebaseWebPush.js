@@ -1,6 +1,6 @@
 // src/lib/firebaseWebPush.js
 import { initializeApp } from 'firebase/app';
-import { getMessaging, getToken, isSupported, onMessage } from 'firebase/messaging';
+import { deleteToken, getMessaging, getToken, isSupported, onMessage } from 'firebase/messaging';
 
 const firebaseConfig = {
   apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY,
@@ -56,6 +56,14 @@ export async function getFcmTokenForWeb() {
   // 알림 권한
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') return null;
+
+  try {
+    await deleteToken(messaging, { serviceWorkerRegistration: activeRegistration });
+  } catch (error) {
+    if (error && error.code !== 'messaging/token-unsubscribe-failed') {
+      console.log('[FCM] deleteToken ignored:', error?.message ?? error);
+    }
+  }
 
   // FCM 토큰 발급
   const token = await getToken(messaging, {
