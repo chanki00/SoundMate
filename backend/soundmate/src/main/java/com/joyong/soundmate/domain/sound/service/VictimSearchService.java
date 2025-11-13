@@ -58,10 +58,11 @@ public class VictimSearchService {
         }
 
         LocalDateTime victimTime = request.victimTime();
-        double victimDb = Optional.ofNullable(request.metadata())
-                .map(VictimSearchRequest.VictimMetadata::avgDb)
-                .orElse(0.0);
-        log.info("[Step 1] 피해자 정보 확인 | 평균 dB={} dBFS", String.format("%.1f", victimDb));
+        double victimDb = Optional.ofNullable(request.avgDb()).orElse(0.0);
+        double victimMaxDb = Optional.ofNullable(request.maxDb()).orElse(0.0);
+        log.info("[Step 1] 피해자 정보 확인 | 평균 dB={} dBFS | 최대 dB={} dBFS",
+                String.format("%.1f", victimDb),
+                String.format("%.1f", victimMaxDb));
 
         Long aptId = victimRoom.getApartment() != null ? victimRoom.getApartment().getId() : null;
         if (aptId == null) {

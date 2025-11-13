@@ -13,11 +13,10 @@ import java.util.Map;
 public record VictimSearchRequest(
         @NotNull Long victimRoomId,
         @NotNull LocalDateTime victimTime,
-        @NotNull VictimMetadata metadata,
+        @NotNull Double avgDb,
+        @NotNull Double maxDb,
         @NotNull VictimFingerprints fingerprints
 ) {
-
-    public record VictimMetadata(@NotNull Double avgDb) {}
 
     public record VictimFingerprints(
             @NotNull StemFingerprints harmonic,
