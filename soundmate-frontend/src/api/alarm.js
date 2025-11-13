@@ -11,6 +11,7 @@ const TYPE_KEY = {
   '내 찌르기': 'sent',         // 내가 보낸 찌르기
   '내 소리': 'self_warning',   // SELF_WARNING
 };
+
 // 서버 AlarmType → 프론트 탭 라벨
 const TYPE_LABEL = (serverType, myRoomId, senderRoomId, receiverRoomId) => {
   // STING이면 sender/receiver 기준으로 탭 라벨을 정리
@@ -32,9 +33,10 @@ const timeAgo = (iso) => {
     if (diff < 3600) return `${Math.floor(diff / 60)}분 전`;
     if (diff < 86400) return `${Math.floor(diff / 3600)}시간 전`;
     return `${Math.floor(diff / 86400)}일 전`;
-  } catch { return '' }
+  } catch {
+    return '';
+  }
 };
-
 
 /**
  * 알림 단건 읽음 처리
@@ -60,9 +62,10 @@ export const markAlarmsAsRead = async (data) => {
 };
 
 /**
- * 안 읽은 알림 개수 조회
+ * 안 읽은 알림 개수 조회 (기본 함수)
  * @param {number} myRoomId - 내 방 ID
  * @returns {Promise<Object>} 안 읽은 알림 개수
+ *  - 응답 예: { myRoomId: 101, unreadCount: 3 }
  */
 export const getUnreadCount = async (myRoomId) => {
   return await getRequest('/api/alarms/unread-count', {
@@ -71,8 +74,17 @@ export const getUnreadCount = async (myRoomId) => {
 };
 
 /**
+ * NavBar 등에서 쓰기 좋은 alias
+ *  - NavBar에서는 getUnreadAlarmCount를 import 해서 사용
+ *  - 내부적으로는 위의 getUnreadCount를 그대로 사용
+ */
+export const getUnreadAlarmCount = async (myRoomId) => {
+  return await getUnreadCount(myRoomId);
+};
+
+/**
  * 알림 목록 조회
- * @param {string} type - 알림 타입 (전체, 찌르기, 찌르기당함, 자가경고)
+ * @param {string} tabLabel - 탭 라벨 (전체, 찌르기 알림, 내 찌르기, 내 소리)
  * @param {number} myRoomId - 내 방 ID
  * @param {Object} [options] - 추가 옵션
  * @param {number} [options.lastId] - 마지막 알림 ID (페이지네이션)
@@ -90,49 +102,53 @@ export const getAlarmList = async (tabLabel, myRoomId, options = {}) => {
   const content = Array.isArray(res?.content) ? res.content : [];
 
   // 정규화
-  const items = content.map(a => {
-   const isReceived = String(a.receiverRoomId) === String(myRoomId);
-   const isSentByMe = String(a.senderRoomId) === String(myRoomId);
-   // ✅ “안읽음”은 내가 받은 알림 + 읽힘표시가 아직 false 인 것만
-   const unreadByPolicy =
-     isReceived
-     && !a.read
-     && (
-       a.type === 'SELF_WARNING'
-       || (a.type === 'STING' && !isSentByMe) // 찌르기 당함
-     );
+  const items = content.map((a) => {
+    const isReceived = String(a.receiverRoomId) === String(myRoomId);
+    const isSentByMe = String(a.senderRoomId) === String(myRoomId);
+    // ✅ “안읽음”은 내가 받은 알림 + 읽힘표시가 아직 false 인 것만
+    const unreadByPolicy =
+      isReceived &&
+      !a.read &&
+      (a.type === 'SELF_WARNING' ||
+        (a.type === 'STING' && !isSentByMe)); // 찌르기 당함
 
     const text =
       a.body ??
       (a.type === 'SELF_WARNING'
         ? '내 소음 경고가 감지되었습니다.'
-        : (a.type === 'STING'
-            ? (isSentByMe
-                ? '찌르기에 성공했습니다.'       // 내가 보낸 찌르기
-                : (isReceived
-                    ? '이웃이 나를 찔렀습니다.'   // 내가 받은 찌르기
-                    : '알림'))
-            : '알림'
-          )
-      );
+        : a.type === 'STING'
+        ? isSentByMe
+          ? '찌르기에 성공했습니다.' // 내가 보낸 찌르기
+          : isReceived
+          ? '이웃이 나를 찔렀습니다.' // 내가 받은 찌르기
+          : '알림'
+        : '알림');
 
-   return {
-     id: String(a.alarmId),
-     // 프론트 탭 라벨로 다시 치환
-     type: TYPE_LABEL(a.type, myRoomId, a.senderRoomId, a.receiverRoomId),
+    return {
+      id: String(a.alarmId),
+      // 프론트 탭 라벨로 다시 치환
+      type: TYPE_LABEL(a.type, myRoomId, a.senderRoomId, a.receiverRoomId),
       text,
       ago: timeAgo(a.createdAt ?? a.sentAt),
       read: !!a.read,
       unread: unreadByPolicy,
       raw: a,
-   };
- });
- const unreadCount = items.reduce((acc, it) => acc + (it.unread ? 1 : 0), 0);
- 
-  const hasNext = res?.last === false;                // Spring Slice
-  const newLastId = items.length ? Number(items[items.length - 1].raw.alarmId) : (lastId ?? null);
+    };
+  });
 
-  return { items, page: res?.number ?? page, size: res?.size ?? size, hasNext, lastId: newLastId, unreadCount};
+  const unreadCount = items.reduce((acc, it) => acc + (it.unread ? 1 : 0), 0);
+
+  const hasNext = res?.last === false; // Spring Slice
+  const newLastId = items.length
+    ? Number(items[items.length - 1].raw.alarmId)
+    : lastId ?? null;
+
+  return {
+    items,
+    page: res?.number ?? page,
+    size: res?.size ?? size,
+    hasNext,
+    lastId: newLastId,
+    unreadCount,
+  };
 };
-
-

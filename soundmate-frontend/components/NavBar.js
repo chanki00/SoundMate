@@ -1,14 +1,14 @@
 // components/NavBar.js
-
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { router } from 'expo-router'; // ✅ 추가
-import React, { useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { Badge, IconButton } from 'react-native-paper';
 import NotificationSheet from '../components/NotificationSheet';
 import useUnitStore from '../src/store/unitStore';
 import { getRoomDisplayLabel } from '../src/utils/room';
 import { Text } from './Themed';
+import { getUnreadAlarmCount } from '../src/api/alarm';
 
 const COLORS = {
   text: '#242424',
@@ -21,7 +21,7 @@ const COLORS = {
 export default function NavBar({
   title,
   onPressBell,
-  bellCount = 0,
+  bellCount = 0,      // 숫자 뱃지 필요 시 대비(사용 안 해도 OK)
   reportCount = 0,
   showBottomBorder = true,
   textColor = COLORS.text,
@@ -37,13 +37,49 @@ export default function NavBar({
   const derivedTitle = title ?? getRoomDisplayLabel(unitInfo);
   const resolvedRoomId = myRoomIdProp ?? unitInfo?.roomId ?? null;
   const [notifOpen, setNotifOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  // ✅ 공통 갱신 함수: 프로젝트의 getRequest를 통해 baseURL/헤더 유지
+  const fetchUnreadCount = useCallback(async () => {
+    try {
+      const res = await getUnreadAlarmCount(myRoomId);
+      // getRequest 반환 형태 안전하게 처리 (res.data 또는 res)
+      const data = res?.data ?? res;
+      setUnreadCount(Number(data?.unreadCount ?? 0));
+    } catch (e) {
+      // 실패 시 조용히 무시(표식만 미노출)
+      // console.log(e);
+    }
+  }, [myRoomId]);
+
+  // 1) 최초 마운트 & myRoomId 변경 시
+  useEffect(() => {
+    fetchUnreadCount();
+  }, [fetchUnreadCount]);
+
+  // 2) 화면 다시 포커스될 때마다(탭 전환/뒤로가기 후 등)
+  useFocusEffect(
+    useCallback(() => {
+      fetchUnreadCount();
+    }, [fetchUnreadCount])
+  );
+
+  // 3) 알림 시트가 닫히면(읽음 반영됐을 가능성) 다시 조회
+  useEffect(() => {
+    if (!notifOpen) fetchUnreadCount();
+  }, [notifOpen, fetchUnreadCount]);
+
+  // 4) (선택) 30초 폴링
+  useEffect(() => {
+    const timer = setInterval(fetchUnreadCount, 30000);
+    return () => clearInterval(timer);
+  }, [fetchUnreadCount]);
 
   const handleBellPress = () => {
     onPressBell && onPressBell();
     setNotifOpen(true);
   };
 
-  // ✅ 리포트 아이콘 클릭 시 report.js로 이동
   const handleReportPress = () => {
     router.push('/report');
   };
@@ -72,16 +108,16 @@ export default function NavBar({
         <View style={styles.rightWrap}>
           <Text style={[styles.title, { color: textColor }]}>{derivedTitle}</Text>
 
-          {/* 알림 아이콘 */}
+          {/* 알림 아이콘: 빨간 점(showDot) */}
           <NavIcon
             name="bell-outline"
             onPress={handleBellPress}
-            count={bellCount}
+            showDot={unreadCount > 0}
             accessibilityLabel="알림"
             iconColor={iconColor}
           />
 
-          {/* 리포트 아이콘 → report.js로 이동 */}
+          {/* 리포트 아이콘: 숫자 뱃지 유지 가능 */}
           <NavIcon
             name="file-document-outline"
             onPress={handleReportPress}
@@ -101,36 +137,38 @@ export default function NavBar({
         myRoomId={resolvedRoomId || undefined}
         /** 선택: 초기 탭 지정 가능 ('전체' | '찌르기 알림' | '내 찌르기' | '내 소리') */
         initialTab="전체"
-        width={380}         // 패널 너비 (태블릿 기준)
-        // notifications={notifications}
-
+        width={380}
       />
     </>
   );
 }
 
-function NavIcon({ name, onPress, count = 0, accessibilityLabel, iconColor, isS10 = false }) {
+function NavIcon({ name, onPress, count = 0, accessibilityLabel, iconColor, isS10 = false, showDot = false }) {
   const iconSize = isS10 ? 24 : 34;
   const buttonSize = isS10 ? 28 : 36;
 
   return (
     <View style={styles.iconWrap}>
       <IconButton
-        icon={({ size }) => (
-          <MaterialCommunityIcons name={name} size={iconSize} color={iconColor} />
-        )}
+        icon={() => <MaterialCommunityIcons name={name} size={iconSize} color={iconColor} />}
         size={buttonSize}
         onPress={onPress}
         accessibilityLabel={accessibilityLabel}
+        style={styles.iconButton}   // ✅ 추가: 내부 여백 줄이기
       />
+
       {count > 0 && (
         <Badge style={styles.badge} size={isS10 ? 14 : 18}>
           {count > 99 ? '99+' : count}
         </Badge>
       )}
+
+      {/* 🔴 더 튀는 빨간 점 */}
+      {showDot && <View style={styles.dot} />}
     </View>
   );
 }
+
 
 const styles = StyleSheet.create({
   container: {
@@ -166,14 +204,45 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   iconWrap: {
-    justifyContent: 'center',
-    alignItems: 'center',
-    position: 'relative',
+      justifyContent: 'center',
+      alignItems: 'center',
+      position: 'relative',
   },
+
+    // ✅ 아이콘 버튼 자체 여백 줄이기 (점이 더 가까이 붙게)
+  iconButton: {
+    margin: 0,
+  },
+
   badge: {
     position: 'absolute',
-    top: 4,
-    right: 4,
+    top: 2,
+    right: 2,
     backgroundColor: COLORS.primary,
+    zIndex: 2,
+  },
+
+  // 🔴 더 눈에 띄는 빨간 점
+  dot: {
+    position: 'absolute',
+    // 👉 아이콘에 더 붙게(top/right를 줄였어)
+    top: 0,
+    right: 0,
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    backgroundColor: '#FF3B30',   // 더 쨍한 빨강
+    zIndex: 3,
+
+    // 살짝 링 느낌이 좋으면 주고, 너무 과하면 borderWidth 줄이거나 0으로 바꿔도 됨
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+
+    // 그림자 효과 (iOS 중심, 안드로이드는 elevation)
+    shadowColor: '#FF3B30',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.7,
+    shadowRadius: 4,
+    elevation: 4,
   },
 });
