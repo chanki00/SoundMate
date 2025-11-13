@@ -42,7 +42,11 @@ export default function NavBar({
   // ✅ 공통 갱신 함수: 프로젝트의 getRequest를 통해 baseURL/헤더 유지
   const fetchUnreadCount = useCallback(async () => {
     try {
-      const res = await getUnreadAlarmCount(myRoomId);
+      if (!resolvedRoomId) {
+        setUnreadCount(0);
+        return;
+      }
+      const res = await getUnreadAlarmCount(resolvedRoomId);
       // getRequest 반환 형태 안전하게 처리 (res.data 또는 res)
       const data = res?.data ?? res;
       setUnreadCount(Number(data?.unreadCount ?? 0));
@@ -50,7 +54,7 @@ export default function NavBar({
       // 실패 시 조용히 무시(표식만 미노출)
       // console.log(e);
     }
-  }, [myRoomId]);
+  }, [resolvedRoomId]);
 
   // 1) 최초 마운트 & myRoomId 변경 시
   useEffect(() => {
