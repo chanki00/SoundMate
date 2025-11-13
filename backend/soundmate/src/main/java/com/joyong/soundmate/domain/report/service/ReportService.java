@@ -6,6 +6,7 @@ import com.joyong.soundmate.domain.report.dto.response.ReportResponse.*;
 import com.joyong.soundmate.domain.report.entity.Report;
 import com.joyong.soundmate.domain.report.enums.ReportStatus;
 import com.joyong.soundmate.domain.report.repository.ReportRepository;
+import com.joyong.soundmate.domain.sound.enums.SoundLabel;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
@@ -152,7 +153,7 @@ public class ReportService {
 
         List<WeeklyNoiseType.Item> items = new ArrayList<>();
         for (var r : top3) {
-            String label = r.get("label") == null ? "UNKNOWN" : r.get("label").toString();
+            String label = r.get("label") == null ? "UNKNOWN" : localizeSoundLabel(r.get("label").toString());
             long cnt = ((Number) r.getOrDefault("cnt", 0)).longValue();
             double ratio = total == 0 ? 0.0 : (double) cnt / (double) total;
             items.add(WeeklyNoiseType.Item.builder().label(label).count(cnt).ratio(ratio).build());
@@ -235,6 +236,17 @@ public class ReportService {
         data.put(OTHERS_KEY, others);
 
         return WeeklyDailySummary.builder().data(data).build();
+    }
+
+    private String localizeSoundLabel(String rawLabel) {
+        if (rawLabel == null || rawLabel.isBlank()) {
+            return "UNKNOWN";
+        }
+        try {
+            return SoundLabel.fromValue(rawLabel).getDescription();
+        } catch (IllegalArgumentException e) {
+            return rawLabel;
+        }
     }
 
     private long readNumber(Object value) {
