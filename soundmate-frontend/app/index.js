@@ -1,9 +1,9 @@
 // app/index.js
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
+import useUnitStore from '../src/store/unitStore';
 import Home from './(tabs)/home';
 import HouseholdRegisterScreen from './household-register';
-import useUnitStore from '../src/store/unitStore';
 
 /**
  * 웹(Firebase Web SDK)에서만 FCM 초기화/토큰 발급을 수행합니다.
@@ -29,7 +29,7 @@ async function setupWebFcm({ resetTokenOnce = false } = {}) {
   };
 
   // 🔑 반드시 실제 VAPID 공개키로 교체
-  const VAPID_PUBLIC_KEY = 'YOUR_WEB_PUSH_PUBLIC_KEY';
+  const VAPID_PUBLIC_KEY = process.env.EXPO_PUBLIC_VAPID_PUBLIC_KEY;
 
   // 브라우저 지원 여부
   const supported = await isSupported().catch(() => false);
