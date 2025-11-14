@@ -49,8 +49,7 @@ const FALLBACK_SUMMARY =
 
 // ✅ 네이티브에 RNSVGCircle 뷰가 실제로 있는지 체크
 const hasRNSVGCircle =
-  !!UIManager.getViewManagerConfig &&
-  !!UIManager.getViewManagerConfig('RNSVGCircle');
+  !!UIManager.getViewManagerConfig && !!UIManager.getViewManagerConfig('RNSVGCircle');
 
 function formatPeriodLabelFromBuckets(rawBuckets) {
   const buckets = Array.isArray(rawBuckets) ? rawBuckets.filter(Boolean) : [];

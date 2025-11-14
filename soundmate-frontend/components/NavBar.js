@@ -2,7 +2,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Badge, IconButton } from 'react-native-paper';
 import NotificationSheet from '../components/NotificationSheet';
 import { getUnreadAlarmCount } from '../src/api/alarm';
@@ -88,11 +88,17 @@ export default function NavBar({
     router.push('/report');
   };
 
+  const { width } = useWindowDimensions();
+  const isCompact = width < 420;
+  const isExtraCompact = width < 360;
+
   return (
     <>
       <View
         style={[
           styles.container,
+          isCompact && styles.containerCompact,
+          isExtraCompact && styles.containerExtraCompact,
           { backgroundColor: bgColor },
           showBottomBorder && { borderBottomWidth: 1, borderBottomColor: COLORS.border },
         ]}
@@ -101,16 +107,36 @@ export default function NavBar({
         <View style={styles.leftWrap}>
           {leftLogoSource ? (
             <Pressable onPress={onPressLeftLogo} hitSlop={8} disabled={!onPressLeftLogo}>
-              <View style={styles.logoBox}>
-                <Image source={leftLogoSource} style={styles.logo} resizeMode="contain" />
+              <View
+                style={[
+                  styles.logoBox,
+                  isCompact && styles.logoBoxCompact,
+                  isExtraCompact && styles.logoBoxExtraCompact,
+                ]}
+              >
+                <Image
+                  source={leftLogoSource}
+                  style={styles.logo}
+                  resizeMode="contain"
+                />
               </View>
             </Pressable>
           ) : null}
         </View>
 
         {/* 오른쪽: 타이틀 + 아이콘 */}
-        <View style={styles.rightWrap}>
-          <Text style={[styles.title, { color: textColor }]}>{derivedTitle}</Text>
+        <View style={[styles.rightWrap, isCompact && styles.rightWrapCompact]}>
+          <Text
+            style={[
+              styles.title,
+              isCompact && styles.titleCompact,
+              isExtraCompact && styles.titleExtraCompact,
+              { color: textColor },
+            ]}
+            numberOfLines={1}
+          >
+            {derivedTitle}
+          </Text>
 
           {/* 알림 아이콘: 빨간 점(showDot) */}
           <NavIcon
@@ -119,6 +145,8 @@ export default function NavBar({
             showDot={unreadCount > 0}
             accessibilityLabel="알림"
             iconColor={iconColor}
+            isCompact={isCompact}
+            isExtraCompact={isExtraCompact}
           />
 
           {/* 리포트 아이콘: 숫자 뱃지 유지 가능 */}
@@ -128,6 +156,8 @@ export default function NavBar({
             count={reportCount}
             accessibilityLabel="리포트"
             iconColor={iconColor}
+            isCompact={isCompact}
+            isExtraCompact={isExtraCompact}
           />
         </View>
       </View>
@@ -136,7 +166,7 @@ export default function NavBar({
       <NotificationSheet
         visible={notifOpen}
         onClose={() => setNotifOpen(false)}
-        topOffset={88} // 네비게이션 높이만큼 아래 배치
+        topOffset={isExtraCompact ? 60 : isCompact ? 68 : 88} // 네비게이션 높이만큼 아래 배치
         /** 내부에서 /api/alarms/list/{type} + unread-count 호출 */
         myRoomId={resolvedRoomId || undefined}
         /** 선택: 초기 탭 지정 가능 ('전체' | '찌르기 알림' | '내 찌르기' | '내 소리') */
@@ -153,11 +183,12 @@ function NavIcon({
   count = 0,
   accessibilityLabel,
   iconColor,
-  isS10 = false,
   showDot = false,
+  isCompact = false,
+  isExtraCompact = false,
 }) {
-  const iconSize = isS10 ? 24 : 34;
-  const buttonSize = isS10 ? 28 : 36;
+  const iconSize = isExtraCompact ? 22 : isCompact ? 26 : 34;
+  const buttonSize = isExtraCompact ? 26 : isCompact ? 30 : 36;
 
   return (
     <View style={styles.iconWrap}>
@@ -170,7 +201,7 @@ function NavIcon({
       />
 
       {count > 0 && (
-        <Badge style={styles.badge} size={isS10 ? 14 : 18}>
+        <Badge style={styles.badge} size={isExtraCompact ? 12 : isCompact ? 14 : 18}>
           {count > 99 ? '99+' : count}
         </Badge>
       )}
@@ -190,6 +221,16 @@ const styles = StyleSheet.create({
     marginLeft: -50,
     paddingRight: 20,
   },
+  containerCompact: {
+    height: 72,
+    marginLeft: -20,
+    paddingRight: 16,
+  },
+  containerExtraCompact: {
+    height: 60,
+    marginLeft: -10,
+    paddingRight: 12,
+  },
   leftWrap: {
     flex: 1,
     justifyContent: 'center',
@@ -200,6 +241,14 @@ const styles = StyleSheet.create({
     width: 300,
     height: 64,
   },
+  logoBoxCompact: {
+    width: 220,
+    height: 52,
+  },
+  logoBoxExtraCompact: {
+    width: 180,
+    height: 44,
+  },
   logo: {
     width: '100%',
     height: '100%',
@@ -209,10 +258,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
+  rightWrapCompact: {
+    gap: 6,
+  },
   title: {
     fontWeight: '500',
     fontSize: 30,
     marginRight: 8,
+  },
+  titleCompact: {
+    fontSize: 24,
+    marginRight: 6,
+  },
+  titleExtraCompact: {
+    fontSize: 20,
+    marginRight: 4,
   },
   iconWrap: {
     justifyContent: 'center',
