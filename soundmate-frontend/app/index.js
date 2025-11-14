@@ -1,8 +1,7 @@
 // app/index.js
-import { useEffect, useMemo, useState } from 'react';
+import { Redirect } from 'expo-router';
+import { useEffect, useMemo } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
-import Home from './(tabs)/home';
-import HouseholdRegisterScreen from './household-register';
 import useUnitStore from '../src/store/unitStore';
 
 /**
@@ -29,7 +28,7 @@ async function setupWebFcm({ resetTokenOnce = false } = {}) {
   };
 
   // 🔑 반드시 실제 VAPID 공개키로 교체
-  const VAPID_PUBLIC_KEY = 'YOUR_WEB_PUSH_PUBLIC_KEY';
+  const VAPID_PUBLIC_KEY = process.env.EXPO_PUBLIC_VAPID_PUBLIC_KEY;
 
   // 브라우저 지원 여부
   const supported = await isSupported().catch(() => false);
@@ -83,8 +82,8 @@ async function setupWebFcm({ resetTokenOnce = false } = {}) {
 
 export default function Index() {
   const unitInfo = useUnitStore(state => state.unitInfo);
+  const hydrated = useUnitStore(state => state.hydrated);
   const loadUnitInfo = useUnitStore(state => state.loadUnitInfo);
-  const [isLoading, setIsLoading] = useState(true);
 
   const isRegistered = useMemo(() => {
     if (!unitInfo) return false;
@@ -99,17 +98,15 @@ export default function Index() {
     });
 
     // 2) 기존 등록 상태 체크 (당신 로직 유지)
-    loadUnitInfo()
-      .catch(error => {
+    if (!hydrated) {
+      loadUnitInfo().catch(error => {
         console.error('등록 상태 확인 실패:', error);
-      })
-      .finally(() => {
-        setIsLoading(false);
       });
-  }, [loadUnitInfo]);
+    }
+  }, [hydrated, loadUnitInfo]);
 
   // 로딩 중
-  if (isLoading) {
+  if (!hydrated) {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color="#F77735" />
@@ -117,8 +114,11 @@ export default function Index() {
     );
   }
 
-  // 등록되지 않았으면 등록 화면, 등록되었으면 홈 화면
-  return isRegistered ? <Home /> : <HouseholdRegisterScreen />;
+  if (!isRegistered) {
+    return <Redirect href="/household-register" />;
+  }
+
+  return <Redirect href="/(tabs)/home" />;
 }
 
 const styles = StyleSheet.create({
