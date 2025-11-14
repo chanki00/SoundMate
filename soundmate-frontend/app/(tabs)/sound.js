@@ -15,6 +15,7 @@ import {
   StyleSheet,
   UIManager,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import ListCard from '../../components/ListCard';
 import NavBar from '../../components/NavBar';
@@ -70,6 +71,9 @@ const safeKey = (item, idx) =>
   `${item?.startedAt ?? 't'}-${item?.endedAt ?? 'e'}-${item?.maxDb ?? 'm'}-${item?.avgDb ?? 'a'}-${idx ?? 'i'}`;
 
 export default function SoundScreen() {
+  const { width } = useWindowDimensions();
+  const isMobile = width < 420;
+
   const [noiseEvents, setNoiseEvents] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [timeFilter, setTimeFilter] = useState(1);
@@ -209,14 +213,16 @@ export default function SoundScreen() {
         subtitle="우리 집에서 발생한 소음 이벤트를 확인해보세요."
         showBack={true}
         rightSlot={
-          <NavBar
-            title={navTitle}
-            showBottomBorder={false}
-            textColor="#242424"
-            iconColor="#242424"
-            bgColor="transparent"
-            myRoomId={roomId ?? undefined}
-          />
+          !isMobile ? (
+            <NavBar
+              title={navTitle}
+              showBottomBorder={false}
+              textColor="#242424"
+              iconColor="#242424"
+              bgColor="transparent"
+              myRoomId={roomId ?? undefined}
+            />
+          ) : null
         }
       />
 

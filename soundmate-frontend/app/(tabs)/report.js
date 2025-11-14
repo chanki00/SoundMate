@@ -145,6 +145,7 @@ export default function Report() {
   const { width } = useWindowDimensions();
   const screenWidth = width; // 페이징 기준 폭
   const contentWidth = Math.min(width, CONTENT_MAX_WIDTH);
+  const isMobile = width < 420;
 
   const pagerRef = useRef(null);
   const [page, setPage] = useState(0);
@@ -296,14 +297,16 @@ export default function Report() {
         title="우리 집 소리 주간 리포트"
         subtitle={`지난 일주일 간 어떤 소리가 났는지 확인하세요.`}
         rightSlot={
-          <NavBar
-            title={navTitle}
-            showBottomBorder={false}
-            textColor={COLORS.text}
-            iconColor={COLORS.text}
-            bgColor="transparent"
-            myRoomId={roomId ?? undefined}
-          />
+          !isMobile ? (
+            <NavBar
+              title={navTitle}
+              showBottomBorder={false}
+              textColor={COLORS.text}
+              iconColor={COLORS.text}
+              bgColor="transparent"
+              myRoomId={roomId ?? undefined}
+            />
+          ) : null
         }
       />
 

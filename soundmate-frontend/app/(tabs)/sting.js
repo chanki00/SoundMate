@@ -12,6 +12,7 @@ import {
   StyleSheet,
   UIManager,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import ListCard from '../../components/ListCard';
 import NavBar from '../../components/NavBar';
@@ -52,6 +53,9 @@ function toTimeLabel(date = new Date()) {
 }
 
 export default function StingScreen() {
+  const { width } = useWindowDimensions();
+  const isMobile = width < 420;
+
   const [openSet, setOpenSet] = useState(new Set());
   const [rows, setRows] = useState([]);
   const [fromText, setFromText] = useState('');
@@ -200,14 +204,16 @@ export default function StingScreen() {
         title="찌르기"
         subtitle="이웃에게 소음 관련 알림을 보내보세요."
         rightSlot={
-          <NavBar
-            title={navTitle}
-            showBottomBorder={false}
-            textColor="#242424"
-            iconColor="#242424"
-            bgColor="transparent"
-            myRoomId={roomId ?? undefined}
-          />
+          !isMobile ? (
+            <NavBar
+              title={navTitle}
+              showBottomBorder={false}
+              textColor="#242424"
+              iconColor="#242424"
+              bgColor="transparent"
+              myRoomId={roomId ?? undefined}
+            />
+          ) : null
         }
       />
 
