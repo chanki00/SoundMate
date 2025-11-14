@@ -3,11 +3,6 @@ import { Redirect } from 'expo-router';
 import { useEffect, useMemo } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 import useUnitStore from '../src/store/unitStore';
-<<<<<<< HEAD
-=======
-import Home from './(tabs)/home';
-import HouseholdRegisterScreen from './household-register';
->>>>>>> bba63e9aa27704380fd6d67866efa94a794f3a92
 
 /**
  * 웹(Firebase Web SDK)에서만 FCM 초기화/토큰 발급을 수행합니다.
