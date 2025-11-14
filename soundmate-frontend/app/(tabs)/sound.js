@@ -123,10 +123,10 @@ export default function SoundScreen() {
 
       setNoiseEvents(filteredEvents);
     } catch (error) {
-      console.error('소음 이벤트 조회 실패:', error);
-      setErr('소음 이벤트를 불러오는데 실패했습니다.');
+      console.error('소리 이벤트 조회 실패:', error);
+      setErr('소리 이벤트를 불러오는데 실패했습니다.');
       setNoiseEvents([]);
-      Alert.alert('오류', '소음 이벤트를 불러오는데 실패했습니다.');
+      Alert.alert('오류', '소리 이벤트를 불러오는데 실패했습니다.');
     } finally {
       setIsLoading(false);
     }
@@ -205,8 +205,8 @@ export default function SoundScreen() {
   return (
     <View style={styles.screen}>
       <PageHeader
-        title="내 소음 이벤트"
-        subtitle="우리 집에서 발생한 소음 이벤트를 확인해보세요."
+        title="내 소리 이벤트"
+        subtitle="우리 집에서 발생한 소리 이벤트를 확인해보세요."
         showBack={true}
         rightSlot={
           <NavBar
@@ -394,7 +394,7 @@ export default function SoundScreen() {
                     hitSlop={8}
                     disabled={!item.chips || item.chips.length === 0}
                     accessibilityRole="button"
-                    accessibilityLabel="소음 종류 확인"
+                    accessibilityLabel="소리 종류 확인"
                   >
                     <Text
                       style={[
@@ -402,7 +402,7 @@ export default function SoundScreen() {
                         (!item.chips || item.chips.length === 0) && { color: COLORS.sub },
                       ]}
                     >
-                      {item.chips && item.chips.length > 0 ? '소음 종류 확인' : '소음 정보 없음'}
+                      {item.chips && item.chips.length > 0 ? '소리 종류 확인' : '소리 정보 없음'}
                     </Text>
                     <MaterialCommunityIcons
                       name={isOpen ? 'chevron-up' : 'chevron-down'}
@@ -416,8 +416,16 @@ export default function SoundScreen() {
           }}
         />
       ) : !isLoading ? (
-        <View style={styles.emptyState}>
-          <Text style={styles.emptyText}>발생한 소음 이벤트가 없습니다.</Text>
+        <View style={[styles.listContainer, { flex: 1 }]}>
+          <View style={styles.emptyState}>
+            <MaterialCommunityIcons
+              name="volume-off"
+              size={88}
+              color="#BFBFBF"
+              style={styles.emptyIcon}
+            />
+            <Text style={styles.emptyText}>발생한 소리 이벤트가 없습니다.</Text>
+          </View>
         </View>
       ) : null}
 
@@ -584,6 +592,18 @@ const styles = StyleSheet.create({
 
   emptyState: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
   emptyText: { fontSize: 16, color: COLORS.sub },
+
+    listContainer: {
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+    paddingHorizontal: 20,
+    paddingTop: 40,             
+    paddingBottom: 300, 
+  },
+  emptyIcon: {
+    marginBottom: 12,
+  },
+
 
   // 우하단 플로팅 "맨위로" 버튼
   toTopBtn: {
