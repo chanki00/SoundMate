@@ -29,16 +29,10 @@ public class NoticeService {
     private final RoomRepository roomRepository;
 
     public List<NoticeResponse> getNotices(Long roomId) {
-        List<Notice> notices;
-        if (roomId == null) {
-            notices = noticeRepository.findAllByOrderByStartDateDescStartTimeDesc();
-        } else {
-            if (!roomRepository.existsById(roomId)) {
-                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Room not found: " + roomId);
-            }
-            notices = noticeRepository.findAllByRoom_IdNotOrderByStartDateDescStartTimeDesc(roomId);
+        if (roomId != null && !roomRepository.existsById(roomId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Room not found: " + roomId);
         }
-        return notices.stream()
+        return noticeRepository.findAllByOrderByStartDateDescStartTimeDesc().stream()
                 .map(NoticeResponse::from)
                 .toList();
     }
