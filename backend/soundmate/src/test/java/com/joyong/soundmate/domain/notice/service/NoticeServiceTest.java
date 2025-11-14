@@ -90,7 +90,7 @@ class NoticeServiceTest {
     }
 
     @Test
-    void getNotices_excludesProvidedRoomFromResults() {
+    void getNotices_includesProvidedRoomInResults() {
         Room roomA = createRoom("201호");
         Room roomB = createRoom("202호");
 
@@ -116,21 +116,21 @@ class NoticeServiceTest {
                 .noiseLevel(NoiseLevel.LOW)
                 .build());
 
-        List<NoticeResponse> roomAExcludedResponses = noticeService.getNotices(roomA.getId());
-        List<NoticeResponse> roomBExcludedResponses = noticeService.getNotices(roomB.getId());
+        List<NoticeResponse> roomAResponses = noticeService.getNotices(roomA.getId());
+        List<NoticeResponse> roomBResponses = noticeService.getNotices(roomB.getId());
         List<NoticeResponse> allResponses = noticeService.getNotices(null);
 
-        log.info("Room {} excluded notices: {}", roomA.getId(), roomAExcludedResponses);
-        log.info("Room {} excluded notices: {}", roomB.getId(), roomBExcludedResponses);
+        log.info("Room {} notices: {}", roomA.getId(), roomAResponses);
+        log.info("Room {} notices: {}", roomB.getId(), roomBResponses);
         log.info("All notices: {}", allResponses);
 
-        assertThat(roomAExcludedResponses)
+        assertThat(roomAResponses)
                 .extracting(NoticeResponse::noticeId)
-                .containsExactly(otherRoomNotice.getId());
+                .containsExactly(otherRoomNotice.getId(), roomNotice.getId());
 
-        assertThat(roomBExcludedResponses)
+        assertThat(roomBResponses)
                 .extracting(NoticeResponse::noticeId)
-                .containsExactly(roomNotice.getId());
+                .containsExactly(otherRoomNotice.getId(), roomNotice.getId());
 
         assertThat(allResponses)
                 .extracting(NoticeResponse::noticeId)
