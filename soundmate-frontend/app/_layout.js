@@ -27,6 +27,7 @@ export default function RootLayout() {
   const router = useRouter();
   const [ready, setReady] = useState(false);
   const unitInfo = useUnitStore(state => state.unitInfo);
+  const loadUnitInfo = useUnitStore(state => state.loadUnitInfo);
   const roomId = unitInfo?.roomId ?? null;
   const enqueueNotification = useNotificationQueueStore(state => state.enqueue);
   const shiftNotification = useNotificationQueueStore(state => state.shift);
@@ -196,6 +197,12 @@ export default function RootLayout() {
       }
     })();
   }, []);
+
+  useEffect(() => {
+    loadUnitInfo().catch(error => {
+      console.warn('세대 정보 로드 실패:', error);
+    });
+  }, [loadUnitInfo]);
 
   // ✅ 앱 시작 시(웹일 때만) FCM 토큰 발급 & 서버 등록
   useEffect(() => {
