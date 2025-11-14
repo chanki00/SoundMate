@@ -363,7 +363,7 @@ export default function NoticeScreen() {
     const displayUnit = item.roomLabel ?? (item.roomId ? `${item.roomId}호` : '전체 공지');
     const displayDate = formatDateRangeText(item.startDate, item.endDate);
     const displayTime = formatTimeRange(item.startTime, item.endTime);
-    const isMyHome = item?.isMyRoom === true || (item?.roomId && item.roomId === MY_ROOM_ID);
+    const isMyHome = item?.isMyRoom === true || (item?.roomId && item.roomId === roomId);
 
     return (
       <ListCard
