@@ -46,6 +46,10 @@ public class SoundData {
     @Builder.Default
     private List<SoundDataStem> stems = new ArrayList<>();
 
+    @OneToMany(mappedBy = "soundData", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
+    private List<SoundVictimMatch> victimMatches = new ArrayList<>();
+
     public void addType(SoundType type) {
         if (type != null) {
             type.setSoundData(this);
@@ -57,6 +61,13 @@ public class SoundData {
         if (stem != null) {
             stem.setSoundData(this);
             this.stems.add(stem);
+        }
+    }
+
+    public void addVictimMatch(SoundVictimMatch match) {
+        if (match != null) {
+            match.setSoundData(this);
+            this.victimMatches.add(match);
         }
     }
 }

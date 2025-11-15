@@ -7,8 +7,10 @@ import com.joyong.soundmate.domain.sound.dto.response.VictimSearchResponse;
 import com.joyong.soundmate.domain.sound.entity.Fingerprint;
 import com.joyong.soundmate.domain.sound.entity.SoundData;
 import com.joyong.soundmate.domain.sound.entity.SoundDataStem;
+import com.joyong.soundmate.domain.sound.entity.SoundVictimMatch;
 import com.joyong.soundmate.domain.sound.repository.FingerprintRepository;
 import com.joyong.soundmate.domain.sound.repository.SoundDataRepository;
+import com.joyong.soundmate.domain.sound.repository.SoundVictimMatchRepository;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -36,8 +38,9 @@ public class VictimSearchService {
     private final RoomRepository roomRepository;
     private final SoundDataRepository soundDataRepository;
     private final FingerprintRepository fingerprintRepository;
+    private final SoundVictimMatchRepository soundVictimMatchRepository;
 
-    @Transactional(readOnly = true)
+    @Transactional
     public VictimSearchResponse searchAggressor(VictimSearchRequest request) {
         log.info("========================================");
         log.info("피해자 소음 신고 처리 시작");
@@ -160,6 +163,8 @@ public class VictimSearchService {
 
         log.info("최종 매칭: {}명", finalMatches.size());
 
+        persistVictimMatches(finalMatches, nearbyCandidates, victimRoom, request);
+
         return VictimSearchResponse.builder()
                 .success(true)
                 .aggressorFound(!finalMatches.isEmpty())
@@ -277,5 +282,85 @@ public class VictimSearchService {
             this.soundData = soundData;
             this.distance = distance;
         }
+    }
+
+    private void persistVictimMatches(List<VictimSearchResponse.AggressorMatch> matches,
+                                      List<CandidateInfo> nearbyCandidates,
+                                      Room victimRoom,
+                                      VictimSearchRequest request) {
+        if (matches.isEmpty() || victimRoom == null) {
+            return;
+        }
+
+        Map<Long, SoundData> soundDataMap = nearbyCandidates.stream()
+                .map(candidate -> candidate.soundData)
+                .filter(sd -> sd != null && sd.getId() != null)
+                .collect(Collectors.toMap(
+                        SoundData::getId,
+                        sd -> sd,
+                        (existing, ignored) -> existing
+                ));
+
+        List<SoundVictimMatch> entities = new ArrayList<>();
+        for (VictimSearchResponse.AggressorMatch match : matches) {
+            SoundVictimMatch entity = buildVictimMatch(match, soundDataMap, victimRoom, request);
+            if (entity != null) {
+                entities.add(entity);
+            }
+        }
+
+        if (entities.isEmpty()) {
+            return;
+        }
+
+        soundVictimMatchRepository.saveAll(entities);
+        log.info("피해자 매칭 {}건을 저장했습니다.", entities.size());
+    }
+
+    private SoundVictimMatch buildVictimMatch(
+            VictimSearchResponse.AggressorMatch match,
+            Map<Long, SoundData> soundDataMap,
+            Room victimRoom,
+            VictimSearchRequest request
+    ) {
+        Long soundDataId = match.getSoundDataId();
+        if (soundDataId == null || victimRoom.getId() == null) {
+            return null;
+        }
+
+        boolean exists = soundVictimMatchRepository
+                .existsBySoundData_IdAndVictimRoom_IdAndVictimTimeAndStemType(
+                        soundDataId,
+                        victimRoom.getId(),
+                        request.victimTime(),
+                        match.getStemType()
+                );
+        if (exists) {
+            return null;
+        }
+
+        SoundData soundData = soundDataMap.get(soundDataId);
+        if (soundData == null) {
+            soundData = soundDataRepository.findById(soundDataId).orElse(null);
+        }
+        if (soundData == null) {
+            return null;
+        }
+
+        SoundVictimMatch entity = SoundVictimMatch.builder()
+                .victimRoom(victimRoom)
+                .victimTime(request.victimTime())
+                .victimAvgDb(request.avgDb())
+                .victimMaxDb(request.maxDb())
+                .stemType(match.getStemType())
+                .matchedHashes(match.getMatchedHashes())
+                .precision(match.getPrecision())
+                .confidence(match.getConfidence())
+                .dbDifference(match.getDbDifference())
+                .timeDiffSeconds(match.getTimeDiffSeconds())
+                .build();
+
+        soundData.addVictimMatch(entity);
+        return entity;
     }
 }
