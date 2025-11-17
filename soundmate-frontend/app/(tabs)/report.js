@@ -14,6 +14,7 @@ import Svg, { Circle, G, Path } from 'react-native-svg';
 import NavBar from '../../components/NavBar';
 import PageHeader from '../../components/PageHeader';
 import { Text } from '../../components/Themed';
+import TogglePillGroup from '../../components/ToggleButton';
 import {
   getWeeklyAvgDbDaily,
   getWeeklyData,
@@ -149,7 +150,7 @@ export default function Report() {
   const [page, setPage] = useState(0);
 
   // ▶ 양옆 넘김 버튼을 컨텐츠 영역 기준으로 살짝 안쪽에 배치
-  const navSideMargin = Math.max(10, (screenWidth - contentWidth) / 3.5 );
+  const navSideMargin = Math.max(10, (screenWidth - contentWidth) / 3.5);
 
   const { roomId: roomIdParam } = useLocalSearchParams();
   const unitInfo = useUnitStore(state => state.unitInfo);
@@ -246,27 +247,15 @@ export default function Report() {
     };
   }, [roomId]);
 
-  // 1페이지용 더미 데이터
-  const dummy = {
-    period: FALLBACK_PERIOD,
-    summary: FALLBACK_SUMMARY,
-    stats: [
-      { label: '최대음', value: 81, unit: 'dB' },
-      { label: '주 평균', value: 50, unit: 'dB' },
-      { label: '찔린 횟수', value: 7, unit: '회' },
-      { label: '찌른 횟수', value: 10, unit: '회' },
-    ],
-  };
-
-  const summaryText = weeklySummaryLine?.summary || dummy.summary;
+  const summaryText = weeklySummaryLine?.summary || FALLBACK_SUMMARY;
   const stats = weeklyData
     ? [
-        { label: '최대음', value: weeklyData.weeklyMaxDb, unit: 'dB' },
-        { label: '주 평균', value: weeklyData.weeklyAvgDb, unit: 'dB' },
+        { label: '최대 dB', value: weeklyData.weeklyMaxDb, unit: 'dB' },
+        { label: '평균 dB', value: weeklyData.weeklyAvgDb, unit: 'dB' },
         { label: '찔린 횟수', value: weeklyData.stungCount, unit: '회' },
         { label: '찌른 횟수', value: weeklyData.stingCount, unit: '회' },
       ]
-    : dummy.stats;
+    : [];
 
   const dailySeries = useMemo(() => {
     const avgSeries = buildWeeklyDailySeries(weeklyAvgDbDaily, roomId);
@@ -341,9 +330,7 @@ export default function Report() {
         // ✅ 처음 로딩 중 화면
         <View style={styles.initialLoadingWrap}>
           <ActivityIndicator size="large" color={COLORS.brand} />
-          <Text style={styles.initialLoadingText}>
-            주간 리포트를 불러오는 중입니다...
-          </Text>
+          <Text style={styles.initialLoadingText}>주간 리포트를 불러오는 중입니다...</Text>
         </View>
       ) : (
         <>
@@ -371,7 +358,9 @@ export default function Report() {
                 </View>
 
                 {/* 결과 요약 */}
-                <View style={[styles.summaryWrap, { paddingHorizontal: SIDE_PAD, marginBottom: 28 }]}>
+                <View
+                  style={[styles.summaryWrap, { paddingHorizontal: SIDE_PAD, marginBottom: 28 }]}
+                >
                   <View style={styles.summaryIcon}>
                     <MaterialCommunityIcons name="chart-line" size={30} color={COLORS.brand} />
                   </View>
@@ -387,7 +376,9 @@ export default function Report() {
                 </View>
 
                 {/* 타일 4개 (한 줄) */}
-                <View style={[styles.tilesRow, { paddingHorizontal: SIDE_PAD, columnGap: TILE_GAP }]}>
+                <View
+                  style={[styles.tilesRow, { paddingHorizontal: SIDE_PAD, columnGap: TILE_GAP }]}
+                >
                   {stats.map(s => (
                     <StatTile key={s.label} style={{ width: tileWidth }} {...s} />
                   ))}
@@ -491,7 +482,7 @@ function DailyNoiseSection({ contentWidth, series, loading, error }) {
       options.push({ key: 'max', label: '최대 dB' });
     }
     if (series.duration) {
-      options.push({ key: 'duration', label: '소리 지속 시간(분)' });
+      options.push({ key: 'duration', label: '지속 시간(분)' });
     }
     return options;
   }, [series]);
@@ -542,26 +533,20 @@ function DailyNoiseSection({ contentWidth, series, loading, error }) {
     return (
       <View style={{ paddingHorizontal: SIDE_PAD, gap: 8 }}>
         <Text style={styles.sectionTitle}>일별 소음 그래프</Text>
-        <Text style={[styles.summaryText, { color: COLORS.sub }]}>
-          표시할 데이터가 없습니다.
-        </Text>
+        <Text style={[styles.summaryText, { color: COLORS.sub }]}>표시할 데이터가 없습니다.</Text>
       </View>
     );
   }
 
   const myValues = activeSeries.my || [];
   const buildingValues = activeSeries.building || [];
-  const numericValues = [...myValues, ...buildingValues].filter(
-    value => typeof value === 'number',
-  );
+  const numericValues = [...myValues, ...buildingValues].filter(value => typeof value === 'number');
 
   if (!numericValues.length) {
     return (
       <View style={{ paddingHorizontal: SIDE_PAD, gap: 8 }}>
         <Text style={styles.sectionTitle}>일별 소음 그래프</Text>
-        <Text style={[styles.summaryText, { color: COLORS.sub }]}>
-          집계된 값이 없습니다.
-        </Text>
+        <Text style={[styles.summaryText, { color: COLORS.sub }]}>집계된 값이 없습니다.</Text>
       </View>
     );
   }
@@ -585,8 +570,7 @@ function DailyNoiseSection({ contentWidth, series, loading, error }) {
   const yTicks = Array.from(new Set(rawTicks)).sort((a, b) => a - b);
 
   const labels = series.dayLabels || [];
-  const xStep =
-    myValues.length > 1 ? (chartWidth - paddingH * 2) / (myValues.length - 1) : 0;
+  const xStep = myValues.length > 1 ? (chartWidth - paddingH * 2) / (myValues.length - 1) : 0;
 
   const mapY = value => {
     const h = chartHeight - paddingV * 2;
@@ -706,10 +690,7 @@ function DailyNoiseSection({ contentWidth, series, loading, error }) {
 
   return (
     // ✅ 바깥 영역 터치 시 선택 해제
-    <Pressable
-      onPress={() => setSelectedPoint(null)}
-      style={{ paddingHorizontal: SIDE_PAD }}
-    >
+    <Pressable onPress={() => setSelectedPoint(null)} style={{ paddingHorizontal: SIDE_PAD }}>
       <View style={{ gap: 12 }}>
         {/* 타이틀/서브타이틀 */}
         <Text style={styles.sectionTitle}>일별 소음 그래프</Text>
@@ -720,29 +701,26 @@ function DailyNoiseSection({ contentWidth, series, loading, error }) {
         {/* 세그먼트 탭 */}
         <View
           style={{
-            flexDirection: 'row',
-            gap: 8,
             marginTop: 4,
             alignSelf: 'center',
           }}
         >
-          {metricOptions.map(t => {
-            const active = metric === t.key;
-            return (
-              <Pressable
-                key={t.key}
-                onPress={() => {
-                  setMetric(t.key);
-                  setSelectedPoint(null);
-                }}
-                style={[styles.seg, active && styles.segActive]}
-              >
-                <Text style={[styles.segText, active && styles.segTextActive]}>
-                  {t.label}
-                </Text>
-              </Pressable>
-            );
-          })}
+          <TogglePillGroup
+            options={metricOptions.map(opt => ({ label: opt.label, value: opt.key }))}
+            value={metric}
+            onValueChange={value => {
+              setMetric(value);
+              setSelectedPoint(null);
+            }}
+            size="sm"
+            fullWidth={true}
+            activeColor="#FFFFFF"
+            activeTextColor="#F77735"
+            inactiveColor="#FFFFFF"
+            inactiveBackgroundColor="#EBEAE9"
+            containerColor="#EBEAE9"
+            style={{ alignSelf: 'center', minWidth: 400 }}
+          />
         </View>
 
         {/* 범례 */}
@@ -811,29 +789,14 @@ function DailyNoiseSection({ contentWidth, series, loading, error }) {
           })}
 
           {/* x축 */}
-          <View
-            style={[
-              styles.hLine,
-              { top: chartHeight - 1, left: paddingH + 4, right: 0 },
-            ]}
-          />
+          <View style={[styles.hLine, { top: chartHeight - 1, left: paddingH + 4, right: 0 }]} />
 
           {/* 선분 */}
           {lineSegments(pointsMy).map(({ point, nextPoint, index }) => (
-            <LineSeg
-              key={`m-${index}`}
-              a={point}
-              b={nextPoint}
-              color={COLORS.brand}
-            />
+            <LineSeg key={`m-${index}`} a={point} b={nextPoint} color={COLORS.brand} />
           ))}
           {lineSegments(pointsBuilding).map(({ point, nextPoint, index }) => (
-            <LineSeg
-              key={`b-${index}`}
-              a={point}
-              b={nextPoint}
-              color={COLORS.blue}
-            />
+            <LineSeg key={`b-${index}`} a={point} b={nextPoint} color={COLORS.blue} />
           ))}
 
           {/* 포인트 (터치 가능) */}
@@ -841,12 +804,9 @@ function DailyNoiseSection({ contentWidth, series, loading, error }) {
             arr.map((p, i) => {
               if (!p) return null;
               const seriesKey = idxSeries === 0 ? 'my' : 'building';
-              const value =
-                seriesKey === 'my' ? myValues[i] : buildingValues[i];
+              const value = seriesKey === 'my' ? myValues[i] : buildingValues[i];
               const isActive =
-                selectedPoint &&
-                selectedPoint.series === seriesKey &&
-                selectedPoint.index === i;
+                selectedPoint && selectedPoint.series === seriesKey && selectedPoint.index === i;
 
               return (
                 <Pressable
@@ -855,11 +815,7 @@ function DailyNoiseSection({ contentWidth, series, loading, error }) {
                     e.stopPropagation?.();
                     setSelectedPoint(prev => {
                       // 같은 포인트 다시 누르면 해제
-                      if (
-                        prev &&
-                        prev.series === seriesKey &&
-                        prev.index === i
-                      ) {
+                      if (prev && prev.series === seriesKey && prev.index === i) {
                         return null;
                       }
                       return {
@@ -887,8 +843,7 @@ function DailyNoiseSection({ contentWidth, series, loading, error }) {
                       width: isActive ? 10 : 6,
                       height: isActive ? 10 : 6,
                       borderRadius: 999,
-                      backgroundColor:
-                        idxSeries === 0 ? COLORS.brand : COLORS.blue,
+                      backgroundColor: idxSeries === 0 ? COLORS.brand : COLORS.blue,
                       borderWidth: isActive ? 2 : 0,
                       borderColor: '#FFFFFF',
                     }}
@@ -905,12 +860,9 @@ function DailyNoiseSection({ contentWidth, series, loading, error }) {
         {/* 요일 pill */}
         {(() => {
           const count = labels.length || myValues.length;
-          const pillW =
-            count > 0
-              ? Math.min(72, Math.max(44, chartWidth / count - 8))
-              : 60;
-          const pillH = 34;
-          const yTop = 4;
+          const pillW = count > 0 ? Math.min(72, Math.max(36, chartWidth / count - 20)) : 60;
+          const pillH = 28;
+          const yTop = 2;
 
           return (
             <View
@@ -918,15 +870,13 @@ function DailyNoiseSection({ contentWidth, series, loading, error }) {
                 width: chartWidth,
                 height: pillH + yTop,
                 alignSelf: 'flex-start',
-                marginTop: 4,
+                marginTop: 2,
                 marginLeft: 12,
               }}
             >
               {Array.from({ length: count }).map((_, i) => {
                 const baseX = paddingH + xStep * i;
-                const centerX = Number.isFinite(baseX)
-                  ? baseX
-                  : chartWidth / 2;
+                const centerX = Number.isFinite(baseX) ? baseX : chartWidth / 2;
                 return (
                   <View
                     key={`${labels[i] || `D${i + 1}`}-${i}`}
@@ -974,9 +924,6 @@ function DailyNoiseSection({ contentWidth, series, loading, error }) {
     </Pressable>
   );
 }
-
-
-
 
 function Legend({ color, label }) {
   return (
@@ -1235,9 +1182,8 @@ const styles = StyleSheet.create({
   page: {
     flex: 1,
     alignItems: 'center',
-    justifyContent: 'flex-start',
     paddingTop: 32,
-    paddingBottom: 32,
+    paddingBottom: 4,
   },
 
   centerWrap: {
@@ -1308,13 +1254,15 @@ const styles = StyleSheet.create({
   tile: {
     backgroundColor: COLORS.tileBg,
     borderRadius: 22,
-    paddingVertical: 16,
+    paddingVertical: 32,
     paddingHorizontal: 18,
     shadowColor: '#000',
     shadowOpacity: 0.04,
     shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 },
     elevation: 2,
+    flexDirection: 'column',
+    justifyContent: 'space-between',
   },
   // ⬇️ 데시벨 타일 폰트는 유지
   pill: {
@@ -1325,18 +1273,18 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: COLORS.border,
     backgroundColor: '#FFFFFF',
-    marginBottom: 10,
+    marginBottom: 32,
   },
   pillText: { fontSize: 14, color: COLORS.border, fontWeight: '600' },
 
-  valueRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 6 },
+  valueRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, alignSelf: 'flex-end' },
   valueText: { fontSize: 34, fontWeight: '900', color: COLORS.text },
   unitText: { fontSize: 14, color: COLORS.sub, marginBottom: 3 },
 
   // 좌/우 네비 버튼 — 더 크고, 약간 안쪽으로
   navFloatWrap: {
     position: 'absolute',
-    top: '50%',
+    top: '45%',
     transform: [{ translateY: -32 }],
   },
   navBtn: {
@@ -1400,7 +1348,7 @@ const styles = StyleSheet.create({
   },
 
   dayPill: {
-    paddingVertical: 6,
+    paddingVertical: 4,
     paddingHorizontal: 11,
     borderRadius: 18,
     borderWidth: 1,
