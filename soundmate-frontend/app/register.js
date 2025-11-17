@@ -342,11 +342,9 @@ export default function RegisterScreen() {
                   ]}
                   onPress={() => setNoiseLevel(level.id)}
                 >
-                  <MaterialCommunityIcons
-                    name="volume-high"
-                    size={18}
-                    color={noiseLevel === level.id ? level.color : '#6B6B6B'}
-                  />
+                  <View style={styles.chipDotWrap}>
+                    <View style={[styles.chipDot, { backgroundColor: level.color }]} />
+                  </View>
                   <Text
                     style={[
                       styles.noiseChipText,
@@ -399,11 +397,11 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: 16, fontWeight: '600', color: '#242424', marginBottom: 12 },
   chipContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, justifyContent: 'flex-start' },
   chip: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: 20, borderWidth: 1.5 },
-  chipActive: { backgroundColor: '#F77735', borderColor: '#F77735' },
-  chipInactive: { backgroundColor: '#FFFFFF', borderColor: '#F77735' },
+  chipActive: { backgroundColor: '#FFFFFF', borderColor: '#F77735' },
+  chipInactive: { backgroundColor: '#FFFFFF', borderColor: '#BFBFBF' },
   chipText: { fontSize: 14, fontWeight: '500' },
-  chipTextActive: { color: '#FFFFFF' },
-  chipTextInactive: { color: '#F77735' },
+  chipTextActive: { color: '#F77735' },
+  chipTextInactive: { color: '#BFBFBF' },
   dateTimeRow: { flexDirection: 'row', gap: 12 },
   dateTimeItem: { flex: 1 },
   dateTimeLabel: { fontSize: 14, fontWeight: '500', color: '#242424', marginBottom: 8 },
@@ -423,7 +421,6 @@ const styles = StyleSheet.create({
   noiseChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
     paddingVertical: 10,
     paddingHorizontal: 16,
     borderRadius: 20,
@@ -432,6 +429,8 @@ const styles = StyleSheet.create({
   },
   noiseChipActive: { borderWidth: 1.5 },
   noiseChipInactive: { borderColor: '#BFBFBF' },
+  chipDotWrap: { width: 12, height: 12, borderRadius: 6, marginRight: 8, overflow: 'hidden' },
+  chipDot: { width: '100%', height: '100%', borderRadius: 6 },
   noiseChipText: { fontSize: 14, fontWeight: '500' },
   buttonContainer: { flexDirection: 'row', gap: 12, marginTop: 36, marginBottom: 8 },
   cancelButton: { flex: 1 },

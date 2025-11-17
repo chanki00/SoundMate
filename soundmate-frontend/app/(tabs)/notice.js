@@ -380,8 +380,8 @@ export default function NoticeScreen() {
       <ListCard
         accentColor="#F77735"
         bgColor="#FFFFFF"
-        borderColor="#BFBFBF"
-        style={styles.eventCard}
+        borderColor="#F0CCB8"
+        style={[styles.eventCard, { borderWidth: 0.01 }]}
       >
         <View style={styles.cardHeader}>
           <Text style={styles.unitText}>{displayUnit}</Text>
