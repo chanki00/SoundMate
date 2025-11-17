@@ -715,7 +715,7 @@ function DailyNoiseSection({ contentWidth, series, loading, error }) {
             size="sm"
             fullWidth={true}
             activeColor="#FFFFFF"
-            activeTextColor="#F77735"
+            activeTextColor={COLORS.border}
             inactiveColor="#FFFFFF"
             inactiveBackgroundColor="#EBEAE9"
             containerColor="#EBEAE9"
