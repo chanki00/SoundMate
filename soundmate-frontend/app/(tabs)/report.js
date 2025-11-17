@@ -1,10 +1,8 @@
-// app/(tabs)/report.js
-// 헤더/탭 고정 + 가운데 내용만 가로 스와이프(3페이지)
-// 1페이지만 상단 infoCard(101호 | 기간) 노출
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -150,6 +148,9 @@ export default function Report() {
   const pagerRef = useRef(null);
   const [page, setPage] = useState(0);
 
+  // ▶ 양옆 넘김 버튼을 컨텐츠 영역 기준으로 살짝 안쪽에 배치
+  const navSideMargin = Math.max(10, (screenWidth - contentWidth) / 3.5 );
+
   const { roomId: roomIdParam } = useLocalSearchParams();
   const unitInfo = useUnitStore(state => state.unitInfo);
   const defaultRoomId = unitInfo?.roomId ?? null;
@@ -173,6 +174,14 @@ export default function Report() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMap, setErrorMap] = useState({});
 
+  // ▶ 리포트 들어올 때마다 무조건 1페이지로 초기화
+  useEffect(() => {
+    setPage(0);
+    if (pagerRef.current) {
+      pagerRef.current.scrollTo({ x: 0, y: 0, animated: false });
+    }
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     const fetchReportApis = async () => {
@@ -180,6 +189,14 @@ export default function Report() {
         console.warn('[ReportAPI] roomId가 정의되지 않아 호출을 건너뜁니다.');
         return;
       }
+
+      // 🔹 새로 불러올 때는 기존 데이터 비워서 "이상한 이전 데이터" 안 보이게
+      setWeeklyData(null);
+      setWeeklySummaryLine(null);
+      setWeeklyNoiseType(null);
+      setWeeklyAvgDbDaily(null);
+      setWeeklyMaxDbDaily(null);
+      setWeeklyDurationDaily(null);
 
       setIsLoading(true);
       setErrorMap({});
@@ -290,12 +307,22 @@ export default function Report() {
     pagerRef.current?.scrollTo({ x: screenWidth * target, y: 0, animated: true });
   };
 
+  // 🔸 "처음 로딩 중"일 때는 아예 리포트 본문을 안 보여주고 로딩 화면만
+  const isInitialLoading =
+    isLoading &&
+    !weeklyData &&
+    !weeklySummaryLine &&
+    !weeklyNoiseType &&
+    !weeklyAvgDbDaily &&
+    !weeklyMaxDbDaily &&
+    !weeklyDurationDaily;
+
   return (
     <View style={styles.screen}>
       {/* ⬆️ 헤더/탭은 고정 */}
       <PageHeader
-        title="우리 집 소리 주간 리포트"
-        subtitle={`지난 일주일 간 어떤 소리가 났는지 확인하세요.`}
+        title="주간 리포트"
+        subtitle={`우리 집에서 지난 일주일 간 어떤 소리가 났는지 확인하세요.`}
         rightSlot={
           <NavBar
             title={navTitle}
@@ -308,112 +335,127 @@ export default function Report() {
         }
       />
 
-      {/* ⬇️ 가운데 내용만 가로 스와이프 (3페이지) */}
-      <ScrollView
-        ref={pagerRef}
-        horizontal
-        pagingEnabled
-        showsHorizontalScrollIndicator={false}
-        onMomentumScrollEnd={e => {
-          const idx = Math.round(e.nativeEvent.contentOffset.x / screenWidth);
-          setPage(idx);
-        }}
-      >
-        {/* PAGE 1 */}
-        <View style={[styles.page, { width: screenWidth }]}>
-          <View style={[styles.centerWrap, { width: contentWidth }]}>
-            {/* 🔸 상단 infoCard — 1페이지만 렌더 */}
-            <View style={styles.infoCard}>
-              <Text style={styles.infoRoom}>
-                <Text style={styles.infoRoomStrong}>{roomLabel}</Text>
-                <Text style={styles.infoPeriod}> | {periodLabel}</Text>
-              </Text>
-              <View style={styles.infoDivider} />
-            </View>
-
-            {/* 결과 요약 */}
-            <View style={[styles.summaryWrap, { paddingHorizontal: SIDE_PAD, marginBottom: 28 }]}>
-              <View style={styles.summaryIcon}>
-                <MaterialCommunityIcons name="chart-line" size={30} color={COLORS.brand} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.summaryHeading}>SOUNDMATE의 리포트 결과</Text>
-                <Text style={styles.summaryText}>{summaryText}</Text>
-              </View>
-            </View>
-
-            {/* 섹션 타이틀 */}
-            <View style={{ paddingHorizontal: SIDE_PAD }}>
-              <Text style={styles.sectionTitle}>주간 요약</Text>
-            </View>
-
-            {/* 타일 4개 (한 줄) */}
-            <View style={[styles.tilesRow, { paddingHorizontal: SIDE_PAD, columnGap: TILE_GAP }]}>
-              {stats.map(s => (
-                <StatTile key={s.label} style={{ width: tileWidth }} {...s} />
-              ))}
-            </View>
-          </View>
+      {isInitialLoading ? (
+        // ✅ 처음 로딩 중 화면
+        <View style={styles.initialLoadingWrap}>
+          <ActivityIndicator size="large" color={COLORS.brand} />
+          <Text style={styles.initialLoadingText}>
+            주간 리포트를 불러오는 중입니다...
+          </Text>
         </View>
-
-        {/* PAGE 2 — 일별 소음 그래프 */}
-        <View style={[styles.page, { width: screenWidth }]}>
-          <View style={[styles.centerWrap, { width: contentWidth }]}>
-            <DailyNoiseSection
-              contentWidth={contentWidth}
-              series={dailySeries}
-              loading={isLoading && !dailySeries}
-              error={chartError}
-            />
-          </View>
-        </View>
-
-        {/* PAGE 3 — 소리 유형 분석 (Top3 + 파이) */}
-        <View style={[styles.page, { width: screenWidth }]}>
-          <View style={[styles.centerWrap, { width: contentWidth }]}>
-            <NoiseTypeSection
-              data={weeklyNoiseType}
-              isLoading={isLoading && !weeklyNoiseType}
-              error={errorMap.weeklyNoiseType}
-              contentWidth={contentWidth}
-            />
-          </View>
-        </View>
-      </ScrollView>
-
-      {/* ◀ / ▶ 플로팅 버튼 (페이지 전환) */}
-      {page > 0 && (
-        <View
-          pointerEvents="box-none"
-          style={[styles.navFloatWrap, { left: 16, right: undefined }]}
-        >
-          <Pressable
-            onPress={() => goTo(page - 1)}
-            style={({ pressed }) => [styles.navBtn, pressed && { opacity: 0.6 }]}
-            accessibilityLabel="이전"
+      ) : (
+        <>
+          {/* ⬇️ 가운데 내용만 가로 스와이프 (3페이지) */}
+          <ScrollView
+            ref={pagerRef}
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            onMomentumScrollEnd={e => {
+              const idx = Math.round(e.nativeEvent.contentOffset.x / screenWidth);
+              setPage(idx);
+            }}
           >
-            <MaterialCommunityIcons name="chevron-left" size={40} color={COLORS.border} />
-          </Pressable>
-        </View>
-      )}
-      {page < 2 && (
-        <View pointerEvents="box-none" style={styles.navFloatWrap}>
-          <Pressable
-            onPress={() => goTo(page + 1)}
-            style={({ pressed }) => [styles.navBtn, pressed && { opacity: 0.6 }]}
-            accessibilityLabel="다음"
-          >
-            <MaterialCommunityIcons name="chevron-right" size={40} color={COLORS.border} />
-          </Pressable>
-        </View>
-      )}
+            {/* PAGE 1 */}
+            <View style={[styles.page, { width: screenWidth }]}>
+              <View style={[styles.centerWrap, { width: contentWidth }]}>
+                {/* 🔸 상단 infoCard — 1페이지만 렌더 */}
+                <View style={styles.infoCard}>
+                  <Text style={styles.infoRoom}>
+                    <Text style={styles.infoRoomStrong}>{roomLabel}</Text>
+                    <Text style={styles.infoPeriod}> | {periodLabel}</Text>
+                  </Text>
+                  <View style={styles.infoDivider} />
+                </View>
 
-      {/* 페이지 인디케이터 (3개) */}
-      <View style={styles.dots}>
-        <View style={[styles.dot, page === 0 && styles.dotActive]} />
-        <View style={[styles.dot, page === 1 && styles.dotActive]} />
-        <View style={[styles.dot, page === 2 && styles.dotActive]} />
-      </View>
+                {/* 결과 요약 */}
+                <View style={[styles.summaryWrap, { paddingHorizontal: SIDE_PAD, marginBottom: 28 }]}>
+                  <View style={styles.summaryIcon}>
+                    <MaterialCommunityIcons name="chart-line" size={30} color={COLORS.brand} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.summaryHeading}>SOUNDMATE의 리포트 AI 요약</Text>
+                    <Text style={styles.summaryText}>{summaryText}</Text>
+                  </View>
+                </View>
+
+                {/* 섹션 타이틀 */}
+                <View style={{ paddingHorizontal: SIDE_PAD }}>
+                  <Text style={styles.sectionTitle}>우리 집 소리 이벤트</Text>
+                </View>
+
+                {/* 타일 4개 (한 줄) */}
+                <View style={[styles.tilesRow, { paddingHorizontal: SIDE_PAD, columnGap: TILE_GAP }]}>
+                  {stats.map(s => (
+                    <StatTile key={s.label} style={{ width: tileWidth }} {...s} />
+                  ))}
+                </View>
+              </View>
+            </View>
+
+            {/* PAGE 2 — 일별 소음 그래프 */}
+            <View style={[styles.page, { width: screenWidth }]}>
+              <View style={[styles.centerWrap, { width: contentWidth }]}>
+                <DailyNoiseSection
+                  contentWidth={contentWidth}
+                  series={dailySeries}
+                  loading={isLoading && !dailySeries}
+                  error={chartError}
+                />
+              </View>
+            </View>
+
+            {/* PAGE 3 — 소리 유형 분석 (Top3 + 파이) */}
+            <View style={[styles.page, { width: screenWidth }]}>
+              <View style={[styles.centerWrap, { width: contentWidth }]}>
+                <NoiseTypeSection
+                  data={weeklyNoiseType}
+                  isLoading={isLoading && !weeklyNoiseType}
+                  error={errorMap.weeklyNoiseType}
+                  contentWidth={contentWidth}
+                />
+              </View>
+            </View>
+          </ScrollView>
+
+          {/* ◀ / ▶ 플로팅 버튼 (페이지 전환) */}
+          {page > 0 && (
+            <View
+              pointerEvents="box-none"
+              style={[styles.navFloatWrap, { left: navSideMargin, right: undefined }]}
+            >
+              <Pressable
+                onPress={() => goTo(page - 1)}
+                style={({ pressed }) => [styles.navBtn, pressed && { opacity: 0.6 }]}
+                accessibilityLabel="이전"
+              >
+                <MaterialCommunityIcons name="chevron-left" size={44} color={COLORS.border} />
+              </Pressable>
+            </View>
+          )}
+          {page < 2 && (
+            <View
+              pointerEvents="box-none"
+              style={[styles.navFloatWrap, { right: navSideMargin, left: undefined }]}
+            >
+              <Pressable
+                onPress={() => goTo(page + 1)}
+                style={({ pressed }) => [styles.navBtn, pressed && { opacity: 0.6 }]}
+                accessibilityLabel="다음"
+              >
+                <MaterialCommunityIcons name="chevron-right" size={44} color={COLORS.border} />
+              </Pressable>
+            </View>
+          )}
+
+          {/* 페이지 인디케이터 (3개) */}
+          <View style={styles.dots}>
+            <View style={[styles.dot, page === 0 && styles.dotActive]} />
+            <View style={[styles.dot, page === 1 && styles.dotActive]} />
+            <View style={[styles.dot, page === 2 && styles.dotActive]} />
+          </View>
+        </>
+      )}
     </View>
   );
 }
@@ -647,12 +689,14 @@ function DailyNoiseSection({ contentWidth, series, loading, error }) {
         )}
       </View>
 
-      {/* 요일 pill — 각 점 아래 정렬 */}
+      {/* 요일 pill — 각 점 아래 정렬 (간격 통일) */}
       {(() => {
+        const count = labels.length || myValues.length;
         const pillW =
-          labels.length > 0 ? Math.min(72, Math.max(44, chartWidth / labels.length - 8)) : 60;
+          count > 0 ? Math.min(72, Math.max(44, chartWidth / count - 8)) : 60;
         const pillH = 34;
         const yTop = 4;
+
         return (
           <View
             style={{
@@ -662,36 +706,45 @@ function DailyNoiseSection({ contentWidth, series, loading, error }) {
               marginTop: 4,
             }}
           >
-            {pointsMy.map((p, i) => (
-              <View
-                key={`${labels[i]}-${i}`}
-                style={[
-                  styles.dayPill,
-                  {
-                    position: 'absolute',
-                    left: Math.max(
-                      0,
-                      Math.min(chartWidth - pillW, (p?.x ?? paddingH + xStep * i) - pillW / 2),
-                    ),
-                    top: yTop,
-                    width: pillW,
-                    height: pillH,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  },
-                ]}
-              >
-                <Text style={{ color: COLORS.border, fontWeight: '600', fontSize: 14 }}>
-                  {labels[i] || `D${i + 1}`}
-                </Text>
-              </View>
-            ))}
+            {Array.from({ length: count }).map((_, i) => {
+              const baseX = paddingH + xStep * i;
+              const centerX = Number.isFinite(baseX) ? baseX : chartWidth / 2;
+              return (
+                <View
+                  key={`${labels[i] || `D${i + 1}`}-${i}`}
+                  style={[
+                    styles.dayPill,
+                    {
+                      position: 'absolute',
+                      left: centerX - pillW / 2,
+                      top: yTop,
+                      width: pillW,
+                      height: pillH,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    },
+                  ]}
+                >
+                  <Text style={{ color: COLORS.border, fontWeight: '600', fontSize: 14 }}>
+                    {labels[i] || `D${i + 1}`}
+                  </Text>
+                </View>
+              );
+            })}
           </View>
         );
       })()}
 
-      {/* 하단 얇은 구분선 */}
-      <View style={{ height: 1, backgroundColor: COLORS.axis, marginTop: 8 }} />
+      {/* 하단 얇은 구분선 — 차트 폭과 정확히 동일하게 */}
+      <View
+        style={{
+          height: 1,
+          backgroundColor: COLORS.axis,
+          marginTop: 8,
+          width: chartWidth,
+          alignSelf: 'flex-start',
+        }}
+      />
     </View>
   );
 }
@@ -936,6 +989,19 @@ function DonutPie({ size, rOuter, rInner, arcs, activeIndex = 0, onSelect }) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#FFFFFF' },
 
+  // 🔹 처음 로딩 중일 때 중앙 로딩 화면
+  initialLoadingWrap: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: SIDE_PAD,
+  },
+  initialLoadingText: {
+    marginTop: 12,
+    fontSize: 16,
+    color: COLORS.sub,
+  },
+
   // 각 페이지 래퍼 — 헤더에서 조금 떨어져 가운데 쪽 배치
   page: {
     flex: 1,
@@ -1038,16 +1104,15 @@ const styles = StyleSheet.create({
   valueText: { fontSize: 34, fontWeight: '900', color: COLORS.text },
   unitText: { fontSize: 14, color: COLORS.sub, marginBottom: 3 },
 
-  // 좌/우 네비 버튼 — 더 크게
+  // 좌/우 네비 버튼 — 더 크고, 약간 안쪽으로
   navFloatWrap: {
     position: 'absolute',
-    right: 16,
     top: '50%',
-    transform: [{ translateY: -26 }],
+    transform: [{ translateY: -32 }],
   },
   navBtn: {
-    width: 52,
-    height: 52,
+    width: 60,
+    height: 60,
     borderRadius: 999,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
@@ -1055,10 +1120,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#000',
-    shadowOpacity: 0.06,
-    shadowRadius: 6,
+    shadowOpacity: 0.08,
+    shadowRadius: 7,
     shadowOffset: { width: 0, height: 3 },
-    elevation: 3,
+    elevation: 4,
   },
 
   // 페이지 인디케이터 (3개)

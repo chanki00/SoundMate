@@ -113,6 +113,16 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="sting"
+        options={{
+          title: '찌르기',
+          tabBarLabel: 'Sting',
+          tabBarIcon: ({ color, size }) => (
+            <MaterialCommunityIcons name="hand-pointing-right" color={color} size={size || 28} />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="report"
         options={{
           title: '리포트',
@@ -133,16 +143,6 @@ export default function TabLayout() {
               color={color}
               size={size || 28}
             />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="sting"
-        options={{
-          title: '찌르기',
-          tabBarLabel: 'Sting',
-          tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons name="hand-pointing-right" color={color} size={size || 28} />
           ),
         }}
       />

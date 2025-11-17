@@ -355,8 +355,16 @@ export default function StingScreen() {
         })}
 
         {!loading && rows.length === 0 && !err && isRoomRegistered && (
-          <View style={{ paddingTop: 20 }}>
-            <Text style={{ color: COLORS.sub }}>표시할 순위가 없습니다.</Text>
+          <View style={[styles.listContainer, { flex: 1 }]}>
+            <View style={styles.emptyState}>
+              <MaterialCommunityIcons
+                name="home-off"
+                size={88}
+                color="#BFBFBF"
+                style={styles.emptyIcon}
+              />
+              <Text style={styles.emptyText}>표시할 순위가 없습니다.</Text>
+            </View>
           </View>
         )}
       </ScrollView>
@@ -525,4 +533,24 @@ const styles = StyleSheet.create({
     minHeight: 52,
   },
   sendBtnText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
+    listContainer: {
+    width: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 20,
+    paddingTop: 60,
+    paddingBottom: 40,
+  },
+  emptyState: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyIcon: {
+    marginBottom: 12,
+  },
+  emptyText: {
+    fontSize: 16,
+    color: COLORS.sub,
+  },
+
 });
