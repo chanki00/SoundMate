@@ -453,7 +453,7 @@ export default function SoundScreen() {
 
 /* ============ styles ============ */
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: COLORS.bg, position: 'relative' },
+  screen: { flex: 1, backgroundColor: '#FFFFFF', position: 'relative' },
 
   centerTime: {
     flexDirection: 'row',

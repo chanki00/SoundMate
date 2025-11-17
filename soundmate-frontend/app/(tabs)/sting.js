@@ -449,7 +449,7 @@ export default function StingScreen() {
 
 /* ============ styles ============ */
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: COLORS.bg },
+  screen: { flex: 1, backgroundColor: '#FFFFFF' },
 
   centerTime: {
     flexDirection: 'row',

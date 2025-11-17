@@ -4,12 +4,12 @@
     "slug": "soundmate",
     "version": "1.0.0",
     "orientation": "default",
-    "icon": "./assets/images/icon_logo.png",
+    "icon": "./assets/images/logo_soundmate.png",
     "scheme": "soundmate",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "splash": {
-      "image": "./assets/images/splash-icon.png",
+      "image": "./assets/images/logo_soundmate_w.png",
       "resizeMode": "contain",
       "backgroundColor": "#ffffff"
     },
@@ -20,7 +20,7 @@
       "googleServicesFile": "./google-services.json",
       "useNextNotificationsApi": true,
       "adaptiveIcon": {
-        "foregroundImage": "./assets/images/adaptive-icon.png",
+        "foregroundImage": "./assets/images/logo_soundmate.png",
         "backgroundColor": "#ffffff"
       },
       "edgeToEdgeEnabled": true,
