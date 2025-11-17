@@ -4,7 +4,7 @@
     "slug": "soundmate",
     "version": "1.0.0",
     "orientation": "default",
-    "icon": "./assets/images/icon.png",
+    "icon": "./assets/images/icon_logo.png",
     "scheme": "soundmate",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
@@ -32,7 +32,20 @@
       "output": "static",
       "favicon": "./assets/images/favicon.png"
     },
-    "plugins": ["expo-build-properties", "expo-router", "expo-font", "expo-notifications"],
+    "plugins": [
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "useAndroidX": true
+          }
+        }
+      ],
+      "@react-native-firebase/app",
+      "expo-router",
+      "expo-font",
+      "expo-notifications"
+    ],
     "experiments": {
       "typedRoutes": true
     },
@@ -42,6 +55,6 @@
         "projectId": "20472a9a-69ba-4e8a-82d8-9fc68bc614a1"
       }
     },
-    "owner": "yunjeong_11"
+    "owner": "soundmate"
   }
 }

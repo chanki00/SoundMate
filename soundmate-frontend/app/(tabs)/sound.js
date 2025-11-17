@@ -52,14 +52,6 @@ const TIME_FILTER_OPTIONS = [
   { label: '24시간 전', value: 24 },
 ];
 
-// ===== 타임존 안전 파싱 유틸 =====
-const hasTZ = s => typeof s === 'string' && /(?:Z|[+\-]\d{2}:\d{2})$/.test(s);
-const toUtc = s => {
-  if (!s) return dayjs.invalid();
-  // 오프셋 있으면 그대로 파싱→UTC, 없으면 KST로 가정→UTC
-  return hasTZ(s) ? dayjs(s).utc() : dayjs.tz(s, 'Asia/Seoul').utc();
-};
-
 // ===== 키 생성 =====
 const safeKey = (item, idx) =>
   item?.id?.toString?.() ||
@@ -86,9 +78,12 @@ export default function SoundScreen() {
   const roomId = unitInfo?.roomId ?? null;
   const navTitle = getRoomDisplayLabel(unitInfo);
   const isRoomRegistered = Boolean(roomId);
+
   const toggleExpand = id => {
     setExpanded(prev => ({ ...prev, [id]: !prev[id] }));
   };
+
+  // 서버 범위만 사용
   const fetchNoiseEvents = useCallback(async () => {
     if (!roomId) {
       setNoiseEvents([]);
@@ -99,34 +94,27 @@ export default function SoundScreen() {
       setIsLoading(true);
       setErr('');
 
-      const nowKst = dayjs(); // 현재 시각 (KST)
+      const nowKst = dayjs();
       const startKst = nowKst.subtract(timeFilter, 'hour');
 
       setFromText(startKst.format('HH:mm'));
       setToText(nowKst.format('HH:mm'));
 
-      // KST 기준으로 ISO 문자열 생성
       const startKstISO = startKst.format();
       const endKstISO = nowKst.add(1, 'second').format();
 
-      console.log('[sound] params(KST ISO)', { roomId, start: startKstISO, end: endKstISO });
+      console.log('[sound] params', { roomId, start: startKstISO, end: endKstISO });
 
       const raw = await getNoiseEvents(roomId, startKstISO, endKstISO);
+      const events = Array.isArray(raw) ? raw : [];
 
-      const startTime = dayjs(startKstISO);
-      const endTime = dayjs(endKstISO);
-      const filteredEvents = (Array.isArray(raw) ? raw : []).filter(ev => {
-        const t = dayjs.tz(ev?.startedAt, 'Asia/Seoul');
-        if (!t.isValid()) return false;
-        return !t.isBefore(startTime) && t.isBefore(endTime);
-      });
-
-      setNoiseEvents(filteredEvents);
+      console.log('[sound] events count:', events.length);
+      setNoiseEvents(events);
     } catch (error) {
-      console.error('소음 이벤트 조회 실패:', error);
-      setErr('소음 이벤트를 불러오는데 실패했습니다.');
+      console.error('소리 이벤트 조회 실패:', error);
+      setErr('소리 이벤트를 불러오는데 실패했습니다.');
       setNoiseEvents([]);
-      Alert.alert('오류', '소음 이벤트를 불러오는데 실패했습니다.');
+      Alert.alert('오류', '소리 이벤트를 불러오는데 실패했습니다.');
     } finally {
       setIsLoading(false);
     }
@@ -140,21 +128,20 @@ export default function SoundScreen() {
   }, [fetchNoiseEvents]);
 
   const formatTime = dateString => {
-    console.log('[sound] formatTime', dateString);
-    // KST 기준으로 시간 표시
     const d = dayjs.tz(dateString, 'Asia/Seoul');
     return d.isValid() ? d.format('HH:mm') : '--:--';
   };
+
   const formatDb = db => {
     if (db === null || db === undefined) return '--';
     return Math.round(db);
   };
+
   const formatDateLabel = isoDate => {
     const d = dayjs.tz(isoDate, 'Asia/Seoul');
     return d.isValid() ? d.format('M월 D일 (dd)') : '';
   };
 
-  // 드롭다운 열기
   const openDropdown = () => {
     const winW = Dimensions.get('window').width;
     const PANEL_MIN = 220;
@@ -171,23 +158,22 @@ export default function SoundScreen() {
       setShowTimeFilter(true);
     });
   };
+
   const closeDropdown = () => setShowTimeFilter(false);
 
-  // 스크롤 이벤트: 우하단 "맨위로" 버튼 표시/숨김
   const handleScroll = e => {
     const y = e?.nativeEvent?.contentOffset?.y ?? 0;
     if (!showToTop && y > TO_TOP_THRESHOLD) setShowToTop(true);
     else if (showToTop && y <= TO_TOP_THRESHOLD) setShowToTop(false);
   };
+
   const scrollToTop = () => {
     listRef.current?.scrollToOffset({ offset: 0, animated: true });
   };
 
-  // 날짜 구분 아이템 삽입 (KST 기준)
   const decoratedData = useMemo(() => {
     if (!Array.isArray(noiseEvents) || noiseEvents.length === 0) return [];
-    // 정렬이 필요하면 아래 주석 해제
-    // const sorted = [...noiseEvents].sort((a, b) => dayjs.tz(b.startedAt, 'Asia/Seoul').valueOf() - dayjs.tz(a.startedAt, 'Asia/Seoul').valueOf());
+
     const sorted = noiseEvents;
 
     const out = [];
@@ -202,13 +188,14 @@ export default function SoundScreen() {
     });
     return out;
   }, [noiseEvents]);
+
   const hasEvents = decoratedData.length > 0;
 
   return (
     <View style={styles.screen}>
       <PageHeader
-        title="내 소음 이벤트"
-        subtitle="우리 집에서 발생한 소음 이벤트를 확인해보세요."
+        title="내 소리 이벤트"
+        subtitle="우리 집에서 발생한 소리 이벤트를 확인해보세요."
         showBack={true}
         rightSlot={
           !isMobile ? (
@@ -224,7 +211,7 @@ export default function SoundScreen() {
         }
       />
 
-      {/* 상단 바: 기준시각 + 새로고침 + 시간범위 선택 */}
+      {/* 상단 기준시각 바 */}
       <View style={styles.centerTime}>
         <MaterialCommunityIcons
           name="clock-time-four-outline"
@@ -252,7 +239,7 @@ export default function SoundScreen() {
         </Pressable>
       </View>
 
-      {/* 시간 필터 드롭다운 */}
+      {/* 드롭다운 */}
       {showTimeFilter && (
         <>
           <Pressable style={styles.backdrop} onPress={closeDropdown} />
@@ -288,6 +275,7 @@ export default function SoundScreen() {
         </>
       )}
 
+      {/* 에러/로딩 */}
       {!!err && (
         <View style={{ paddingTop: 8, alignItems: 'center' }}>
           <Text style={{ color: 'crimson' }}>{err}</Text>
@@ -299,7 +287,7 @@ export default function SoundScreen() {
         </View>
       )}
 
-      {/* 메인 콘텐츠 */}
+      {/* CONTENT */}
       {!isRoomRegistered ? (
         <View style={styles.emptyState}>
           <Text style={styles.emptyText}>세대 정보가 없습니다. 먼저 세대를 등록해주세요.</Text>
@@ -338,75 +326,77 @@ export default function SoundScreen() {
 
             const k = safeKey(item, index);
             const isOpen = !!expanded[k];
+            const hasChips = Array.isArray(item.chips) && item.chips.length > 0;
 
             return (
               <ListCard
                 accentColor={COLORS.primary}
                 bgColor="#FFFFFF"
-                borderColor={isOpen ? COLORS.primary : COLORS.border}
+                borderColor={COLORS.border} // 열려 있어도 테두리는 그대로
                 style={styles.cardWrap}
               >
                 <View style={styles.cardTop}>
-                  {/* 좌측 정보 */}
                   <View style={{ flex: 1 }}>
+                    {/* 상단 정보 (시간 / 평균 / 최대) */}
                     <View style={styles.inline}>
                       <View style={[styles.filledPill, { marginRight: 8 }]}>
                         <Text style={styles.filledPillText}>시간</Text>
                       </View>
-                      <Text allowFontScaling={false} style={styles.mainNum}>
-                        {formatTime(item.startedAt)}
-                      </Text>
+                      <Text style={styles.mainNum}>{formatTime(item.startedAt)}</Text>
 
                       <View style={[styles.filledPill, { marginLeft: 18, marginRight: 8 }]}>
                         <Text style={styles.filledPillText}>평균</Text>
                       </View>
-                      <Text allowFontScaling={false} style={styles.mainNum}>
-                        {formatDb(item.avgDb)}
-                      </Text>
+                      <Text style={styles.mainNum}>{formatDb(item.avgDb)}</Text>
                       <Text style={styles.mainUnit}>dB</Text>
 
                       <View style={[styles.filledPill, { marginLeft: 18, marginRight: 8 }]}>
                         <Text style={styles.filledPillText}>최대</Text>
                       </View>
-                      <Text allowFontScaling={false} style={styles.mainNum}>
-                        {formatDb(item.maxDb)}
-                      </Text>
+                      <Text style={styles.mainNum}>{formatDb(item.maxDb)}</Text>
                       <Text style={styles.mainUnit}>dB</Text>
                     </View>
 
-                    {/* 펼침 칩 */}
-                    {isOpen && item.chips && item.chips.length > 0 && (
-                      <View style={[styles.inline, { marginTop: 10, flexWrap: 'wrap' }]}>
-                        {item.chips.map((chip, idx) => (
-                          <View
-                            key={`${k}-chip-${idx}`}
-                            style={[styles.outlinedChip, idx > 0 && { marginLeft: 8 }]}
-                          >
-                            <Text style={styles.outlinedChipText}>
-                              {chip.text} {chip.percent}%
-                            </Text>
+                    {/* 🔥 펼치면: 아래에 한 줄로 라벨 + 모든 소음 종류 나열 */}
+                    {isOpen &&
+                      (hasChips ? (
+                        <View style={{ marginTop: 10 }}>
+                          <View style={[styles.inline, { flexWrap: 'wrap' }]}>
+                            <View style={[styles.filledPill, { marginRight: 12 }]}>
+                              <Text style={styles.filledPillText}>예상 소음 종류</Text>
+                            </View>
+
+                            {item.chips.map((chip, idx) => (
+                              <Text
+                                key={`${k}-chip-${idx}`}
+                                style={[
+                                  styles.noiseTypeText,
+                                  idx > 0 && { marginLeft: 12 },
+                                ]}
+                              >
+                                {chip.text} {chip.percent}%
+                              </Text>
+                            ))}
                           </View>
-                        ))}
-                      </View>
-                    )}
+                        </View>
+                      ) : (
+                        <View style={{ marginTop: 10 }}>
+                          <Text style={{ color: COLORS.sub, fontSize: 14 }}>
+                            소음 정보 없음
+                          </Text>
+                        </View>
+                      ))}
                   </View>
 
-                  {/* 우측: 고정 위치 토글 */}
+                  {/* 소음 종류 확인 버튼 */}
                   <Pressable
-                    style={styles.typeBtn}
-                    onPress={() => toggleExpand(k)}
+                    style={[styles.typeBtn, !hasChips && { opacity: 0.6 }]}
+                    onPress={() => hasChips && toggleExpand(k)}
+                    disabled={!hasChips}
                     hitSlop={8}
-                    disabled={!item.chips || item.chips.length === 0}
-                    accessibilityRole="button"
-                    accessibilityLabel="소음 종류 확인"
                   >
-                    <Text
-                      style={[
-                        styles.typeBtnText,
-                        (!item.chips || item.chips.length === 0) && { color: COLORS.sub },
-                      ]}
-                    >
-                      {item.chips && item.chips.length > 0 ? '소음 종류 확인' : '소음 정보 없음'}
+                    <Text style={styles.typeBtnText}>
+                      {hasChips ? '소음 종류 확인' : '소음 정보 없음'}
                     </Text>
                     <MaterialCommunityIcons
                       name={isOpen ? 'chevron-up' : 'chevron-down'}
@@ -419,21 +409,22 @@ export default function SoundScreen() {
             );
           }}
         />
-      ) : !isLoading ? (
-        <View style={styles.emptyState}>
-          <Text style={styles.emptyText}>발생한 소음 이벤트가 없습니다.</Text>
+      ) : (
+        <View style={[styles.listContainer, { flex: 1 }]}>
+          <View style={styles.emptyState}>
+            <MaterialCommunityIcons
+              name="volume-off"
+              size={88}
+              color="#BFBFBF"
+              style={styles.emptyIcon}
+            />
+            <Text style={styles.emptyText}>발생한 소리 이벤트가 없습니다.</Text>
+          </View>
         </View>
-      ) : null}
+      )}
 
-      {/* 우하단 맨위로 버튼 */}
       {showToTop && (
-        <Pressable
-          onPress={scrollToTop}
-          style={styles.toTopBtn}
-          hitSlop={10}
-          accessibilityRole="button"
-          accessibilityLabel="맨 위로 이동"
-        >
+        <Pressable onPress={scrollToTop} style={styles.toTopBtn} hitSlop={10}>
           <MaterialCommunityIcons name="arrow-up" size={50} color="#FFFFFF" />
         </Pressable>
       )}
@@ -472,7 +463,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
   },
 
-  // 백드롭
   backdrop: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(0,0,0,0.08)',
@@ -480,7 +470,6 @@ const styles = StyleSheet.create({
     elevation: 10,
   },
 
-  // 드롭다운 패널(버튼 바로 아래)
   dropdownOverlay: {
     position: 'absolute',
     backgroundColor: '#FFFFFF',
@@ -496,7 +485,6 @@ const styles = StyleSheet.create({
 
   body: { paddingHorizontal: 20, paddingTop: 6, paddingBottom: 24 },
 
-  // 날짜 구분선 + 칩
   dateDividerWrap: {
     width: '100%',
     maxWidth: 880,
@@ -539,16 +527,29 @@ const styles = StyleSheet.create({
 
   inline: { flexDirection: 'row', alignItems: 'center' },
 
+  // sting.js 스타일 pill (시간/평균/최대/예상 소음 종류 공통)
   filledPill: {
-    backgroundColor: COLORS.primary,
+    backgroundColor: 'transparent',
     borderRadius: 999,
     paddingHorizontal: 14,
     paddingVertical: 6,
+    borderWidth: 1,
+    borderColor: COLORS.primary,
   },
-  filledPillText: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
+  filledPillText: {
+    color: COLORS.primary,
+    fontSize: 15,
+    fontWeight: '600',
+  },
 
   mainNum: { fontSize: 26, fontWeight: '700', color: COLORS.text },
   mainUnit: { fontSize: 18, color: COLORS.text, marginLeft: 2 },
+
+  noiseTypeText: {
+    fontSize: 20,
+    fontWeight: '600',
+    color: COLORS.text,
+  },
 
   outlinedChip: {
     borderRadius: 999,
@@ -565,16 +566,16 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     paddingHorizontal: 16,
     paddingVertical: 8,
-    backgroundColor: COLORS.btnBg,
+    backgroundColor: '#FFFFFF',
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#D9D9D9',
+    borderColor: '#FFFFFF',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: 12,
   },
-  typeBtnText: { fontSize: 14, color: COLORS.text, marginRight: 6 },
+  typeBtnText: { fontSize: 16, color: '#8B8B8B', marginRight: 6 },
 
   filterOption: {
     paddingVertical: 12,
@@ -589,7 +590,17 @@ const styles = StyleSheet.create({
   emptyState: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
   emptyText: { fontSize: 16, color: COLORS.sub },
 
-  // 우하단 플로팅 "맨위로" 버튼
+  listContainer: {
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+    paddingHorizontal: 20,
+    paddingTop: 40,
+    paddingBottom: 300,
+  },
+  emptyIcon: {
+    marginBottom: 12,
+  },
+
   toTopBtn: {
     position: 'absolute',
     right: 18,
@@ -600,12 +611,10 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primary,
     alignItems: 'center',
     justifyContent: 'center',
-    // iOS shadow
     shadowColor: '#000',
     shadowOpacity: 0.22,
     shadowRadius: 4,
     shadowOffset: { width: 0, height: 2 },
-    // Android elevation
     elevation: 6,
   },
 });

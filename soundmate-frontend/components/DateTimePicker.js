@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Dimensions,
   Modal,
@@ -10,24 +10,12 @@ import {
 } from 'react-native';
 import { Button, Text } from 'react-native-paper';
 
-// Expo Go에서는 네이티브 모듈이 작동하지 않으므로 TextInput 사용
-// 개발 빌드나 프로덕션 빌드에서는 네이티브 모듈을 사용할 수 있지만,
-// Expo Go 호환성을 위해 TextInput을 기본으로 사용합니다.
+const ITEM_HEIGHT = 50;         // 한 줄 높이
+const VISIBLE_ROWS = 5;         // 한 번에 보이는 줄 수
+const WHEEL_CONTAINER_HEIGHT = ITEM_HEIGHT * VISIBLE_ROWS;
+const PADDING_VERTICAL = (VISIBLE_ROWS - 1) / 2 * ITEM_HEIGHT; // 위/아래 여백
+const LABEL_HEIGHT = 34;
 
-/**
- * 시작 날짜 / 종료 날짜, 시작 시간 / 종료 시간을 선택할 수 있는 컴포넌트
- * Web과 Expo Go Android 모두에서 작동
- *
- * @param {Object} props
- * @param {Date} props.startDate - 시작 날짜
- * @param {Date} props.endDate - 종료 날짜
- * @param {Date} props.startTime - 시작 시간
- * @param {Date} props.endTime - 종료 시간
- * @param {Function} props.onStartDateChange - 시작 날짜 변경 핸들러
- * @param {Function} props.onEndDateChange - 종료 날짜 변경 핸들러
- * @param {Function} props.onStartTimeChange - 시작 시간 변경 핸들러
- * @param {Function} props.onEndTimeChange - 종료 시간 변경 핸들러
- */
 export default function DateTimePickerComponent({
   startDate,
   endDate,
@@ -54,41 +42,33 @@ export default function DateTimePickerComponent({
   const [internalShowStartTimeModal, setInternalShowStartTimeModal] = useState(false);
   const [internalShowEndTimeModal, setInternalShowEndTimeModal] = useState(false);
 
-  // 외부 제어가 있으면 외부 상태를 사용, 없으면 내부 상태 사용
-  const showStartDateModal = externalShowStartDateModal !== undefined ? externalShowStartDateModal : internalShowStartDateModal;
-  const showEndDateModal = externalShowEndDateModal !== undefined ? externalShowEndDateModal : internalShowEndDateModal;
-  const showStartTimeModal = externalShowStartTimeModal !== undefined ? externalShowStartTimeModal : internalShowStartTimeModal;
-  const showEndTimeModal = externalShowEndTimeModal !== undefined ? externalShowEndTimeModal : internalShowEndTimeModal;
+  const showStartDateModal =
+    externalShowStartDateModal !== undefined ? externalShowStartDateModal : internalShowStartDateModal;
+  const showEndDateModal =
+    externalShowEndDateModal !== undefined ? externalShowEndDateModal : internalShowEndDateModal;
+  const showStartTimeModal =
+    externalShowStartTimeModal !== undefined ? externalShowStartTimeModal : internalShowStartTimeModal;
+  const showEndTimeModal =
+    externalShowEndTimeModal !== undefined ? externalShowEndTimeModal : internalShowEndTimeModal;
 
   const setShowStartDateModal = (value) => {
-    if (onStartDateModalChange) {
-      onStartDateModalChange(value);
-    } else {
-      setInternalShowStartDateModal(value);
-    }
+    if (onStartDateModalChange) onStartDateModalChange(value);
+    else setInternalShowStartDateModal(value);
   };
   const setShowEndDateModal = (value) => {
-    if (onEndDateModalChange) {
-      onEndDateModalChange(value);
-    } else {
-      setInternalShowEndDateModal(value);
-    }
+    if (onEndDateModalChange) onEndDateModalChange(value);
+    else setInternalShowEndDateModal(value);
   };
   const setShowStartTimeModal = (value) => {
-    if (onStartTimeModalChange) {
-      onStartTimeModalChange(value);
-    } else {
-      setInternalShowStartTimeModal(value);
-    }
+    if (onStartTimeModalChange) onStartTimeModalChange(value);
+    else setInternalShowStartTimeModal(value);
   };
   const setShowEndTimeModal = (value) => {
-    if (onEndTimeModalChange) {
-      onEndTimeModalChange(value);
-    } else {
-      setInternalShowEndTimeModal(value);
-    }
+    if (onEndTimeModalChange) onEndTimeModalChange(value);
+    else setInternalShowEndTimeModal(value);
   };
-  const formatDate = date => {
+
+  const formatDate = (date) => {
     if (!date) return '선택 안 함';
     const year = date.getFullYear();
     const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -96,132 +76,56 @@ export default function DateTimePickerComponent({
     return `${year}-${month}-${day}`;
   };
 
-  const formatTime = date => {
+  const formatTime = (date) => {
     if (!date) return '선택 안 함';
     const hours = String(date.getHours()).padStart(2, '0');
     return `${hours}:00`;
   };
 
-  // TextInput에서 날짜 파싱
-  const parseDateInput = text => {
-    // YYYY-MM-DD 형식
-    const dateRegex = /^(\d{4})-(\d{2})-(\d{2})$/;
-    const match = text.match(dateRegex);
-    if (match) {
-      const year = parseInt(match[1], 10);
-      const month = parseInt(match[2], 10) - 1;
-      const day = parseInt(match[3], 10);
-      const date = new Date(year, month, day);
-      if (!isNaN(date.getTime())) {
-        return date;
-      }
-    }
-    return null;
-  };
-
-  // TextInput에서 시간 파싱
-  const ALLOWED_MINUTES = [0];
-
-  const closestAllowedMinute = minute => {
-    const clamped = Math.max(0, Math.min(59, minute));
-    return ALLOWED_MINUTES.reduce((prev, curr) =>
-      Math.abs(curr - clamped) < Math.abs(prev - clamped) ? curr : prev,
-    );
-  };
-
-  const parseTimeInput = text => {
-    // HH:MM 형식
-    const timeRegex = /^(\d{2}):(\d{2})$/;
-    const match = text.match(timeRegex);
-    if (match) {
-      const hours = parseInt(match[1], 10);
-      const minutes = parseInt(match[2], 10);
-      if (hours >= 0 && hours < 24 && minutes >= 0 && minutes < 60) {
-        const date = new Date();
-        date.setHours(hours);
-        const alignedMinutes = closestAllowedMinute(minutes);
-        date.setMinutes(alignedMinutes);
-        date.setSeconds(0);
-        date.setMilliseconds(0);
-        return date;
-      }
-    }
-    return null;
-  };
-
-  // Web용 날짜/시간 입력 필드
+  // Web용 input
   const renderWebInput = (type, label, value, onChange) => {
-    if (Platform.OS === 'web') {
-      // Web에서만 HTML input 사용
-      if (type.includes('Date')) {
-        return React.createElement('input', {
-          type: 'date',
-          value: value ? formatDate(value) : '',
-          onChange: e => {
-            if (e.target.value) {
-              onChange(new Date(e.target.value));
-            }
-          },
-          style: {
-            padding: '10px 12px',
-            border: '1px solid #FFD6C4',
-            borderRadius: '8px',
-            fontSize: '14px',
-            fontFamily: 'inherit',
-            backgroundColor: '#FFFFFF',
-            color: '#333',
-            cursor: 'pointer',
-            width: '100%',
-            boxSizing: 'border-box',
-          },
-        });
-      } else {
-        return React.createElement('input', {
-          type: 'time',
-          value: value ? formatTime(value) : '',
-          onChange: e => {
-            if (e.target.value) {
-              const [hours, minutes] = e.target.value.split(':');
-              const date = new Date();
-              date.setHours(parseInt(hours, 10));
-              const alignedMinutes = closestAllowedMinute(parseInt(minutes, 10));
-              date.setMinutes(alignedMinutes);
-              onChange(date);
-            }
-          },
-          style: {
-            padding: '10px 12px',
-            border: '1px solid #FFD6C4',
-            borderRadius: '8px',
-            fontSize: '14px',
-            fontFamily: 'inherit',
-            backgroundColor: '#FFFFFF',
-            color: '#333',
-            cursor: 'pointer',
-            width: '100%',
-            boxSizing: 'border-box',
-          },
-          step: 3600, // 60분 단위
-          min: '09:00',
-          max: '21:00',
-        });
-      }
+    if (Platform.OS !== 'web') return null;
+
+    if (type === 'startDate' || type === 'endDate') {
+      return React.createElement('input', {
+        type: 'date',
+        value: value ? formatDate(value) : '',
+        onChange: (e) => {
+          if (e.target.value) {
+            onChange(new Date(e.target.value));
+          }
+        },
+        style: webInputStyle,
+      });
     }
-    return null;
+
+    return React.createElement('input', {
+      type: 'time',
+      value: value ? formatTime(value) : '',
+      onChange: (e) => {
+        if (e.target.value) {
+          const [hours] = e.target.value.split(':');
+          const date = new Date();
+          date.setHours(parseInt(hours, 10));
+          date.setMinutes(0);
+          onChange(date);
+        }
+      },
+      style: webInputStyle,
+      step: 3600,
+      min: '09:00',
+      max: '21:00',
+    });
   };
 
-  // 휠 피커 버튼 (날짜)
-  const renderDatePickerButton = (value, onPress, placeholder) => {
-    return (
-      <TouchableOpacity style={styles.textInput} onPress={onPress} activeOpacity={0.7}>
-        <Text style={[styles.buttonText, !value && styles.buttonTextPlaceholder]}>
-          {value ? formatDate(value) : placeholder || 'YYYY-MM-DD'}
-        </Text>
-      </TouchableOpacity>
-    );
-  };
+  const renderDatePickerButton = (value, onPress, placeholder) => (
+    <TouchableOpacity style={styles.textInput} onPress={onPress} activeOpacity={0.7}>
+      <Text style={[styles.buttonText, !value && styles.buttonTextPlaceholder]}>
+        {value ? formatDate(value) : placeholder || 'YYYY-MM-DD'}
+      </Text>
+    </TouchableOpacity>
+  );
 
-  // 휠 피커 버튼 (시간)
   const renderTimePickerButton = (value, onPress, placeholder) => (
     <TouchableOpacity style={styles.textInput} onPress={onPress} activeOpacity={0.7}>
       <Text style={[styles.buttonText, !value && styles.buttonTextPlaceholder]}>
@@ -230,32 +134,53 @@ export default function DateTimePickerComponent({
     </TouchableOpacity>
   );
 
-  // 날짜 휠 피커 컴포넌트
+  /** 날짜 휠 */
   const DateWheelPicker = ({ visible, onClose, value, onChange, title }) => {
     const currentYear = new Date().getFullYear();
     const minYear = 2025;
-    const maxYear = Math.max(currentYear, minYear) + 50; // 2025년부터 50년 후까지
-    
-    // 초기값이 2025년 미만이면 2025년으로 설정
+    const maxYear = Math.max(currentYear, minYear) + 50;
+
     const initialYear = value ? Math.max(value.getFullYear(), minYear) : Math.max(currentYear, minYear);
-    
+
     const [selectedYear, setSelectedYear] = useState(initialYear);
     const [selectedMonth, setSelectedMonth] = useState(
       value ? value.getMonth() + 1 : new Date().getMonth() + 1,
     );
-    const [selectedDay, setSelectedDay] = useState(value ? value.getDate() : new Date().getDate());
+    const [selectedDay, setSelectedDay] = useState(
+      value ? value.getDate() : new Date().getDate(),
+    );
 
     const years = Array.from({ length: maxYear - minYear + 1 }, (_, i) => minYear + i);
     const months = Array.from({ length: 12 }, (_, i) => i + 1);
     const daysInMonth = new Date(selectedYear, selectedMonth, 0).getDate();
     const days = Array.from({ length: daysInMonth }, (_, i) => i + 1);
 
-    // 월이나 연도가 변경되면 일을 조정
+    const yearRef = useRef(null);
+    const monthRef = useRef(null);
+    const dayRef = useRef(null);
+
+    // 연/월이 바뀌면 날짜 최대값 조정
     useEffect(() => {
-      if (selectedDay > daysInMonth) {
-        setSelectedDay(daysInMonth);
-      }
+      if (selectedDay > daysInMonth) setSelectedDay(daysInMonth);
     }, [selectedYear, selectedMonth, daysInMonth, selectedDay]);
+
+    // 모달 열릴 때 현재 선택값 기준으로 스크롤 위치 맞추기
+    useEffect(() => {
+      if (!visible) return;
+      const yearIndex = years.indexOf(selectedYear);
+      const monthIndex = months.indexOf(selectedMonth);
+      const dayIndex = days.indexOf(selectedDay);
+
+      if (yearRef.current && yearIndex >= 0) {
+        yearRef.current.scrollTo({ y: yearIndex * ITEM_HEIGHT, animated: false });
+      }
+      if (monthRef.current && monthIndex >= 0) {
+        monthRef.current.scrollTo({ y: monthIndex * ITEM_HEIGHT, animated: false });
+      }
+      if (dayRef.current && dayIndex >= 0) {
+        dayRef.current.scrollTo({ y: dayIndex * ITEM_HEIGHT, animated: false });
+      }
+    }, [visible, selectedYear, selectedMonth, selectedDay, years, months, days]);
 
     const handleConfirm = () => {
       const date = new Date(selectedYear, selectedMonth - 1, selectedDay);
@@ -263,8 +188,47 @@ export default function DateTimePickerComponent({
       onClose();
     };
 
-    const ITEM_HEIGHT = 50;
-    const scrollViewHeight = ITEM_HEIGHT * 5;
+    const onYearScrollEnd = (e) => {
+      const offsetY = e.nativeEvent.contentOffset.y;
+      const index = Math.round(offsetY / ITEM_HEIGHT);
+      const year = years[index];
+      if (year && year !== selectedYear) setSelectedYear(year);
+    };
+
+    const onMonthScrollEnd = (e) => {
+      const offsetY = e.nativeEvent.contentOffset.y;
+      const index = Math.round(offsetY / ITEM_HEIGHT);
+      const month = months[index];
+      if (month && month !== selectedMonth) setSelectedMonth(month);
+    };
+
+    const onDayScrollEnd = (e) => {
+      const offsetY = e.nativeEvent.contentOffset.y;
+      const index = Math.round(offsetY / ITEM_HEIGHT);
+      const day = days[index];
+      if (day && day !== selectedDay) setSelectedDay(day);
+    };
+
+    const handleYearPress = (year, index) => {
+      setSelectedYear(year);
+      if (yearRef.current) {
+        yearRef.current.scrollTo({ y: index * ITEM_HEIGHT, animated: true });
+      }
+    };
+
+    const handleMonthPress = (month, index) => {
+      setSelectedMonth(month);
+      if (monthRef.current) {
+        monthRef.current.scrollTo({ y: index * ITEM_HEIGHT, animated: true });
+      }
+    };
+
+    const handleDayPress = (day, index) => {
+      setSelectedDay(day);
+      if (dayRef.current) {
+        dayRef.current.scrollTo({ y: index * ITEM_HEIGHT, animated: true });
+      }
+    };
 
     return (
       <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -281,27 +245,36 @@ export default function DateTimePickerComponent({
                 </Button>
               </View>
             </View>
+
             <View style={styles.wheelContainer}>
-              {/* 년도 */}
+              {/* 가운데 선택 라인 */}
+              <View style={styles.wheelIndicator} />
+
+              {/* 년 */}
               <View style={styles.wheelColumn}>
                 <Text style={styles.wheelLabel}>년</Text>
                 <ScrollView
+                  ref={yearRef}
                   style={styles.wheelScrollView}
-                  contentContainerStyle={styles.wheelContent}
+                  contentContainerStyle={[
+                    styles.wheelContent,
+                    { paddingVertical: PADDING_VERTICAL },
+                  ]}
                   showsVerticalScrollIndicator={false}
                   snapToInterval={ITEM_HEIGHT}
                   decelerationRate="fast"
+                  onMomentumScrollEnd={onYearScrollEnd}
                 >
-                  {years.map(year => (
+                  {years.map((year, index) => (
                     <TouchableOpacity
                       key={year}
-                      style={[styles.wheelItem, selectedYear === year && styles.wheelItemSelected]}
-                      onPress={() => setSelectedYear(year)}
+                      style={styles.wheelItem}
+                      onPress={() => handleYearPress(year, index)}
                     >
                       <Text
                         style={[
                           styles.wheelItemText,
-                          selectedYear === year && styles.wheelItemTextSelected,
+                          year === selectedYear && styles.wheelItemTextSelected,
                         ]}
                       >
                         {year}
@@ -315,25 +288,27 @@ export default function DateTimePickerComponent({
               <View style={styles.wheelColumn}>
                 <Text style={styles.wheelLabel}>월</Text>
                 <ScrollView
+                  ref={monthRef}
                   style={styles.wheelScrollView}
-                  contentContainerStyle={styles.wheelContent}
+                  contentContainerStyle={[
+                    styles.wheelContent,
+                    { paddingVertical: PADDING_VERTICAL },
+                  ]}
                   showsVerticalScrollIndicator={false}
                   snapToInterval={ITEM_HEIGHT}
                   decelerationRate="fast"
+                  onMomentumScrollEnd={onMonthScrollEnd}
                 >
-                  {months.map(month => (
+                  {months.map((month, index) => (
                     <TouchableOpacity
                       key={month}
-                      style={[
-                        styles.wheelItem,
-                        selectedMonth === month && styles.wheelItemSelected,
-                      ]}
-                      onPress={() => setSelectedMonth(month)}
+                      style={styles.wheelItem}
+                      onPress={() => handleMonthPress(month, index)}
                     >
                       <Text
                         style={[
                           styles.wheelItemText,
-                          selectedMonth === month && styles.wheelItemTextSelected,
+                          month === selectedMonth && styles.wheelItemTextSelected,
                         ]}
                       >
                         {String(month).padStart(2, '0')}
@@ -347,22 +322,27 @@ export default function DateTimePickerComponent({
               <View style={styles.wheelColumn}>
                 <Text style={styles.wheelLabel}>일</Text>
                 <ScrollView
+                  ref={dayRef}
                   style={styles.wheelScrollView}
-                  contentContainerStyle={styles.wheelContent}
+                  contentContainerStyle={[
+                    styles.wheelContent,
+                    { paddingVertical: PADDING_VERTICAL },
+                  ]}
                   showsVerticalScrollIndicator={false}
                   snapToInterval={ITEM_HEIGHT}
                   decelerationRate="fast"
+                  onMomentumScrollEnd={onDayScrollEnd}
                 >
-                  {days.map(day => (
+                  {days.map((day, index) => (
                     <TouchableOpacity
                       key={day}
-                      style={[styles.wheelItem, selectedDay === day && styles.wheelItemSelected]}
-                      onPress={() => setSelectedDay(day)}
+                      style={styles.wheelItem}
+                      onPress={() => handleDayPress(day, index)}
                     >
                       <Text
                         style={[
                           styles.wheelItemText,
-                          selectedDay === day && styles.wheelItemTextSelected,
+                          day === selectedDay && styles.wheelItemTextSelected,
                         ]}
                       >
                         {String(day).padStart(2, '0')}
@@ -372,16 +352,15 @@ export default function DateTimePickerComponent({
                 </ScrollView>
               </View>
             </View>
-            <View style={styles.wheelIndicator} />
           </View>
         </View>
       </Modal>
     );
   };
 
-  // 시간 휠 피커 컴포넌트
+  /** 시간 휠 */
   const TimeWheelPicker = ({ visible, onClose, value, onChange, title }) => {
-    const get12HourFormat = hour24 => {
+    const get12HourFormat = (hour24) => {
       if (hour24 === 0) return { hour12: 12, isPM: false };
       if (hour24 < 12) return { hour12: hour24, isPM: false };
       if (hour24 === 12) return { hour12: 12, isPM: true };
@@ -396,21 +375,27 @@ export default function DateTimePickerComponent({
     const hours12 = Array.from({ length: 12 }, (_, i) => i + 1);
     const amPmOptions = ['AM', 'PM'];
 
+    const amPmRef = useRef(null);
+    const hourRef = useRef(null);
+
+    // 모달 열릴 때 스크롤 위치 맞추기
     useEffect(() => {
-      if (visible && value) {
-        const time12 = get12HourFormat(value.getHours());
-        setSelectedHour12(time12.hour12);
-        setSelectedAmPm(time12.isPM ? 'PM' : 'AM');
+      if (!visible) return;
+      const amPmIndex = amPmOptions.indexOf(selectedAmPm);
+      const hourIndex = hours12.indexOf(selectedHour12);
+
+      if (amPmRef.current && amPmIndex >= 0) {
+        amPmRef.current.scrollTo({ y: amPmIndex * ITEM_HEIGHT, animated: false });
       }
-    }, [visible, value]);
+      if (hourRef.current && hourIndex >= 0) {
+        hourRef.current.scrollTo({ y: hourIndex * ITEM_HEIGHT, animated: false });
+      }
+    }, [visible, selectedAmPm, selectedHour12]);
 
     const handleConfirm = () => {
       let hour24 = selectedHour12;
-      if (selectedAmPm === 'PM' && selectedHour12 !== 12) {
-        hour24 = selectedHour12 + 12;
-      } else if (selectedAmPm === 'AM' && selectedHour12 === 12) {
-        hour24 = 0;
-      }
+      if (selectedAmPm === 'PM' && selectedHour12 !== 12) hour24 = selectedHour12 + 12;
+      else if (selectedAmPm === 'AM' && selectedHour12 === 12) hour24 = 0;
 
       const date = new Date();
       date.setHours(hour24);
@@ -421,7 +406,33 @@ export default function DateTimePickerComponent({
       onClose();
     };
 
-    const ITEM_HEIGHT = 50;
+    const onAmPmScrollEnd = (e) => {
+      const offsetY = e.nativeEvent.contentOffset.y;
+      const index = Math.round(offsetY / ITEM_HEIGHT);
+      const val = amPmOptions[index];
+      if (val && val !== selectedAmPm) setSelectedAmPm(val);
+    };
+
+    const onHourScrollEnd = (e) => {
+      const offsetY = e.nativeEvent.contentOffset.y;
+      const index = Math.round(offsetY / ITEM_HEIGHT);
+      const val = hours12[index];
+      if (val && val !== selectedHour12) setSelectedHour12(val);
+    };
+
+    const handleAmPmPress = (val, index) => {
+      setSelectedAmPm(val);
+      if (amPmRef.current) {
+        amPmRef.current.scrollTo({ y: index * ITEM_HEIGHT, animated: true });
+      }
+    };
+
+    const handleHourPress = (val, index) => {
+      setSelectedHour12(val);
+      if (hourRef.current) {
+        hourRef.current.scrollTo({ y: index * ITEM_HEIGHT, animated: true });
+      }
+    };
 
     return (
       <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -438,30 +449,39 @@ export default function DateTimePickerComponent({
                 </Button>
               </View>
             </View>
+
             <View style={styles.wheelContainer}>
-              {/* 오전/오후 */}
+              {/* 가운데 선택 라인 */}
+              <View style={styles.wheelIndicator} />
+
+              {/* AM / PM */}
               <View style={styles.wheelColumn}>
                 <Text style={styles.wheelLabel}>오전/오후</Text>
                 <ScrollView
+                  ref={amPmRef}
                   style={styles.wheelScrollView}
-                  contentContainerStyle={styles.wheelContent}
+                  contentContainerStyle={[
+                    styles.wheelContent,
+                    { paddingVertical: PADDING_VERTICAL },
+                  ]}
                   showsVerticalScrollIndicator={false}
                   snapToInterval={ITEM_HEIGHT}
                   decelerationRate="fast"
+                  onMomentumScrollEnd={onAmPmScrollEnd}
                 >
-                  {amPmOptions.map(amPm => (
+                  {amPmOptions.map((val, index) => (
                     <TouchableOpacity
-                      key={amPm}
-                      style={[styles.wheelItem, selectedAmPm === amPm && styles.wheelItemSelected]}
-                      onPress={() => setSelectedAmPm(amPm)}
+                      key={val}
+                      style={styles.wheelItem}
+                      onPress={() => handleAmPmPress(val, index)}
                     >
                       <Text
                         style={[
                           styles.wheelItemText,
-                          selectedAmPm === amPm && styles.wheelItemTextSelected,
+                          val === selectedAmPm && styles.wheelItemTextSelected,
                         ]}
                       >
-                        {amPm}
+                        {val}
                       </Text>
                     </TouchableOpacity>
                   ))}
@@ -472,25 +492,27 @@ export default function DateTimePickerComponent({
               <View style={styles.wheelColumn}>
                 <Text style={styles.wheelLabel}>시간</Text>
                 <ScrollView
+                  ref={hourRef}
                   style={styles.wheelScrollView}
-                  contentContainerStyle={styles.wheelContent}
+                  contentContainerStyle={[
+                    styles.wheelContent,
+                    { paddingVertical: PADDING_VERTICAL },
+                  ]}
                   showsVerticalScrollIndicator={false}
                   snapToInterval={ITEM_HEIGHT}
                   decelerationRate="fast"
+                  onMomentumScrollEnd={onHourScrollEnd}
                 >
-                  {hours12.map(hour => (
+                  {hours12.map((hour, index) => (
                     <TouchableOpacity
                       key={hour}
-                      style={[
-                        styles.wheelItem,
-                        selectedHour12 === hour && styles.wheelItemSelected,
-                      ]}
-                      onPress={() => setSelectedHour12(hour)}
+                      style={styles.wheelItem}
+                      onPress={() => handleHourPress(hour, index)}
                     >
                       <Text
                         style={[
                           styles.wheelItemText,
-                          selectedHour12 === hour && styles.wheelItemTextSelected,
+                          hour === selectedHour12 && styles.wheelItemTextSelected,
                         ]}
                       >
                         {String(hour).padStart(2, '0')}
@@ -500,7 +522,6 @@ export default function DateTimePickerComponent({
                 </ScrollView>
               </View>
             </View>
-            <View style={styles.wheelIndicator} />
           </View>
         </View>
       </Modal>
@@ -560,81 +581,94 @@ export default function DateTimePickerComponent({
       {/* 시작 날짜 */}
       <View style={styles.fieldContainer}>
         <Text style={styles.fieldLabel}>시작 날짜</Text>
-        {Platform.OS === 'web' ? (
-          renderWebInput('startDate', '시작 날짜', startDate, onStartDateChange)
-        ) : (
-          <>
-            {renderDatePickerButton(startDate, () => setShowStartDateModal(true), 'YYYY-MM-DD')}
-            <DateWheelPicker
-              visible={showStartDateModal}
-              onClose={() => setShowStartDateModal(false)}
-              value={startDate || new Date()}
-              onChange={onStartDateChange}
-              title="시작 날짜 선택"
-            />
-          </>
-        )}
+        {Platform.OS === 'web'
+          ? renderWebInput('startDate', '시작 날짜', startDate, onStartDateChange)
+          : (
+            <>
+              {renderDatePickerButton(startDate, () => setShowStartDateModal(true), 'YYYY-MM-DD')}
+              <DateWheelPicker
+                visible={showStartDateModal}
+                onClose={() => setShowStartDateModal(false)}
+                value={startDate || new Date()}
+                onChange={onStartDateChange}
+                title="시작 날짜 선택"
+              />
+            </>
+          )}
       </View>
 
       {/* 종료 날짜 */}
       <View style={styles.fieldContainer}>
         <Text style={styles.fieldLabel}>종료 날짜</Text>
-        {Platform.OS === 'web' ? (
-          renderWebInput('endDate', '종료 날짜', endDate, onEndDateChange)
-        ) : (
-          <>
-            {renderDatePickerButton(endDate, () => setShowEndDateModal(true), 'YYYY-MM-DD')}
-            <DateWheelPicker
-              visible={showEndDateModal}
-              onClose={() => setShowEndDateModal(false)}
-              value={endDate || new Date()}
-              onChange={onEndDateChange}
-              title="종료 날짜 선택"
-            />
-          </>
-        )}
+        {Platform.OS === 'web'
+          ? renderWebInput('endDate', '종료 날짜', endDate, onEndDateChange)
+          : (
+            <>
+              {renderDatePickerButton(endDate, () => setShowEndDateModal(true), 'YYYY-MM-DD')}
+              <DateWheelPicker
+                visible={showEndDateModal}
+                onClose={() => setShowEndDateModal(false)}
+                value={endDate || new Date()}
+                onChange={onEndDateChange}
+                title="종료 날짜 선택"
+              />
+            </>
+          )}
       </View>
 
       {/* 시작 시간 */}
       <View style={styles.fieldContainer}>
         <Text style={styles.fieldLabel}>시작 시간</Text>
-        {Platform.OS === 'web' ? (
-          renderWebInput('startTime', '시작 시간', startTime, onStartTimeChange)
-        ) : (
-          <>
-            {renderTimePickerButton(startTime, () => setShowStartTimeModal(true), 'HH:MM')}
-            <TimeWheelPicker
-              visible={showStartTimeModal}
-              onClose={() => setShowStartTimeModal(false)}
-              value={startTime || new Date()}
-              onChange={onStartTimeChange}
-              title="시작 시간 선택"
-            />
-          </>
-        )}
+        {Platform.OS === 'web'
+          ? renderWebInput('startTime', '시작 시간', startTime, onStartTimeChange)
+          : (
+            <>
+              {renderTimePickerButton(startTime, () => setShowStartTimeModal(true), 'HH:MM')}
+              <TimeWheelPicker
+                visible={showStartTimeModal}
+                onClose={() => setShowStartTimeModal(false)}
+                value={startTime || new Date()}
+                onChange={onStartTimeChange}
+                title="시작 시간 선택"
+              />
+            </>
+          )}
       </View>
 
       {/* 종료 시간 */}
       <View style={styles.fieldContainer}>
         <Text style={styles.fieldLabel}>종료 시간</Text>
-        {Platform.OS === 'web' ? (
-          renderWebInput('endTime', '종료 시간', endTime, onEndTimeChange)
-        ) : (
-          <>
-            {renderTimePickerButton(endTime, () => setShowEndTimeModal(true), 'HH:MM')}
-            <TimeWheelPicker
-              visible={showEndTimeModal}
-              onClose={() => setShowEndTimeModal(false)}
-              value={endTime || new Date()}
-              onChange={onEndTimeChange}
-              title="종료 시간 선택"
-            />
-          </>
-        )}
+        {Platform.OS === 'web'
+          ? renderWebInput('endTime', '종료 시간', endTime, onEndTimeChange)
+          : (
+            <>
+              {renderTimePickerButton(endTime, () => setShowEndTimeModal(true), 'HH:MM')}
+              <TimeWheelPicker
+                visible={showEndTimeModal}
+                onClose={() => setShowEndTimeModal(false)}
+                value={endTime || new Date()}
+                onChange={onEndTimeChange}
+                title="종료 시간 선택"
+              />
+            </>
+          )}
       </View>
     </View>
   );
 }
+
+const webInputStyle = {
+  padding: '10px 12px',
+  border: '1px solid #FFD6C4',
+  borderRadius: '8px',
+  fontSize: '14px',
+  fontFamily: 'inherit',
+  backgroundColor: '#FFFFFF',
+  color: '#333',
+  cursor: 'pointer',
+  width: '100%',
+  boxSizing: 'border-box',
+};
 
 const styles = StyleSheet.create({
   container: {
@@ -700,14 +734,13 @@ const styles = StyleSheet.create({
   wheelContainer: {
     flexDirection: 'row',
     justifyContent: 'center',
-    paddingVertical: 20,
-    height: 250,
+    height: LABEL_HEIGHT + WHEEL_CONTAINER_HEIGHT,
     position: 'relative',
+    paddingHorizontal: 8,
   },
   wheelColumn: {
     flex: 1,
     alignItems: 'center',
-    position: 'relative',
   },
   wheelLabel: {
     fontSize: 14,
@@ -718,19 +751,16 @@ const styles = StyleSheet.create({
   wheelScrollView: {
     flex: 1,
     width: '100%',
+    height: WHEEL_CONTAINER_HEIGHT,
   },
   wheelContent: {
-    paddingVertical: 100,
     alignItems: 'center',
   },
   wheelItem: {
-    height: 50,
+    height: ITEM_HEIGHT,
     justifyContent: 'center',
     alignItems: 'center',
     width: '100%',
-  },
-  wheelItemSelected: {
-    backgroundColor: '#F5F5F5',
   },
   wheelItemText: {
     fontSize: 18,
@@ -741,16 +771,17 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     fontSize: 20,
   },
+  // 가운데 선택 영역 (고정)
   wheelIndicator: {
     position: 'absolute',
-    top: 100,
     left: 0,
     right: 0,
-    height: 50,
+    top: LABEL_HEIGHT + (WHEEL_CONTAINER_HEIGHT - ITEM_HEIGHT) / 2,
+    height: ITEM_HEIGHT,
     borderTopWidth: 1,
     borderBottomWidth: 1,
     borderColor: '#FFD6C4',
-    backgroundColor: 'rgba(255, 102, 0, 0.05)',
+    backgroundColor: 'rgba(255, 102, 0, 0.04)',
     pointerEvents: 'none',
   },
 });

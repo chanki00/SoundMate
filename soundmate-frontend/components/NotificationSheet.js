@@ -1,5 +1,5 @@
 // components/NotificationSheet.js
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Dimensions,
   FlatList,
@@ -22,13 +22,6 @@ const COLORS = {
   unreadDot: '#F77735',
 };
 
-const TAB_KEY_MAP = {
-  '전체': 'ALL',
-  '찌르기 알림': 'WARNING',
-  '내 찌르기': 'MYSTING',
-  '내 소리': 'MYNOISE',
-};
-
 const { width: SCREEN_W } = Dimensions.get('window');
 
 export default function NotificationSheet({
@@ -46,71 +39,113 @@ export default function NotificationSheet({
   const [isFlushing, setIsFlushing] = useState(false);
   const [activeTab, setActiveTab] = useState(initialTab);
   const [items, setItems] = useState([]);
-  const [pageInfo, setPageInfo] = useState({ page: 0, size: 20, lastId: null, hasNext: false });
+
+  // 페이지네이션: page + size + hasNext
+  const [pageInfo, setPageInfo] = useState({
+    page: 0,
+    size: 20,
+    hasNext: true,
+  });
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
   const sheetWidth = Math.min(Math.max(Math.round(SCREEN_W * widthRatio), minWidth), maxWidth);
   const unreadCount = useMemo(() => items.filter(i => i.unread).length, [items]);
 
-  const load = useCallback(
-    async ({ reset } = { reset: false }) => {
-      if (!myRoomId) return;
-      setLoading(true);
-      setError(null);
-      const apiTab = TAB_KEY_MAP[activeTab] ?? 'ALL';
+  /**
+   * 알림 리스트 조회
+   * - activeTab 그대로 API로 넘김 (카테고리 분류는 alarm.js 내부에서 처리)
+   * - reset: true → page 0부터 다시
+   * - reset: false → 다음 페이지
+   */
+  const load = async ({ reset } = { reset: false }) => {
+    if (!myRoomId) return;
+    if (loading) return;
 
-      try {
-        const { items: newItems, page, size, hasNext, lastId } = await getAlarmList(
-          apiTab,
-          myRoomId,
-          reset
-            ? { page: 0, size: 20 }
-            : { page: pageInfo.page, size: pageInfo.size, lastId: pageInfo.lastId }
-        );
+    setLoading(true);
+    setError(null);
 
-        if (reset) setItems(newItems);
-        else setItems(prev => [...prev, ...newItems]);
+    const nextPage = reset ? 0 : pageInfo.page + 1;
 
-        setPageInfo({ page, size, hasNext, lastId });
-      } catch (e) {
-        console.warn('[getAlarmList] error', e);
-        setError('알림을 불러오는 중 문제가 발생했어요.');
-      } finally {
-        setLoading(false);
+    try {
+      const res = await getAlarmList(activeTab, myRoomId, {
+        page: nextPage,
+        size: pageInfo.size,
+      });
+
+      const newItems = res.items || [];
+      const size = pageInfo.size;
+
+      if (reset) {
+        setItems(newItems);
+      } else {
+        // 더보기인데 실제 데이터가 없으면 그냥 종료
+        if (newItems.length === 0) {
+          setPageInfo(prev => ({ ...prev, hasNext: false, page: nextPage }));
+          return;
+        }
+        setItems(prev => [...prev, ...newItems]);
       }
-    },
-    [activeTab, myRoomId, pageInfo.page, pageInfo.size, pageInfo.lastId]
-  );
 
+      // 서버에서 hasNext 내려주면 우선 사용
+      let hasNext;
+      if (typeof res.hasNext === 'boolean') {
+        hasNext = res.hasNext;
+      } else {
+        // 아니면 "이번에 size만큼 꽉 채워서 왔는지"로 판별
+        hasNext = newItems.length === size;
+      }
+
+      setPageInfo({
+        page: nextPage,
+        size,
+        hasNext,
+      });
+    } catch (e) {
+      console.warn('[getAlarmList] error', e);
+      setError('알림을 불러오는 중 문제가 발생했어요.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // 열릴 때 + activeTab 변경 시마다 해당 탭 기준으로 새로 로딩
   useEffect(() => {
-    if (visible) load({ reset: true });
-  }, [visible, activeTab, load]);
+    if (visible) {
+      load({ reset: true });
+    }
+    // ❗ load는 의도적으로 deps에서 뺌 → pageInfo/loading 변경으로 무한루프 방지
+  }, [visible, activeTab]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const flushUnreadOnClose = useCallback(async () => {
+  /**
+   * 닫을 때 읽지 않은 알림 일괄 읽음 처리
+   */
+  const flushUnreadOnClose = async () => {
     if (isFlushing || myRoomId == null) return;
     setIsFlushing(true);
     try {
-      const { items: allItems } = await getAlarmList('ALL', myRoomId, { page: 0, size: 200 });
+      // 전체 기준으로 한 번만 크게 조회
+      const { items: allItems = [] } = await getAlarmList('전체', myRoomId, {
+        page: 0,
+        size: 200,
+      });
       const unreadIds = allItems.filter(it => it.unread).map(it => Number(it.id));
       if (unreadIds.length > 0) {
         await markAlarmsAsRead({ myRoomId, alarmIds: unreadIds });
       }
+      // 현재 리스트에도 반영
       setItems(prev => prev.map(it => (it.unread ? { ...it, unread: false, read: true } : it)));
     } catch (e) {
       console.warn('[flushUnreadOnClose] failed', e);
     } finally {
       setIsFlushing(false);
     }
-  }, [myRoomId, isFlushing]);
+  };
 
-  const handleClose = useCallback(async () => {
+  const handleClose = async () => {
     await flushUnreadOnClose();
     onClose?.();
-  }, [flushUnreadOnClose, onClose]);
-
-  const onEndReached = () => {
-    if (!loading && pageInfo.hasNext) load({ reset: false });
   };
 
   const EmptyState = () => (
@@ -124,22 +159,34 @@ export default function NotificationSheet({
   );
 
   const Footer = () => {
-    if (loading && items.length === 0) return null;
-    if (loading && items.length > 0)
+    if (items.length === 0) return <View style={{ height: 8 }} />;
+
+    if (loading)
       return (
         <View style={{ paddingVertical: 16 }}>
           <ActivityIndicator />
         </View>
       );
+
     if (pageInfo.hasNext)
       return (
         <View style={{ paddingVertical: 8 }}>
-          <Button mode="outlined" onPress={() => load({ reset: false })} style={styles.moreBtn} labelStyle={{ fontWeight: '600' }}>
+          <Button
+            mode="outlined"
+            onPress={() => load({ reset: false })}
+            style={styles.moreBtn}
+            labelStyle={{ fontWeight: '600' ,color: '#666',}}
+          >
             더 보기
           </Button>
         </View>
       );
-    return <View style={{ height: 8 }} />;
+
+    return (
+      <View style={{ paddingVertical: 8, alignItems: 'center' }}>
+        <PaperText style={{ fontSize: 11, color: '#9E9E9E' }}>마지막 알림입니다</PaperText>
+      </View>
+    );
   };
 
   return (
@@ -161,7 +208,13 @@ export default function NotificationSheet({
                 알림 ({unreadCount})
               </PaperText>
             </View>
-            <IconButton icon="close" size={20} onPress={handleClose} accessibilityLabel="알림 패널 닫기" style={styles.closeBtn} />
+            <IconButton
+              icon="close"
+              size={20}
+              onPress={handleClose}
+              accessibilityLabel="알림 패널 닫기"
+              style={styles.closeBtn}
+            />
           </View>
 
           {/* 탭 */}
@@ -173,12 +226,16 @@ export default function NotificationSheet({
                   <Pressable
                     key={tab}
                     onPress={() => {
-                      setActiveTab(tab);
-                      setItems([]);
-                      setPageInfo({ page: 0, size: 20, lastId: null, hasNext: false });
+                      setActiveTab(tab); // 탭 라벨 그대로 상태 저장
+                      setItems([]); // 리스트 비우고
+                      setPageInfo({ page: 0, size: 20, hasNext: true }); // 페이지 정보 리셋
                       setError(null);
                     }}
-                    style={({ pressed }) => [styles.tabChip, active && styles.tabChipActive, pressed && styles.tabChipPressed]}
+                    style={({ pressed }) => [
+                      styles.tabChip,
+                      active ? styles.tabChipActive : styles.tabChipInactive,
+                      pressed && styles.tabChipPressed,
+                    ]}
                     android_ripple={{ color: '#EDEDED', borderless: false }}
                   >
                     <RNText
@@ -191,9 +248,13 @@ export default function NotificationSheet({
                     </RNText>
 
                     {tab === '전체' && unreadCount > 0 && (
-                      <View style={active ? styles.tabUnreadBadgeOnActive : styles.tabUnreadBadge}>
+                      <View
+                        style={active ? styles.tabUnreadBadgeOnActive : styles.tabUnreadBadge}
+                      >
                         <RNText
-                          style={active ? styles.tabUnreadTextOnActive : styles.tabUnreadText}
+                          style={
+                            active ? styles.tabUnreadTextOnActive : styles.tabUnreadText
+                          }
                           includeFontPadding={false}
                         >
                           {unreadCount}
@@ -223,11 +284,20 @@ export default function NotificationSheet({
               const unread = !!item.unread;
               return (
                 <Pressable
-                  style={({ pressed }) => [styles.itemRow, unread && styles.itemRowUnread, pressed && styles.itemRowPressed]}
+                  style={({ pressed }) => [
+                    styles.itemRow,
+                    unread && styles.itemRowUnread,
+                    pressed && styles.itemRowPressed,
+                  ]}
                   android_ripple={{ color: '#EFEFEF' }}
                 >
                   <View style={styles.itemLeft}>
-                    <View style={[styles.indicator, unread ? styles.indicatorActive : styles.indicatorDim]} />
+                    <View
+                      style={[
+                        styles.indicator,
+                        unread ? styles.indicatorActive : styles.indicatorDim,
+                      ]}
+                    />
                   </View>
 
                   <View style={{ flex: 1 }}>
@@ -249,11 +319,8 @@ export default function NotificationSheet({
             style={{ flex: 1 }}
             ListEmptyComponent={!loading ? <EmptyState /> : null}
             ListFooterComponent={<Footer />}
-            onEndReachedThreshold={0.25}
-            onEndReached={onEndReached}
-            refreshing={loading}
-            onRefresh={() => load({ reset: true })}
-            extraData={activeTab}  // 탭 전환 강제 리렌더
+            // ❌ onEndReached 제거 → 스크롤만으로는 더 로딩 안 함
+            extraData={activeTab}
           />
         </View>
       </Modal>
@@ -325,6 +392,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   tabChipActive: { backgroundColor: COLORS.primary },
+  tabChipInactive: { backgroundColor: 'transparent' },
   tabChipPressed: { transform: [{ scale: 0.997 }] },
   tabChipLabel: {
     fontSize: 13,
@@ -378,15 +446,32 @@ const styles = StyleSheet.create({
   indicatorDim: { backgroundColor: '#D8D8D8' },
   itemText: { fontSize: 14.5, color: COLORS.text, marginBottom: 6, lineHeight: 20 },
   itemMeta: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  metaChip: { backgroundColor: '#F4F4F5', borderRadius: 8, height: 30, paddingHorizontal: 4, justifyContent: 'center', },
-  metaChipText: { fontSize: 10, lineHeight: 13, color: '#555', fontWeight: '700', marginHorizontal: 6 },
+  metaChip: {
+    backgroundColor: '#F4F4F5',
+    borderRadius: 8,
+    height: 30,
+    paddingHorizontal: 4,
+    justifyContent: 'center',
+  },
+  metaChipText: {
+    fontSize: 10,
+    lineHeight: 13,
+    color: '#555',
+    fontWeight: '700',
+    marginHorizontal: 6,
+  },
   itemSub: { fontSize: 12, lineHeight: 15, color: COLORS.sub },
 
   separator: { height: 1, backgroundColor: COLORS.divider },
 
   /** Empty */
   emptyWrap: { alignItems: 'center', justifyContent: 'center', paddingVertical: 36, gap: 8 },
-  emptyBadge: { backgroundColor: '#F3F3F5', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 },
+  emptyBadge: {
+    backgroundColor: '#F3F3F5',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
   emptyBadgeText: { fontSize: 12, color: '#6E6E73', fontWeight: '700' },
   emptyTitle: { fontSize: 16, fontWeight: '800', color: COLORS.text, marginTop: 2 },
   emptySub: { fontSize: 13, color: COLORS.sub },
