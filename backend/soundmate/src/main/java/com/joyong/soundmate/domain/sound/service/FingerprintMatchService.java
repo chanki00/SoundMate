@@ -23,7 +23,7 @@ public class FingerprintMatchService {
 
     private static final int MIN_MATCHED_HASHES = 10;
     private static final double MIN_PRECISION = 0.3;
-    private static final double MAX_OFFSET_STD = 0.15;
+    private static final double MAX_OFFSET_STD = 0.4;
     private static final double MIN_CONFIDENCE = 0.5;
     private static final double NOISE_THRESHOLD_DB = -40.0;
 
