@@ -134,7 +134,7 @@ export default function RootLayout() {
       if (upper === 'SELF_WARNING') {
         router.push('/(tabs)/sound');
       } else if (upper === 'STING') {
-        router.push('/(tabs)/notice');
+        router.push('/(tabs)/sound');
       }
     },
     [router],
