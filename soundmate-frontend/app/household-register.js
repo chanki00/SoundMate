@@ -259,7 +259,7 @@ export default function HouseholdRegisterScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
     >
-      <View style={styles.content}>
+      <View style={styles.containerInner}>
         {/* 이전 버튼 (step 2일 때만) */}
         {step === 2 && (
           <Pressable onPress={handleBack} style={styles.backLink}>
@@ -268,7 +268,8 @@ export default function HouseholdRegisterScreen() {
           </Pressable>
         )}
 
-        {/* 입력 영역 */}
+        <View style={styles.content}>
+          {/* 입력 영역 */}
         <View style={styles.inputContainer}>
           <Text style={styles.headerTitle}>세대 정보 등록</Text>
           {step === 1 ? (
@@ -311,8 +312,9 @@ export default function HouseholdRegisterScreen() {
         {/* 숫자 키패드 */}
         {showKeypad && (
           <View style={styles.keypadContainer}>
-            <View style={styles.keypad}>
-              {NUMBERS.slice(0, 5).map(num => (
+            {/* 1, 2, 3 */}
+            <View style={styles.keypadRow}>
+              {NUMBERS.slice(0, 3).map(num => (
                 <Pressable
                   key={num}
                   style={styles.keypadButton}
@@ -322,21 +324,41 @@ export default function HouseholdRegisterScreen() {
                 </Pressable>
               ))}
             </View>
+            {/* 4, 5, 6 */}
+            <View style={styles.keypadRow}>
+              {NUMBERS.slice(3, 6).map(num => (
+                <Pressable
+                  key={num}
+                  style={styles.keypadButton}
+                  onPress={() => handleNumberPress(num)}
+                >
+                  <Text style={styles.keypadButtonText}>{num}</Text>
+                </Pressable>
+              ))}
+            </View>
+            {/* 7, 8, 9 */}
+            <View style={styles.keypadRow}>
+              {NUMBERS.slice(6, 9).map(num => (
+                <Pressable
+                  key={num}
+                  style={styles.keypadButton}
+                  onPress={() => handleNumberPress(num)}
+                >
+                  <Text style={styles.keypadButtonText}>{num}</Text>
+                </Pressable>
+              ))}
+            </View>
+            {/* 0, delete */}
             <View style={styles.keypadRow}>
               <View style={styles.keypadSpacer} />
-              <View style={styles.keypadNumbers}>
-                {NUMBERS.slice(5).map(num => (
-                  <Pressable
-                    key={num}
-                    style={styles.keypadButton}
-                    onPress={() => handleNumberPress(num)}
-                  >
-                    <Text style={styles.keypadButtonText}>{num}</Text>
-                  </Pressable>
-                ))}
-              </View>
+              <Pressable
+                style={styles.keypadButton}
+                onPress={() => handleNumberPress('0')}
+              >
+                <Text style={styles.keypadButtonText}>0</Text>
+              </Pressable>
               <Pressable style={styles.deleteButton} onPress={handleDelete}>
-                <MaterialCommunityIcons name="backspace-outline" size={24} color="#F77735" />
+                <MaterialCommunityIcons name="backspace-outline" size={20} color="#F77735" />
               </Pressable>
             </View>
           </View>
@@ -376,6 +398,7 @@ export default function HouseholdRegisterScreen() {
             </BaseButton>
           )}
         </View>
+        </View>
       </View>
     </KeyboardAvoidingView>
   );
@@ -385,6 +408,11 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#F5F5F5',
+  },
+  containerInner: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    paddingTop: 32,
   },
   content: {
     flex: 1,
@@ -405,6 +433,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
     marginBottom: 16,
+    paddingLeft: 20,
   },
   backLinkText: {
     fontSize: 14,
@@ -490,12 +519,12 @@ const styles = StyleSheet.create({
   keypadContainer: {
     marginTop: 32,
     marginBottom: 24,
-    gap: 12,
+    gap: 8,
   },
   keypad: {
     flexDirection: 'row',
     justifyContent: 'center',
-    gap: 12,
+    gap: 8,
   },
   keypadRow: {
     flexDirection: 'row',
@@ -503,20 +532,20 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     width: '100%',
     position: 'relative',
-    gap: 12,
+    gap: 8,
   },
   keypadSpacer: {
-    width: 64,
-    height: 64,
+    width: 52,
+    height: 52,
   },
   keypadNumbers: {
     flexDirection: 'row',
     justifyContent: 'center',
-    gap: 12,
+    gap: 8,
   },
   keypadButton: {
-    width: 64,
-    height: 64,
+    width: 52,
+    height: 52,
     borderRadius: 8,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
@@ -525,13 +554,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   keypadButtonText: {
-    fontSize: 24,
+    fontSize: 20,
     fontWeight: '600',
     color: '#242424',
   },
   deleteButton: {
-    width: 64,
-    height: 64,
+    width: 52,
+    height: 52,
     borderRadius: 8,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
@@ -542,7 +571,7 @@ const styles = StyleSheet.create({
   buttonContainer: {
     marginTop: 'auto',
     paddingTop: 24,
-    paddingBottom: 56,
+    paddingBottom: 100,
   },
   button: {
     width: '100%',

@@ -1,16 +1,9 @@
 // components/NotificationSheet.js
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  Dimensions,
-  FlatList,
-  Pressable,
-  StyleSheet,
-  View,
-  ActivityIndicator,
-  Text as RNText,
-} from 'react-native';
-import { Button, IconButton, Modal, Text as PaperText, Portal, Chip } from 'react-native-paper';
+import { ActivityIndicator, Dimensions, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { Button, Chip, IconButton, Modal, Text as PaperText, Portal } from 'react-native-paper';
 import { getAlarmList, markAlarmsAsRead } from '../src/api/alarm';
+import TogglePillGroup from './ToggleButton';
 
 const COLORS = {
   primary: '#F77735',
@@ -150,11 +143,10 @@ export default function NotificationSheet({
 
   const EmptyState = () => (
     <View style={styles.emptyWrap}>
-      <View style={styles.emptyBadge}>
-        <PaperText style={styles.emptyBadgeText}>알림 비움</PaperText>
-      </View>
       <PaperText style={styles.emptyTitle}>새 알림이 없어요</PaperText>
-      <PaperText style={styles.emptySub}>소음이 감지되거나 ‘찌르기’가 오면 여기에 모여요.</PaperText>
+      <PaperText style={styles.emptySub}>
+        소음이 감지되거나 ‘찌르기’가 오면 여기에 모여요.
+      </PaperText>
     </View>
   );
 
@@ -175,7 +167,7 @@ export default function NotificationSheet({
             mode="outlined"
             onPress={() => load({ reset: false })}
             style={styles.moreBtn}
-            labelStyle={{ fontWeight: '600' ,color: '#666',}}
+            labelStyle={{ fontWeight: '600', color: '#666' }}
           >
             더 보기
           </Button>
@@ -219,52 +211,27 @@ export default function NotificationSheet({
 
           {/* 탭 */}
           <View style={styles.tabsWrap}>
-            <View style={styles.tabsPill}>
-              {tabs.map(tab => {
-                const active = activeTab === tab;
-                return (
-                  <Pressable
-                    key={tab}
-                    onPress={() => {
-                      setActiveTab(tab); // 탭 라벨 그대로 상태 저장
-                      setItems([]); // 리스트 비우고
-                      setPageInfo({ page: 0, size: 20, hasNext: true }); // 페이지 정보 리셋
-                      setError(null);
-                    }}
-                    style={({ pressed }) => [
-                      styles.tabChip,
-                      active ? styles.tabChipActive : styles.tabChipInactive,
-                      pressed && styles.tabChipPressed,
-                    ]}
-                    android_ripple={{ color: '#EDEDED', borderless: false }}
-                  >
-                    <RNText
-                      style={active ? styles.tabChipLabelActive : styles.tabChipLabel}
-                      numberOfLines={1}
-                      allowFontScaling
-                      includeFontPadding={false}
-                    >
-                      {tab}
-                    </RNText>
-
-                    {tab === '전체' && unreadCount > 0 && (
-                      <View
-                        style={active ? styles.tabUnreadBadgeOnActive : styles.tabUnreadBadge}
-                      >
-                        <RNText
-                          style={
-                            active ? styles.tabUnreadTextOnActive : styles.tabUnreadText
-                          }
-                          includeFontPadding={false}
-                        >
-                          {unreadCount}
-                        </RNText>
-                      </View>
-                    )}
-                  </Pressable>
-                );
-              })}
-            </View>
+            <TogglePillGroup
+              options={tabs.map(tab => ({
+                label: tab === '전체' && unreadCount > 0 ? `${tab} (${unreadCount})` : tab,
+                value: tab,
+              }))}
+              value={activeTab}
+              onValueChange={tab => {
+                setActiveTab(tab); // 탭 라벨 그대로 상태 저장
+                setItems([]); // 리스트 비우고
+                setPageInfo({ page: 0, size: 20, hasNext: true }); // 페이지 정보 리셋
+                setError(null);
+              }}
+              size="sm"
+              fullWidth={true}
+              customPaddingVertical={6}
+              activeColor={COLORS.primary}
+              activeTextColor="#FFFFFF"
+              inactiveColor="#666"
+              inactiveBackgroundColor="transparent"
+              containerColor="#F7F7F7"
+            />
           </View>
 
           {/* 에러 배너 */}

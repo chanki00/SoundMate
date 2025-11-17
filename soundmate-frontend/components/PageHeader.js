@@ -138,12 +138,12 @@ const styles = StyleSheet.create({
   },
   headerContainerCompact: {
     paddingHorizontal: 20,
-    paddingTop: 14,
+    paddingTop: 20,
     paddingBottom: 10,
   },
   headerContainerExtraCompact: {
     paddingHorizontal: 16,
-    paddingTop: 12,
+    paddingTop: 18,
     paddingBottom: 8,
   },
   titleCompact: {

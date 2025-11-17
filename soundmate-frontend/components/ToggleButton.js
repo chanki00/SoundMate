@@ -22,9 +22,12 @@ export default function TogglePillGroup({
   disabled = false,
   style,
   activeColor = '#FFFFFF',
+  activeTextColor = '#F77735',
   inactiveColor = '#FFFFFF',
+  inactiveBackgroundColor = 'transparent',
   containerColor = '#EBEAE9',
   elevationWhenActive = 1, // 선택시 살짝 높이감
+  customPaddingVertical, // 커스텀 세로 패딩 (선택사항)
 }) {
   const theme = useTheme();
 
@@ -38,9 +41,12 @@ export default function TogglePillGroup({
         return { padV: 10, padH: 16, font: 14, gap: 8, radius: 999 };
     }
   }, [size]);
+  
+  const finalPadV = customPaddingVertical !== undefined ? customPaddingVertical : tokens.padV;
 
   const ACTIVE_BG = activeColor ?? theme.colors.primary;
-  const ACTIVE_FG = '#F77735';
+  const ACTIVE_FG = activeTextColor;
+  const INACTIVE_BG = inactiveBackgroundColor;
   const INACTIVE_FG = inactiveColor ?? theme.colors.onSurfaceVariant;
   const CONTAINER_BG = containerColor ?? withAlpha(theme.colors.surfaceVariant, 0.35);
 
@@ -61,13 +67,13 @@ export default function TogglePillGroup({
             disabled={disabled}
             onPress={() => onValueChange(opt.value)}
             rippleColor="rgba(0,0,0,0.08)"
-            style={[
+              style={[
               styles.button,
               {
                 borderRadius: tokens.radius,
-                backgroundColor: isActive ? ACTIVE_BG : 'transparent',
+                backgroundColor: isActive ? ACTIVE_BG : INACTIVE_BG,
                 flex: fullWidth ? 1 : undefined,
-                paddingVertical: tokens.padV,
+                paddingVertical: finalPadV,
                 paddingHorizontal: tokens.padH,
                 elevation: isActive ? elevationWhenActive : 0,
               },
