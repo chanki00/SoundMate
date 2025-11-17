@@ -32,7 +32,20 @@
       "output": "static",
       "favicon": "./assets/images/favicon.png"
     },
-    "plugins": ["expo-build-properties", "expo-router", "expo-font", "expo-notifications"],
+    "plugins": [
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "useAndroidX": true
+          }
+        }
+      ],
+      "@react-native-firebase/app",
+      "expo-router",
+      "expo-font",
+      "expo-notifications"
+    ],
     "experiments": {
       "typedRoutes": true
     },
