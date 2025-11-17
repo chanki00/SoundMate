@@ -12,8 +12,22 @@ import axiosInstance from './axiosInstance';
  * @returns {Promise} 응답 데이터
  */
 export const getRequest = async (url, config) => {
-  const response = await axiosInstance.get(url, config);
-  return response.data;
+  try {
+    const response = await axiosInstance.get(url, config);
+    return response.data;
+  } catch (error) {
+    const status = error?.response?.status;
+    console.warn('API Error:', {
+      baseURL: axiosInstance.defaults.baseURL,
+      url,
+      fullURL: `${axiosInstance.defaults.baseURL || ''}${url}`,
+      method: 'get',
+      status,
+      data: error?.response?.data,
+    });
+    // 여기서는 Alert 같은 UI는 띄우지 않고, 상위에서 처리하도록 그대로 throw
+    throw error;
+  }
 };
 
 /**
@@ -62,4 +76,3 @@ export const deleteRequest = async (url, config) => {
   const response = await axiosInstance.delete(url, config);
   return response.data;
 };
-

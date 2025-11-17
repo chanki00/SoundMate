@@ -1,5 +1,5 @@
 // components/NotificationSheet.js
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Dimensions,
   FlatList,
@@ -59,72 +59,69 @@ export default function NotificationSheet({
    * - reset: true → page 0부터 다시
    * - reset: false → 다음 페이지
    */
-  const load = useCallback(
-    async ({ reset } = { reset: false }) => {
-      if (!myRoomId) return;
-      if (loading) return;
+  const load = async ({ reset } = { reset: false }) => {
+    if (!myRoomId) return;
+    if (loading) return;
 
-      setLoading(true);
-      setError(null);
+    setLoading(true);
+    setError(null);
 
-      const nextPage = reset ? 0 : pageInfo.page + 1;
+    const nextPage = reset ? 0 : pageInfo.page + 1;
 
-      try {
-        // 🚨 여기서 tab은 '전체', '찌르기 알림' 같은 라벨 그대로 넘김
-        const res = await getAlarmList(activeTab, myRoomId, {
-          page: nextPage,
-          size: pageInfo.size,
-        });
+    try {
+      const res = await getAlarmList(activeTab, myRoomId, {
+        page: nextPage,
+        size: pageInfo.size,
+      });
 
-        const newItems = res.items || [];
-        const size = pageInfo.size;
+      const newItems = res.items || [];
+      const size = pageInfo.size;
 
-        if (reset) {
-          setItems(newItems);
-        } else {
-          // 더보기인데 실제 데이터가 없으면 그냥 종료
-          if (newItems.length === 0) {
-            setPageInfo(prev => ({ ...prev, hasNext: false }));
-            return;
-          }
-          setItems(prev => [...prev, ...newItems]);
+      if (reset) {
+        setItems(newItems);
+      } else {
+        // 더보기인데 실제 데이터가 없으면 그냥 종료
+        if (newItems.length === 0) {
+          setPageInfo(prev => ({ ...prev, hasNext: false, page: nextPage }));
+          return;
         }
-
-        // 서버에서 hasNext 내려주면 우선 사용
-        let hasNext;
-        if (typeof res.hasNext === 'boolean') {
-          hasNext = res.hasNext;
-        } else {
-          // 아니면 "이번에 size만큼 꽉 채워서 왔는지"로 판별
-          hasNext = newItems.length === size;
-        }
-
-        setPageInfo({
-          page: nextPage,
-          size,
-          hasNext,
-        });
-      } catch (e) {
-        console.warn('[getAlarmList] error', e);
-        setError('알림을 불러오는 중 문제가 발생했어요.');
-      } finally {
-        setLoading(false);
+        setItems(prev => [...prev, ...newItems]);
       }
-    },
-    [activeTab, myRoomId, pageInfo.page, pageInfo.size, loading]
-  );
+
+      // 서버에서 hasNext 내려주면 우선 사용
+      let hasNext;
+      if (typeof res.hasNext === 'boolean') {
+        hasNext = res.hasNext;
+      } else {
+        // 아니면 "이번에 size만큼 꽉 채워서 왔는지"로 판별
+        hasNext = newItems.length === size;
+      }
+
+      setPageInfo({
+        page: nextPage,
+        size,
+        hasNext,
+      });
+    } catch (e) {
+      console.warn('[getAlarmList] error', e);
+      setError('알림을 불러오는 중 문제가 발생했어요.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   // 열릴 때 + activeTab 변경 시마다 해당 탭 기준으로 새로 로딩
   useEffect(() => {
     if (visible) {
       load({ reset: true });
     }
-  }, [visible, activeTab, load]);
+    // ❗ load는 의도적으로 deps에서 뺌 → pageInfo/loading 변경으로 무한루프 방지
+  }, [visible, activeTab]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /**
    * 닫을 때 읽지 않은 알림 일괄 읽음 처리
    */
-  const flushUnreadOnClose = useCallback(async () => {
+  const flushUnreadOnClose = async () => {
     if (isFlushing || myRoomId == null) return;
     setIsFlushing(true);
     try {
@@ -144,12 +141,12 @@ export default function NotificationSheet({
     } finally {
       setIsFlushing(false);
     }
-  }, [myRoomId, isFlushing]);
+  };
 
-  const handleClose = useCallback(async () => {
+  const handleClose = async () => {
     await flushUnreadOnClose();
     onClose?.();
-  }, [flushUnreadOnClose, onClose]);
+  };
 
   const EmptyState = () => (
     <View style={styles.emptyWrap}>
@@ -178,7 +175,7 @@ export default function NotificationSheet({
             mode="outlined"
             onPress={() => load({ reset: false })}
             style={styles.moreBtn}
-            labelStyle={{ fontWeight: '600' }}
+            labelStyle={{ fontWeight: '600' ,color: '#666',}}
           >
             더 보기
           </Button>
