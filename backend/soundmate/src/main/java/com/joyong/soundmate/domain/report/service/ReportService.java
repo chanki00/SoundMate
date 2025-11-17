@@ -122,34 +122,64 @@ public class ReportService {
         String mainNoise = (noiseType != null && noiseType.getTop3() != null && !noiseType.getTop3().isEmpty())
                 ? noiseType.getTop3().get(0).getLabel()
                 : null;
+        SoundLabel mainNoiseLabel = null;
+        String mainNoiseTimeDescription = null;
+        if (mainNoise != null && !mainNoise.isBlank()) {
+            try {
+                mainNoiseLabel = SoundLabel.fromValue(mainNoise);
+            } catch (IllegalArgumentException ignored) {
+                mainNoiseLabel = null;
+            }
+            if (mainNoiseLabel != null) {
+                Map<String,Object> peakHour = projection.weeklyNoiseTypePeakHour(roomId, range[0], range[1], mainNoiseLabel.name());
+                Long hourValue = peakHour == null ? null : readNullableNumber(peakHour.get("hour"));
+                mainNoiseTimeDescription = describeHourBucket(hourValue);
+            }
+        }
 
         StringBuilder prompt = new StringBuilder("""
-            다음 데이터를 바탕으로 주민에게 보여줄 '한 줄 요약'을 한국어로 공손하고 중립적으로 1문장(최대 60자)으로 작성해줘.
-            - 주간 평균 dB: %d
-            - 주간 최대 dB: %d
+            다음 '저번주' 데이터를 바탕으로 주민에게 보여줄 '한 줄 요약'을 한국어로 공손하고 중립적으로 1문장(최대 100자)으로 작성해줘.
+            - 저번주 주간 평균 dB: %d
+            - 저번주 주간 최대 dB: %d
             - 저번주 내가 찌른 횟수: %d
             - 저번주 내가 찔린 횟수: %d
+            위 항목들이 모두 문장에 명시적으로 언급되도록 해줘.
             """.formatted(data.getWeeklyAvgDb(), data.getWeeklyMaxDb(), data.getStingCount(), data.getStungCount()));
 
         if (hasComparison) {
             prompt.append("""
-                - 같은 아파트 다른 동 주간 평균 dB: %d
-                - 내 세대 주간 평균 dB는 다른 동보다 %d dB %s
-                위 비교 정보를 활용해 '다른 동보다 %d dB %s'라는 표현을 정확히 1회 포함해줘.
-                """.formatted(othersAvgDb, diffDb, comparisonWord, diffDb, comparisonWord));
+                - 같은 아파트 다른 동 '저번주' 주간 평균 dB: %d
+                - 저번주 내 세대 주간 평균 dB는 다른 동보다 %d dB %s
+                위 비교 정보를 활용해 '저번주 내 평균 %d dB, 다른 동 %d dB로 %d dB %s'라는 취지의 수치 비교를 자연스럽게 1회 포함하고,
+                '다른 동보다 %d dB %s'라는 표현을 정확히 1회 넣어줘.
+                """.formatted(othersAvgDb, diffDb, comparisonWord, data.getWeeklyAvgDb(), othersAvgDb, diffDb, comparisonWord, diffDb, comparisonWord));
         } else {
             prompt.append("같은 아파트 다른 동 데이터가 없으면 비교 문장을 만들지 말아줘.\n");
         }
 
         if (mainNoise != null && !mainNoise.isBlank()) {
-            prompt.append("""
-                - 이번 주 주요 소음 유형: %s
-                주요 소음을 자연스럽게 1회 언급하고 '주요 소음'이라는 표현을 포함해줘.
-                """.formatted(mainNoise));
+            if (mainNoiseTimeDescription != null) {
+                prompt.append("""
+                    - 저번주 주요 소음 유형: %s
+                    - 저번주 주요 소음이 가장 많이 발생한 시간대: %s
+                    위 시간대를 정확히 언급하고, 소음을 발생시킨 주민(가해자)이 그 시간대에 소음을 줄이기 위해 실천해야 할 구체적 행동이나 도구를 명령형("~해주세요")으로 1회 제시해줘.
+                    '조심하세요' 같은 추상 표현은 금지하고, 반드시 행동/도구가 포함되어야 해.
+                    """.formatted(mainNoise, mainNoiseTimeDescription));
+            } else {
+                prompt.append("""
+                    - 저번주 주요 소음 유형: %s
+                    저번주 주요 소음을 자연스럽게 1회 언급하고 '주요 소음'이라는 표현을 포함해줘.
+                    소음을 발생시킨 주민(가해자)이 지켜야 할 행동을 제안하되,
+                    주로 문제가 될 시간대를 추정해 명시하고
+                    그 시간대에 맞춰 소음을 줄일 수 있는 구체적 실천법이나 도구를 명령형("~해주세요")으로 1회 제시해줘.
+                    '조심하세요'처럼 추상적인 표현은 금지하고, 반드시 행동을 제시해줘.
+                    """.formatted(mainNoise));
+            }
         } else {
             prompt.append("소음 유형 정보가 없으면 관련 문장을 생략해줘.\n");
         }
 
+        prompt.append("모든 조건을 한 문장(100자 이내)에 담고, 해결책이 포함되면 비교/주요 소음/솔루션이 자연스럽게 이어지게 작성해.\n");
         prompt.append("문장 끝에는 마침표 하나만 사용하고 다른 특수문자는 넣지 마.\n");
 
         String summary = callGmsOpenAi(prompt.toString());
@@ -287,6 +317,28 @@ public class ReportService {
         }
     }
 
+    private String describeHourBucket(Long hour) {
+        if (hour == null) {
+            return null;
+        }
+        int h24 = Math.floorMod(hour.intValue(), 24);
+        int h12 = h24 % 12;
+        if (h12 == 0) {
+            h12 = 12;
+        }
+        if (h24 >= 22) {
+            return "밤 " + h12 + "시 이후";
+        } else if (h24 >= 18) {
+            return "저녁 " + h12 + "시 전후";
+        } else if (h24 >= 12) {
+            return "낮 " + h12 + "시 전후";
+        } else if (h24 >= 6) {
+            return "아침 " + h12 + "시 전후";
+        } else {
+            return "새벽 " + h12 + "시 전후";
+        }
+    }
+
     private long readNumber(Object value) {
         if (value instanceof Number number) {
             return number.longValue();
@@ -314,13 +366,11 @@ public class ReportService {
             headers.add(HttpHeaders.CONNECTION, "close");
 
             Map<String, Object> body = Map.of(
-                    "model", "gpt-4.1-nano",
+                    "model", "gpt-4.1",
                     "messages", List.of(
-                            Map.of("role", "system", "content", "Answer in Korean"),
+                            Map.of("role", "developer", "content", "Answer in Korean"),
                             Map.of("role", "user", "content", userContent)
-                    ),
-                    "max_tokens", 4096,
-                    "temperature", 0.3
+                    )
             );
 
             ObjectMapper om = new ObjectMapper();

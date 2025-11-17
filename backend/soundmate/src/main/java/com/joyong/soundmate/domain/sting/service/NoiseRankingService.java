@@ -4,8 +4,10 @@ import com.joyong.soundmate.domain.room.entity.Room;
 import com.joyong.soundmate.domain.room.repository.RoomRepository;
 import com.joyong.soundmate.domain.sound.entity.SoundData;
 import com.joyong.soundmate.domain.sound.entity.SoundType;
+import com.joyong.soundmate.domain.sound.entity.SoundVictimMatch;
 import com.joyong.soundmate.domain.sound.enums.SoundLabel;
 import com.joyong.soundmate.domain.sound.repository.SoundDataRepository;
+import com.joyong.soundmate.domain.sound.repository.SoundVictimMatchRepository;
 import com.joyong.soundmate.domain.sting.dto.response.NoiseSourceCard;
 import com.joyong.soundmate.domain.sting.dto.response.NoiseChip;
 import lombok.RequiredArgsConstructor;
@@ -28,6 +30,7 @@ public class NoiseRankingService {
 
     private final SoundDataRepository soundDataRepository;
     private final RoomRepository roomRepository;
+    private final SoundVictimMatchRepository soundVictimMatchRepository;
 
     /**
      * 우리집(myRoomId)을 기준으로 최근 windowMinutes 내의 이웃 소음들을
@@ -43,6 +46,11 @@ public class NoiseRankingService {
 
         LocalDateTime startOfDay = today.atStartOfDay();
         LocalDateTime endOfDay   = today.plusDays(1).atStartOfDay();
+
+        List<Ranked> prioritized = prioritizeVictimMatches(myRoomId, from, to, startOfDay, endOfDay, topN);
+        Set<Long> prioritizedRoomIds = prioritized.stream()
+                .map(Ranked::roomId)
+                .collect(Collectors.toCollection(HashSet::new));
 
         List<SoundData> raws = soundDataRepository.findNeighborSounds(myRoomId, startOfDay, endOfDay);
 
@@ -106,13 +114,32 @@ public class NoiseRankingService {
             bestByRoom.merge(srcId, r, (a, b) -> a.score >= b.score ? a : b);
         }
 
+        int remainingSlots = Math.max(0, topN - prioritized.size());
+
         List<Ranked> ranked = bestByRoom.values().stream()
+                .filter(r -> !prioritizedRoomIds.contains(r.roomId))
                 .sorted(Comparator.comparingDouble((Ranked r) -> r.score).reversed())
-                .limit(topN)
+                .limit(remainingSlots)
                 .toList();
 
         AtomicInteger rank = new AtomicInteger(1);
         List<NoiseSourceCard> cards = new ArrayList<>();
+
+        for (Ranked r : prioritized) {
+            int currentRank = rank.getAndIncrement();
+            log.info("Rank {} -> roomId={} avgDb={} maxDb={} score={} (victim match)",
+                    currentRank, r.roomId, r.avgDb, r.maxDb, r.score);
+            cards.add(new NoiseSourceCard(
+                    currentRank,
+                    r.roomId,
+                    r.avgDb,
+                    r.maxDb,
+                    r.chips,
+                    r.note,
+                    r.score
+            ));
+        }
+
         for (Ranked r : ranked) {
             int currentRank = rank.getAndIncrement();
             log.info("Rank {} -> roomId={} avgDb={} maxDb={} baseDb={} weights(distance={}, time={}, type={}) score={}",
@@ -128,6 +155,65 @@ public class NoiseRankingService {
             ));
         }
         return cards;
+    }
+
+    private List<Ranked> prioritizeVictimMatches(Long victimRoomId,
+                                                 LocalTime from,
+                                                 LocalTime to,
+                                                 LocalDateTime startOfDay,
+                                                 LocalDateTime endOfDay,
+                                                 int topN) {
+        if (victimRoomId == null) {
+            return List.of();
+        }
+        List<SoundVictimMatch> matches = soundVictimMatchRepository.findDetailedMatches(
+                victimRoomId,
+                startOfDay,
+                endOfDay
+        );
+
+        Comparator<SoundVictimMatch> comparator = Comparator
+                .comparing((SoundVictimMatch m) -> Optional.ofNullable(m.getConfidence()).orElse(0.0), Comparator.reverseOrder())
+                .thenComparing(m -> Optional.ofNullable(m.getMatchedHashes()).orElse(0), Comparator.reverseOrder())
+                .thenComparing(m -> Optional.ofNullable(m.getVictimTime()).orElse(LocalDateTime.MIN), Comparator.reverseOrder());
+
+        Map<Long, Ranked> bestByRoom = new LinkedHashMap<>();
+        matches.stream()
+                .filter(match -> isInTodayTimeBand(match.getVictimTime(), from, to))
+                .sorted(comparator)
+                .forEach(match -> {
+                    SoundData soundData = match.getSoundData();
+                    Long aggressorRoomId = Optional.ofNullable(match.getSoundData())
+                            .map(SoundData::getRoom)
+                            .map(Room::getId)
+                            .orElse(null);
+                    if (soundData == null || aggressorRoomId == null || bestByRoom.containsKey(aggressorRoomId)) {
+                        return;
+                    }
+
+                    long avgDb = Optional.ofNullable(soundData.getAvgdB()).orElse(0L);
+                    long maxDb = Optional.ofNullable(soundData.getMaxdB()).orElse(avgDb);
+                    double confidence = Optional.ofNullable(match.getConfidence()).orElse(0.0);
+                    double score = confidence > 0 ? confidence * 100.0
+                            : Optional.ofNullable(match.getMatchedHashes()).map(Integer::doubleValue).orElse(0.0);
+
+                    List<NoiseChip> chips = chipsFrom(soundData.getTypes());
+                    bestByRoom.put(aggressorRoomId, new Ranked(
+                            aggressorRoomId,
+                            avgDb,
+                            maxDb,
+                            maxDb,
+                            1.0,
+                            1.0,
+                            1.0,
+                            chips,
+                            "피해자-가해자 해시 매칭 결과",
+                            score
+                    ));
+                });
+        return bestByRoom.values().stream()
+                .limit(topN)
+                .toList();
     }
 
 
