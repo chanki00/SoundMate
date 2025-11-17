@@ -715,10 +715,10 @@ function DailyNoiseSection({ contentWidth, series, loading, error }) {
             size="sm"
             fullWidth={true}
             activeColor="#FFFFFF"
-            activeTextColor={COLORS.border}
+            activeTextColor="#F77735"
             inactiveColor="#FFFFFF"
-            inactiveBackgroundColor="#F0F0ED"
-            containerColor="#F0F0ED"
+            inactiveBackgroundColor="#EBEAE9"
+            containerColor="#EBEAE9"
             style={{ alignSelf: 'center', minWidth: 400 }}
           />
         </View>
