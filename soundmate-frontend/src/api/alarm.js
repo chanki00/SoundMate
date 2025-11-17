@@ -91,6 +91,12 @@ export const getUnreadAlarmCount = async (myRoomId) => {
  * @param {number} [options.page] - 페이지 번호 (기본값: 0)
  * @param {number} [options.size] - 페이지 크기 (기본값: 20)
  * @returns {Promise<Object>} 알림 목록 (페이지네이션 포함)
+ *
+ *  ✅ 서버 응답 형태 둘 다 대응:
+ *   1) { items: [...], hasNext: boolean, page, size }
+ *   2) Spring Slice: { content: [...], last, number, size }
+ *
+ *  ✅ 404 / 204 인 경우 → 에러 던지지 않고 빈 리스트로 처리
  */
 export const getAlarmList = async (tabLabel, myRoomId, options = {}) => {
   const { lastId, page = 0, size = 20 } = options;
@@ -98,57 +104,114 @@ export const getAlarmList = async (tabLabel, myRoomId, options = {}) => {
   const params = { myRoomId, page, size };
   if (lastId != null) params.lastId = lastId;
 
-  const res = await getRequest(`/api/alarms/list/${encodeURIComponent(typeKey)}`, { params });
-  const content = Array.isArray(res?.content) ? res.content : [];
+  const url = `/api/alarms/list/${encodeURIComponent(typeKey)}`;
 
-  // 정규화
-  const items = content.map((a) => {
-    const isReceived = String(a.receiverRoomId) === String(myRoomId);
-    const isSentByMe = String(a.senderRoomId) === String(myRoomId);
-    // ✅ “안읽음”은 내가 받은 알림 + 읽힘표시가 아직 false 인 것만
-    const unreadByPolicy =
-      isReceived &&
-      !a.read &&
-      (a.type === 'SELF_WARNING' ||
-        (a.type === 'STING' && !isSentByMe)); // 찌르기 당함
+  try {
+    const res = await getRequest(url, { params });
 
-    const text =
-      a.body ??
-      (a.type === 'SELF_WARNING'
-        ? '내 소음 경고가 감지되었습니다.'
-        : a.type === 'STING'
-        ? isSentByMe
-          ? '찌르기에 성공했습니다.' // 내가 보낸 찌르기
-          : isReceived
-          ? '이웃이 나를 찔렀습니다.' // 내가 받은 찌르기
-          : '알림'
-        : '알림');
+    // 서버 응답 형태를 방어적으로 처리
+    let rawList = [];
+    let pageNum = page;
+    let pageSize = size;
+    let hasNextFromServer;
+
+    if (Array.isArray(res?.items)) {
+      // 형태 1) { items, hasNext, page, size }
+      rawList = res.items;
+      pageNum = res.page ?? res.number ?? page;
+      pageSize = res.size ?? size;
+      if (typeof res.hasNext === 'boolean') hasNextFromServer = res.hasNext;
+    } else if (Array.isArray(res?.content)) {
+      // 형태 2) Spring Slice { content, last, number, size }
+      rawList = res.content;
+      pageNum = res.number ?? page;
+      pageSize = res.size ?? size;
+      if (typeof res.last === 'boolean') hasNextFromServer = res.last === false;
+    } else if (Array.isArray(res)) {
+      // 혹시 그냥 배열만 오는 경우
+      rawList = res;
+    }
+
+    const items = rawList.map((a) => {
+      const isReceived = String(a.receiverRoomId) === String(myRoomId);
+      const isSentByMe = String(a.senderRoomId) === String(myRoomId);
+
+      // ✅ “안읽음”은 내가 받은 알림 + 읽힘표시가 아직 false 인 것만
+      const unreadByPolicy =
+        isReceived &&
+        !a.read &&
+        (a.type === 'SELF_WARNING' ||
+          (a.type === 'STING' && !isSentByMe)); // 찌르기 당함
+
+      const text =
+        a.body ??
+        (a.type === 'SELF_WARNING'
+          ? '내 소음 경고가 감지되었습니다.'
+          : a.type === 'STING'
+          ? isSentByMe
+            ? '찌르기에 성공했습니다.' // 내가 보낸 찌르기
+            : isReceived
+            ? '이웃이 나를 찔렀습니다.' // 내가 받은 찌르기
+            : '알림'
+          : '알림');
+
+      return {
+        id: String(a.alarmId),
+        // 프론트 탭 라벨로 다시 치환
+        type: TYPE_LABEL(a.type, myRoomId, a.senderRoomId, a.receiverRoomId),
+        text,
+        ago: timeAgo(a.createdAt ?? a.sentAt),
+        read: !!a.read,
+        unread: unreadByPolicy,
+        raw: a,
+      };
+    });
+
+    const unreadCount = items.reduce((acc, it) => acc + (it.unread ? 1 : 0), 0);
+
+    const effectivePageSize = pageSize || size;
+    const computedHasNext =
+      typeof hasNextFromServer === 'boolean'
+        ? hasNextFromServer
+        : rawList.length > 0 && rawList.length === effectivePageSize;
+
+    const newLastId = items.length
+      ? Number(items[items.length - 1].raw.alarmId)
+      : lastId ?? null;
 
     return {
-      id: String(a.alarmId),
-      // 프론트 탭 라벨로 다시 치환
-      type: TYPE_LABEL(a.type, myRoomId, a.senderRoomId, a.receiverRoomId),
-      text,
-      ago: timeAgo(a.createdAt ?? a.sentAt),
-      read: !!a.read,
-      unread: unreadByPolicy,
-      raw: a,
+      items,
+      page: pageNum,
+      size: effectivePageSize,
+      hasNext: computedHasNext,
+      lastId: newLastId,
+      unreadCount,
     };
-  });
+  } catch (error) {
+    const status = error?.response?.status;
 
-  const unreadCount = items.reduce((acc, it) => acc + (it.unread ? 1 : 0), 0);
+    // ✅ 알림이 아예 없어서 404/204를 주는 경우 → 그냥 빈 리스트로 처리
+    if (status === 404 || status === 204) {
+      console.warn('[getAlarmList] no alarms, treating as empty list', {
+        url,
+        status,
+      });
+      return {
+        items: [],
+        page,
+        size,
+        hasNext: false,
+        lastId: lastId ?? null,
+        unreadCount: 0,
+      };
+    }
 
-  const hasNext = res?.last === false; // Spring Slice
-  const newLastId = items.length
-    ? Number(items[items.length - 1].raw.alarmId)
-    : lastId ?? null;
-
-  return {
-    items,
-    page: res?.number ?? page,
-    size: res?.size ?? size,
-    hasNext,
-    lastId: newLastId,
-    unreadCount,
-  };
+    // 그 외 진짜 서버 에러는 그대로 위로 던짐
+    console.warn('[getAlarmList] API error', {
+      url,
+      status,
+      data: error?.response?.data,
+    });
+    throw error;
+  }
 };
