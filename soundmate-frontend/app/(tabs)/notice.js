@@ -108,6 +108,7 @@ const isEventEnded = (endDateStr, endTimeStr) => {
 export default function NoticeScreen() {
   const { width } = useWindowDimensions();
   const isWide = width >= 900;
+  const isMobile = width < 420;
   const TAB_BAR_HEIGHT = 65;
 
   const [events, setEvents] = useState([]);
@@ -463,14 +464,16 @@ export default function NoticeScreen() {
         title="소음 일정 공지"
         subtitle="주변 세대의 소음 일정을 확인해보세요!"
         rightSlot={
-          <NavBar
-            title={navTitle}
-            showBottomBorder={false}
-            onPressBell={() => {}}
-            onPressReport={() => {}}
-            bgColor="transparent"
-            myRoomId={roomId ?? undefined}
-          />
+          !isMobile ? (
+            <NavBar
+              title={navTitle}
+              showBottomBorder={false}
+              onPressBell={() => {}}
+              onPressReport={() => {}}
+              bgColor="transparent"
+              myRoomId={roomId ?? undefined}
+            />
+          ) : null
         }
       />
 

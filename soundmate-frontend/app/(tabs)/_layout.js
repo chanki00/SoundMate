@@ -10,6 +10,18 @@ function CustomTabBar({ state, descriptors, navigation }) {
   const { width } = useWindowDimensions();
   const isS10 = width < 420;
 
+  const focusedRoute = state.routes[state.index];
+  const focusedOptions = descriptors[focusedRoute.key]?.options ?? {};
+  const shouldHideTabBar =
+    focusedOptions.tabBarStyle &&
+    (Array.isArray(focusedOptions.tabBarStyle)
+      ? focusedOptions.tabBarStyle.some(style => style?.display === 'none')
+      : focusedOptions.tabBarStyle.display === 'none');
+
+  if (shouldHideTabBar) {
+    return null;
+  }
+
   const activeColor = '#F77735';
   const inactiveColor = '#BFBFBF';
   const ICON_SIZE = isS10 ? 26 : 28;   // ✅ 기존보다 +4씩 키움
@@ -107,6 +119,7 @@ export default function TabLayout() {
         options={{
           title: '홈',
           tabBarLabel: 'Home',
+          tabBarStyle: { display: 'none' },
           tabBarIcon: ({ color, size }) => (
             <MaterialCommunityIcons name="home-outline" color={color} size={size || 28} />
           ),

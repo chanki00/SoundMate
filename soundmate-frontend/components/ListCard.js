@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Card, TouchableRipple } from 'react-native-paper';
 
 /**
@@ -15,7 +15,12 @@ export default function ListCard({
   style,
   onPress,
   onLongPress,
+  reduceMobilePadding = false, // 모바일에서 패딩 줄이기
 }) {
+  const { width } = useWindowDimensions();
+  const isMobile = width < 420;
+  const shouldReducePadding = reduceMobilePadding && isMobile;
+
   const Content = (
     <Card
       mode="outlined"
@@ -35,7 +40,11 @@ export default function ListCard({
       <View style={[styles.ribbon, { backgroundColor: accentColor }]} />
 
       {/* 내부 콘텐츠 */}
-      <View style={[styles.body, compact && styles.bodyCompact]}>{children}</View>
+      <View style={[
+        styles.body,
+        compact && styles.bodyCompact,
+        shouldReducePadding && styles.bodyMobileReduced,
+      ]}>{children}</View>
     </Card>
   );
 
@@ -77,5 +86,8 @@ const styles = StyleSheet.create({
   },
   bodyCompact: {
     paddingVertical: 10,
+  },
+  bodyMobileReduced: {
+    paddingHorizontal: 16,
   },
 });
