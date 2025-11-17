@@ -12,6 +12,7 @@ import {
   StyleSheet,
   UIManager,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import ListCard from '../../components/ListCard';
 import NavBar from '../../components/NavBar';
@@ -52,6 +53,9 @@ function toTimeLabel(date = new Date()) {
 }
 
 export default function StingScreen() {
+  const { width } = useWindowDimensions();
+  const isMobile = width < 420;
+
   const [openSet, setOpenSet] = useState(new Set());
   const [rows, setRows] = useState([]);
   const [fromText, setFromText] = useState('');
@@ -124,7 +128,7 @@ export default function StingScreen() {
     fetchRanking();
   }, [fetchRanking]);
 
-  const toggleTypeBox = id => {
+  const toggleCard = id => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setOpenSet(prev => {
       const next = new Set(prev);
@@ -200,14 +204,16 @@ export default function StingScreen() {
         title="찌르기"
         subtitle="이웃에게 소음 관련 알림을 보내보세요."
         rightSlot={
-          <NavBar
-            title={navTitle}
-            showBottomBorder={false}
-            textColor="#242424"
-            iconColor="#242424"
-            bgColor="transparent"
-            myRoomId={roomId ?? undefined}
-          />
+          !isMobile ? (
+            <NavBar
+              title={navTitle}
+              showBottomBorder={false}
+              textColor="#242424"
+              iconColor="#242424"
+              bgColor="transparent"
+              myRoomId={roomId ?? undefined}
+            />
+          ) : null
         }
       />
 
@@ -278,8 +284,9 @@ export default function StingScreen() {
               bgColor="#FFFFFF"
               borderColor={isSelected ? COLORS.primary : COLORS.border}
               style={[styles.cardWrap, isSelected && { borderWidth: 2 }]}
+              reduceMobilePadding={true}
             >
-              <View style={styles.cardTop}>
+              <View style={[styles.cardTop, styles.cardTopReducedPadding]}>
                 {/* 좌측: 체크박스 + 순위/평균/최대 */}
                 <View style={{ flex: 1 }}>
                   <View style={styles.inline}>
@@ -287,7 +294,7 @@ export default function StingScreen() {
                     <Pressable
                       onPress={() => toggleSelect(row.id)}
                       hitSlop={8}
-                      style={{ marginRight: 8 }}
+                      style={[styles.checkboxContainer, { marginRight: 8 }]}
                     >
                       <MaterialCommunityIcons
                         name={isSelected ? 'checkbox-marked' : 'checkbox-blank-outline'}
@@ -296,22 +303,46 @@ export default function StingScreen() {
                       />
                     </Pressable>
 
-                    <View style={[styles.filledPill, { marginRight: 8 }]}>
+                    <View
+                      style={[
+                        styles.filledPill,
+                        { marginRight: 8 },
+                        isMobile && styles.filledPillMobile,
+                      ]}
+                    >
                       <Text style={styles.filledPillText}>순위</Text>
                     </View>
-                    <Text style={styles.mainNum}>{row.rank}</Text>
+                    <Text style={[styles.mainNum, isMobile && styles.mainNumMobile]}>
+                      {row.rank}
+                    </Text>
 
-                    <View style={[styles.filledPill, { marginLeft: 28, marginRight: 8 }]}>
+                    <View
+                      style={[
+                        styles.filledPill,
+                        { marginLeft: isMobile ? 12 : 28, marginRight: 8 },
+                        isMobile && styles.filledPillMobile,
+                      ]}
+                    >
                       <Text style={styles.filledPillText}>평균</Text>
                     </View>
-                    <Text style={styles.mainNum}>{row.avg}</Text>
-                    <Text style={styles.mainUnit}>dB</Text>
+                    <Text style={[styles.mainNum, isMobile && styles.mainNumMobile]}>
+                      {row.avg}
+                    </Text>
+                    <Text style={[styles.mainUnit, isMobile && styles.mainUnitMobile]}>dB</Text>
 
-                    <View style={[styles.filledPill, { marginLeft: 28, marginRight: 8 }]}>
+                    <View
+                      style={[
+                        styles.filledPill,
+                        { marginLeft: isMobile ? 12 : 28, marginRight: 8 },
+                        isMobile && styles.filledPillMobile,
+                      ]}
+                    >
                       <Text style={styles.filledPillText}>최대</Text>
                     </View>
-                    <Text style={styles.mainNum}>{row.max}</Text>
-                    <Text style={styles.mainUnit}>dB</Text>
+                    <Text style={[styles.mainNum, isMobile && styles.mainNumMobile]}>
+                      {row.max}
+                    </Text>
+                    <Text style={[styles.mainUnit, isMobile && styles.mainUnitMobile]}>dB</Text>
                   </View>
 
                   {/* 펼치면 예상 소음 종류 (없으면 안내 문구) */}
@@ -322,7 +353,14 @@ export default function StingScreen() {
                           <Text style={styles.filledPillText}>예상 소음 종류</Text>
                         </View>
                         {row.preds.map((p, i) => (
-                          <Text key={i} style={[styles.noiseTypeText, i > 0 && { marginLeft: 12 }]}>
+                          <Text
+                            key={i}
+                            style={[
+                              styles.noiseTypeText,
+                              isMobile && styles.noiseTypeTextMobile,
+                              i > 0 && { marginLeft: 12 },
+                            ]}
+                          >
                             {p.label} {p.prob}%
                           </Text>
                         ))}
@@ -334,24 +372,21 @@ export default function StingScreen() {
                     ))}
                 </View>
 
-                {/* 우측: 소음 종류 확인 (카드 접기/펼치기) */}
-                <Pressable
-                  style={[styles.typeBtn, !hasChips && { opacity: 0.6 }]}
-                  onPress={() => hasChips && toggleTypeBox(row.id)}
-                  disabled={!hasChips}
-                  hitSlop={8}
-                  accessibilityRole="button"
-                  accessibilityLabel={hasChips ? '소음 종류 확인' : '소음 정보 없음'}
-                >
-                  <Text style={styles.typeBtnText}>
-                    {hasChips ? '소음 종류 확인' : '소음 정보 없음'}
-                  </Text>
-                  <MaterialCommunityIcons
-                    name={isOpen ? 'chevron-up' : 'chevron-down'}
-                    size={22}
-                    color={COLORS.sub}
-                  />
-                </Pressable>
+                {/* 우측: chevron (가장 오른쪽) */}
+                {hasChips && (
+                  <Pressable
+                    onPress={() => toggleCard(row.id)}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel={isOpen ? '접기' : '펼치기'}
+                  >
+                    <MaterialCommunityIcons
+                      name={isOpen ? 'chevron-up' : 'chevron-down'}
+                      size={24}
+                      color={COLORS.sub}
+                    />
+                  </Pressable>
+                )}
               </View>
             </ListCard>
           );
@@ -476,6 +511,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  cardTopReducedPadding: {
+    marginLeft: -16,
+  },
+  checkboxContainer: {
+    marginLeft: 8,
+  },
 
   inline: { flexDirection: 'row', alignItems: 'center' },
 
@@ -487,22 +528,18 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.primary,
   },
+  filledPillMobile: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
   filledPillText: { color: COLORS.primary, fontSize: 15, fontWeight: '600' },
 
   mainNum: { fontSize: 26, fontWeight: '700', color: COLORS.text },
+  mainNumMobile: { fontSize: 18 },
   mainUnit: { fontSize: 18, color: COLORS.text, marginLeft: 2 },
+  mainUnitMobile: { fontSize: 12 },
   noiseTypeText: { fontSize: 20, fontWeight: '600', color: COLORS.text },
-
-  outlinedChip: {
-    borderRadius: 999,
-    borderWidth: 1.5,
-    borderColor: COLORS.chipOutline,
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    backgroundColor: '#FFFFFF',
-    marginBottom: 8,
-  },
-  outlinedChipText: { fontSize: 14, color: COLORS.chipOutline, fontWeight: '600' },
+  noiseTypeTextMobile: { fontSize: 14 },
 
   typeBtn: {
     alignSelf: 'flex-start',
@@ -515,6 +552,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  typeBtnMobile: {
+    paddingHorizontal: 8,
+    paddingVertical: 8,
   },
   typeBtnText: { fontSize: 16, color: '#8B8B8B', marginRight: 6 },
 

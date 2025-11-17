@@ -47,8 +47,7 @@ const FALLBACK_SUMMARY =
 
 // ✅ 네이티브에 RNSVGCircle 뷰가 실제로 있는지 체크
 const hasRNSVGCircle =
-  !!UIManager.getViewManagerConfig &&
-  !!UIManager.getViewManagerConfig('RNSVGCircle');
+  !!UIManager.getViewManagerConfig && !!UIManager.getViewManagerConfig('RNSVGCircle');
 
 function formatPeriodLabelFromBuckets(rawBuckets) {
   const buckets = Array.isArray(rawBuckets) ? rawBuckets.filter(Boolean) : [];
@@ -144,6 +143,7 @@ export default function Report() {
   const { width } = useWindowDimensions();
   const screenWidth = width; // 페이징 기준 폭
   const contentWidth = Math.min(width, CONTENT_MAX_WIDTH);
+  const isMobile = width < 420;
 
   const pagerRef = useRef(null);
   const [page, setPage] = useState(0);
@@ -324,14 +324,16 @@ export default function Report() {
         title="주간 리포트"
         subtitle={`우리 집에서 지난 일주일 간 어떤 소리가 났는지 확인하세요.`}
         rightSlot={
-          <NavBar
-            title={navTitle}
-            showBottomBorder={false}
-            textColor={COLORS.text}
-            iconColor={COLORS.text}
-            bgColor="transparent"
-            myRoomId={roomId ?? undefined}
-          />
+          !isMobile ? (
+            <NavBar
+              title={navTitle}
+              showBottomBorder={false}
+              textColor={COLORS.text}
+              iconColor={COLORS.text}
+              bgColor="transparent"
+              myRoomId={roomId ?? undefined}
+            />
+          ) : null
         }
       />
 
