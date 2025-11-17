@@ -4,7 +4,7 @@
     "slug": "soundmate",
     "version": "1.0.0",
     "orientation": "default",
-    "icon": "./assets/images/icon.png",
+    "icon": "./assets/images/icon_logo.png",
     "scheme": "soundmate",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
