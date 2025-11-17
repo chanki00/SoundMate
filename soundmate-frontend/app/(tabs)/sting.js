@@ -106,7 +106,7 @@ export default function StingScreen() {
         avg: it.avgDb,
         max: it.maxDb,
         preds: (it.chips || []).map(c => ({ label: c.label, prob: c.percent })),
-        note: it.note,
+        // note: it.note,
         roomId: it.roomId,
         score: it.score,
       }));
@@ -241,6 +241,13 @@ export default function StingScreen() {
         </Pressable>
       </View>
 
+      {/* 안내 문구 */}
+      <View style={styles.infoTextContainer}>
+        <Text style={styles.infoText}>
+          순위는 측정된 거리와 데시벨을 종합적으로 반영하여 산정되었습니다.
+        </Text>
+      </View>
+
       {(!isRoomRegistered || loading) && (
         <View style={{ paddingTop: 12 }}>
           {!isRoomRegistered ? (
@@ -294,29 +301,30 @@ export default function StingScreen() {
                     </View>
                     <Text style={styles.mainNum}>{row.rank}</Text>
 
-                    <View style={[styles.filledPill, { marginLeft: 18, marginRight: 8 }]}>
+                    <View style={[styles.filledPill, { marginLeft: 28, marginRight: 8 }]}>
                       <Text style={styles.filledPillText}>평균</Text>
                     </View>
                     <Text style={styles.mainNum}>{row.avg}</Text>
                     <Text style={styles.mainUnit}>dB</Text>
 
-                    <View style={[styles.filledPill, { marginLeft: 18, marginRight: 8 }]}>
+                    <View style={[styles.filledPill, { marginLeft: 28, marginRight: 8 }]}>
                       <Text style={styles.filledPillText}>최대</Text>
                     </View>
                     <Text style={styles.mainNum}>{row.max}</Text>
                     <Text style={styles.mainUnit}>dB</Text>
                   </View>
 
-                  {/* 펼치면 칩/노트 (없으면 안내 문구) */}
+                  {/* 펼치면 예상 소음 종류 (없으면 안내 문구) */}
                   {isOpen &&
                     (hasChips ? (
                       <View style={[styles.inline, { marginTop: 10, flexWrap: 'wrap' }]}>
+                        <View style={[styles.filledPill, { marginLeft: 16, marginRight: 12 }]}>
+                          <Text style={styles.filledPillText}>예상 소음 종류</Text>
+                        </View>
                         {row.preds.map((p, i) => (
-                          <View key={i} style={[styles.outlinedChip, i > 0 && { marginLeft: 8 }]}>
-                            <Text style={styles.outlinedChipText}>
-                              {p.label} {p.prob}%
-                            </Text>
-                          </View>
+                          <Text key={i} style={[styles.noiseTypeText, i > 0 && { marginLeft: 12 }]}>
+                            {p.label} {p.prob}%
+                          </Text>
                         ))}
                       </View>
                     ) : (
@@ -324,11 +332,6 @@ export default function StingScreen() {
                         <Text style={{ color: COLORS.sub, fontSize: 14 }}>소음 정보 없음</Text>
                       </View>
                     ))}
-                  {isOpen && !!row.note && (
-                    <View style={{ marginTop: 10 }}>
-                      <Text style={{ color: COLORS.sub, fontSize: 14 }}>{row.note}</Text>
-                    </View>
-                  )}
                 </View>
 
                 {/* 우측: 소음 종류 확인 (카드 접기/펼치기) */}
@@ -442,6 +445,18 @@ const styles = StyleSheet.create({
   },
   headerBtnText: { color: COLORS.sub, fontSize: 14, marginLeft: 4 },
 
+  infoTextContainer: {
+    paddingHorizontal: 20,
+    paddingTop: 2,
+    paddingBottom: 2,
+    alignItems: 'center',
+  },
+  infoText: {
+    color: COLORS.sub,
+    fontSize: 14,
+    textAlign: 'flex-start',
+  },
+
   body: {
     alignItems: 'center',
     paddingHorizontal: 20,
@@ -458,22 +473,25 @@ const styles = StyleSheet.create({
 
   cardTop: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'space-between',
   },
 
   inline: { flexDirection: 'row', alignItems: 'center' },
 
   filledPill: {
-    backgroundColor: COLORS.primary,
+    backgroundColor: '#FFFFFF',
     borderRadius: 999,
     paddingHorizontal: 14,
     paddingVertical: 6,
+    borderWidth: 1,
+    borderColor: COLORS.primary,
   },
-  filledPillText: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
+  filledPillText: { color: COLORS.primary, fontSize: 15, fontWeight: '600' },
 
   mainNum: { fontSize: 26, fontWeight: '700', color: COLORS.text },
   mainUnit: { fontSize: 18, color: COLORS.text, marginLeft: 2 },
+  noiseTypeText: { fontSize: 20, fontWeight: '600', color: COLORS.text },
 
   outlinedChip: {
     borderRadius: 999,
@@ -490,15 +508,15 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     paddingHorizontal: 16,
     paddingVertical: 8,
-    backgroundColor: COLORS.btnBg,
+    backgroundColor: '#FFFFFF',
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#D9D9D9',
+    borderColor: '#FFFFFF',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  typeBtnText: { fontSize: 14, color: COLORS.text, marginRight: 6 },
+  typeBtnText: { fontSize: 16, color: '#8B8B8B', marginRight: 6 },
 
   // ✅ 하단 액션바 (크기 키운 버전)
   bottomBar: {
@@ -533,7 +551,7 @@ const styles = StyleSheet.create({
     minHeight: 52,
   },
   sendBtnText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
-    listContainer: {
+  listContainer: {
     width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
@@ -552,5 +570,4 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: COLORS.sub,
   },
-
 });
