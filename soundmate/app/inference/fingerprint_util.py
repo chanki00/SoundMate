@@ -56,18 +56,18 @@ CONFIG = {
     "n_mels": 64,
     "mfcc_n": 13,
     "stft_nfft": 1024,
-    "stft_hop": 256,               # 원래 값 복원
+    "stft_hop": 256,
     "hpss_margin": (1.0, 1.0),
-    "fp_peak_neighborhood": (15, 5),
-    "fp_target_time_window": (0.05, 0.35),  # 원래 값 복원
-    "fp_target_freq_window": (0, 4000),
-    "fp_top_peaks_per_frame": 5,   # 원래 값 복원
-    "fp_hash_time_quant": 0.02,
-    "fp_freq_quant": 20.0,
-    "match_min_hashes": 80,        # 원래 값 복원
-    "match_precision_min": 0.6,    # 원래 값 복원
-    "match_offset_std_max": 0.03,  # 원래 값 복원
-    "decision_db_margin": 5.0,     # 원래 값 복원
+    "fp_peak_neighborhood": (12, 4),  # (15, 5) → (20, 6): 약한 신호에서 더 많은 피크 포착
+    "fp_target_time_window": (0.05, 0.35),
+    "fp_target_freq_window": (0, 2000),  # (0, 4000) → (0, 3500) -> (0, 2000): 고주파 감쇠 고려하여 저주파 중심
+    "fp_top_peaks_per_frame": 8,  # 5 → 8: 약한 신호에서도 더 많은 피크 검출
+    "fp_hash_time_quant": 0.025,  # 0.02 → 0.025: 시간 변화에 더 관대하게
+    "fp_freq_quant": 40.0, # 20.0 → 40.0: 고주파 해시 필터링 강화
+    "match_min_hashes": 10,  # 80 → 50: 약한 신호 환경 고려하여 임계값 완화
+    "match_precision_min": 0.3,  # 0.6 → 0.5 -> 0.3: 매칭 정밀도 임계값 완화
+    "match_offset_std_max": 0.4,  # 0.03 → 0.04 -> 0.4: 시간 오프셋 변화 허용 범위 확대
+    "decision_db_margin": 5.0,
 }
 
 def load_mono(path, sr: int) -> Tuple[np.ndarray, int]:
