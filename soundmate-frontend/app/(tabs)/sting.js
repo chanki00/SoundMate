@@ -244,7 +244,7 @@ export default function StingScreen() {
       {/* 안내 문구 */}
       <View style={styles.infoTextContainer}>
         <Text style={styles.infoText}>
-          순위는 측정된 거리와 데시벨을 종합적으로 반영하여 산정되었습니다.
+          순위는 측정 거리와 주파수, 데시벨 등을 종합적으로 반영하여 산정되었습니다.
         </Text>
       </View>
 
