@@ -542,6 +542,7 @@ const styles = StyleSheet.create({
   buttonContainer: {
     marginTop: 'auto',
     paddingTop: 24,
+    paddingBottom: 56,
   },
   button: {
     width: '100%',
