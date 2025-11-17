@@ -334,27 +334,46 @@ export default function SoundScreen() {
                 bgColor="#FFFFFF"
                 borderColor={COLORS.border} // 열려 있어도 테두리는 그대로
                 style={styles.cardWrap}
+                reduceMobilePadding={true}
               >
                 <View style={styles.cardTop}>
                   <View style={{ flex: 1 }}>
                     {/* 상단 정보 (시간 / 평균 / 최대) */}
                     <View style={styles.inline}>
-                      <View style={[styles.filledPill, { marginRight: 8 }]}>
+                      <View style={[
+                        styles.filledPill,
+                        { marginRight: 8 },
+                        isMobile && styles.filledPillMobile
+                      ]}>
                         <Text style={styles.filledPillText}>시간</Text>
                       </View>
-                      <Text style={styles.mainNum}>{formatTime(item.startedAt)}</Text>
+                      <Text style={[styles.mainNum, isMobile && styles.mainNumMobile]}>
+                        {formatTime(item.startedAt)}
+                      </Text>
 
-                      <View style={[styles.filledPill, { marginLeft: 18, marginRight: 8 }]}>
+                      <View style={[
+                        styles.filledPill,
+                        { marginLeft: isMobile ? 8 : 18, marginRight: 8 },
+                        isMobile && styles.filledPillMobile
+                      ]}>
                         <Text style={styles.filledPillText}>평균</Text>
                       </View>
-                      <Text style={styles.mainNum}>{formatDb(item.avgDb)}</Text>
-                      <Text style={styles.mainUnit}>dB</Text>
+                      <Text style={[styles.mainNum, isMobile && styles.mainNumMobile]}>
+                        {formatDb(item.avgDb)}
+                      </Text>
+                      <Text style={[styles.mainUnit, isMobile && styles.mainUnitMobile]}>dB</Text>
 
-                      <View style={[styles.filledPill, { marginLeft: 18, marginRight: 8 }]}>
+                      <View style={[
+                        styles.filledPill,
+                        { marginLeft: isMobile ? 8 : 18, marginRight: 8 },
+                        isMobile && styles.filledPillMobile
+                      ]}>
                         <Text style={styles.filledPillText}>최대</Text>
                       </View>
-                      <Text style={styles.mainNum}>{formatDb(item.maxDb)}</Text>
-                      <Text style={styles.mainUnit}>dB</Text>
+                      <Text style={[styles.mainNum, isMobile && styles.mainNumMobile]}>
+                        {formatDb(item.maxDb)}
+                      </Text>
+                      <Text style={[styles.mainUnit, isMobile && styles.mainUnitMobile]}>dB</Text>
                     </View>
 
                     {/* 🔥 펼치면: 아래에 한 줄로 라벨 + 모든 소음 종류 나열 */}
@@ -371,6 +390,7 @@ export default function SoundScreen() {
                                 key={`${k}-chip-${idx}`}
                                 style={[
                                   styles.noiseTypeText,
+                                  isMobile && styles.noiseTypeTextMobile,
                                   idx > 0 && { marginLeft: 12 },
                                 ]}
                               >
@@ -388,22 +408,21 @@ export default function SoundScreen() {
                       ))}
                   </View>
 
-                  {/* 소음 종류 확인 버튼 */}
-                  <Pressable
-                    style={[styles.typeBtn, !hasChips && { opacity: 0.6 }]}
-                    onPress={() => hasChips && toggleExpand(k)}
-                    disabled={!hasChips}
-                    hitSlop={8}
-                  >
-                    <Text style={styles.typeBtnText}>
-                      {hasChips ? '소음 종류 확인' : '소음 정보 없음'}
-                    </Text>
-                    <MaterialCommunityIcons
-                      name={isOpen ? 'chevron-up' : 'chevron-down'}
-                      size={22}
-                      color={COLORS.sub}
-                    />
-                  </Pressable>
+                  {/* 우측: chevron (가장 오른쪽) */}
+                  {hasChips && (
+                    <Pressable
+                      onPress={() => toggleExpand(k)}
+                      hitSlop={8}
+                      accessibilityRole="button"
+                      accessibilityLabel={isOpen ? '접기' : '펼치기'}
+                    >
+                      <MaterialCommunityIcons
+                        name={isOpen ? 'chevron-up' : 'chevron-down'}
+                        size={24}
+                        color={COLORS.sub}
+                      />
+                    </Pressable>
+                  )}
                 </View>
               </ListCard>
             );
@@ -536,6 +555,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.primary,
   },
+  filledPillMobile: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
   filledPillText: {
     color: COLORS.primary,
     fontSize: 15,
@@ -543,13 +566,16 @@ const styles = StyleSheet.create({
   },
 
   mainNum: { fontSize: 26, fontWeight: '700', color: COLORS.text },
+  mainNumMobile: { fontSize: 18 },
   mainUnit: { fontSize: 18, color: COLORS.text, marginLeft: 2 },
+  mainUnitMobile: { fontSize: 12 },
 
   noiseTypeText: {
     fontSize: 20,
     fontWeight: '600',
     color: COLORS.text,
   },
+  noiseTypeTextMobile: { fontSize: 14 },
 
   outlinedChip: {
     borderRadius: 999,
