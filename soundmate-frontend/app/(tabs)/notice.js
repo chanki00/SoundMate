@@ -349,7 +349,7 @@ export default function NoticeScreen() {
         >
           <View style={styles.fabButtonContentInline}>
             <MaterialCommunityIcons name="plus" size={20} color="#FFFFFF" />
-            <Text style={styles.fabTextInline}>이벤트 등록하기</Text>
+            <Text style={styles.fabTextInline}>일정 등록하기</Text>
           </View>
         </Pressable>
       </View>
@@ -473,7 +473,7 @@ export default function NoticeScreen() {
                         color="#BFBFBF"
                         style={styles.emptyIcon}
                       />
-                      <Text style={styles.emptyText}>등록된 소음 이벤트가 없습니다.</Text>
+                      <Text style={styles.emptyText}>등록된 소음 일정이 없습니다.</Text>
                     </View>
                   </View>
                 )}
@@ -501,7 +501,7 @@ export default function NoticeScreen() {
                     color="#BFBFBF"
                     style={styles.emptyIcon}
                   />
-                  <Text style={styles.emptyText}>등록된 소음 이벤트가 없습니다.</Text>
+                  <Text style={styles.emptyText}>등록된 소음 일정가 없습니다.</Text>
                 </View>
               }
               contentContainerStyle={styles.listContainer}

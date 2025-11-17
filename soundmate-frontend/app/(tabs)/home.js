@@ -108,7 +108,7 @@ export default function Home() {
           />
           <MenuButton
             icon="chart-bar"
-            title="리포트"
+            title="주간 리포트"
             subtitle="우리 집 소리 분석 주간 리포트"
             onPress={() => router.push('/report')}
             minHeight={cardMinH}
@@ -122,8 +122,8 @@ export default function Home() {
           />
           <MenuButton
             icon="forum-outline"
-            title="이벤트 공지"
-            subtitle="소음 이벤트 관련 공지 확인 및 등록"
+            title="소음 일정 공지"
+            subtitle="소음 관련 공지 확인 및 등록"
             onPress={() => router.push('/notice')}
             minHeight={cardMinH}
           />
