@@ -317,6 +317,24 @@ public interface ReportProjection extends Repository<SoundData, Long> {
                                             @Param("from") LocalDateTime from,
                                             @Param("to") LocalDateTime to);
 
+    @Query(value = """
+        SELECT CAST(EXTRACT(HOUR FROM sd.start_time) AS INTEGER) AS hour,
+               COUNT(*) AS cnt
+          FROM sound_type st
+          JOIN sound_data sd ON sd.sound_data_id = st.sound_data_id
+         WHERE sd.room_id = :roomId
+           AND sd.start_time >= :from
+           AND sd.start_time <  :to
+           AND st.type = :type
+         GROUP BY hour
+         ORDER BY cnt DESC
+         LIMIT 1
+        """, nativeQuery = true)
+    Map<String,Object> weeklyNoiseTypePeakHour(@Param("roomId") Long roomId,
+                                               @Param("from") LocalDateTime from,
+                                               @Param("to") LocalDateTime to,
+                                               @Param("type") String type);
+
     // 같은 아파트 내 다른 세대 주간 평균 dB
     @Query(value = """
         WITH my_apt AS (
