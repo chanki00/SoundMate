@@ -234,7 +234,16 @@ export default function NoticeScreen() {
       <View style={{ gap: 14 }}>
         {/* 레벨 */}
         <View style={styles.filterRow}>
-          <Text style={styles.filterLabel}>소음 수준</Text>
+          <View style={styles.filterLabelRow}>
+            <Text style={styles.filterLabel}>소음 수준</Text>
+            <Pressable
+              onPress={clearFilters}
+              style={({ pressed }) => [styles.resetIconBtn, pressed && styles.resetIconBtnPressed]}
+              hitSlop={8}
+            >
+              <MaterialCommunityIcons name="backup-restore" size={20} color="#6B6B6B" />
+            </Pressable>
+          </View>
           <View style={styles.chipsWrap}>
             {LEVEL_KEYS.map(k => {
               const active = selectedLevels.includes(k);
@@ -263,23 +272,23 @@ export default function NoticeScreen() {
         {/* 기간 */}
         <View style={styles.filterRow}>
           <Text style={styles.filterLabel}>기간</Text>
-
-          {/* 빠른 범위 */}
-          <View style={styles.quickRow}>
+          <View style={styles.chipsWrap}>
             <Pressable
               onPress={applyToday}
               style={({ pressed }) => [
-                styles.quickBtn,
-                selectedQuick === 'today' && styles.quickBtnActive,
-                pressed && { opacity: 0.9 },
+                styles.chip,
+                selectedQuick === 'today' && styles.chipActive,
+                pressed && styles.chipPressed,
               ]}
             >
-              <MaterialCommunityIcons
-                name="calendar-today"
-                size={18}
-                color={selectedQuick === 'today' ? '#FFFFFF' : '#242424'}
-              />
-              <Text style={[styles.quickText, selectedQuick === 'today' && styles.quickTextActive]}>
+              <View style={styles.chipIconWrap}>
+                <MaterialCommunityIcons
+                  name="calendar-today"
+                  size={16}
+                  color={selectedQuick === 'today' ? '#C9652A' : '#242424'}
+                />
+              </View>
+              <Text style={[styles.chipText, selectedQuick === 'today' && styles.chipTextActive]}>
                 오늘
               </Text>
             </Pressable>
@@ -287,37 +296,47 @@ export default function NoticeScreen() {
             <Pressable
               onPress={applyThisWeek}
               style={({ pressed }) => [
-                styles.quickBtn,
-                selectedQuick === 'week' && styles.quickBtnActive,
-                pressed && { opacity: 0.9 },
+                styles.chip,
+                selectedQuick === 'week' && styles.chipActive,
+                pressed && styles.chipPressed,
               ]}
             >
-              <MaterialCommunityIcons
-                name="calendar-week"
-                size={18}
-                color={selectedQuick === 'week' ? '#FFFFFF' : '#242424'}
-              />
-              <Text style={[styles.quickText, selectedQuick === 'week' && styles.quickTextActive]}>
+              <View style={styles.chipIconWrap}>
+                <MaterialCommunityIcons
+                  name="calendar-week"
+                  size={16}
+                  color={selectedQuick === 'week' ? '#C9652A' : '#242424'}
+                />
+              </View>
+              <Text style={[styles.chipText, selectedQuick === 'week' && styles.chipTextActive]}>
                 이번 주
               </Text>
             </Pressable>
-          </View>
 
-          {/* 수동 기간 선택 */}
-          <View style={styles.dateRow}>
             <Pressable
               onPress={openRangeModal}
-              style={({ pressed }) => [styles.dateButton, pressed && styles.dateButtonPressed]}
+              style={({ pressed }) => [
+                styles.chip,
+                (startDate || endDate) && styles.chipActive,
+                pressed && styles.chipPressed,
+              ]}
             >
-              <MaterialCommunityIcons name="calendar-range" size={20} color="#242424" />
-              <Text style={styles.dateText}>
+              <View style={styles.chipIconWrap}>
+                <MaterialCommunityIcons
+                  name="calendar-range"
+                  size={16}
+                  color={startDate || endDate ? '#C9652A' : '#242424'}
+                />
+              </View>
+              <Text style={[styles.chipText, (startDate || endDate) && styles.chipTextActive]}>
                 {startDate || endDate
                   ? `${startDate ? dateToStr(startDate) : '?'} ~ ${endDate ? dateToStr(endDate) : '?'}`
                   : '기간 선택'}
               </Text>
               {(startDate || endDate) && (
                 <Pressable
-                  onPress={() => {
+                  onPress={e => {
+                    e.stopPropagation();
                     setStartDate(null);
                     setEndDate(null);
                     setSelectedQuick(null);
@@ -325,17 +344,9 @@ export default function NoticeScreen() {
                   hitSlop={10}
                   style={styles.clearX}
                 >
-                  <MaterialCommunityIcons name="close-circle" size={20} color="#BFBFBF" />
+                  <MaterialCommunityIcons name="close-circle" size={16} color="#BFBFBF" />
                 </Pressable>
               )}
-            </Pressable>
-
-            <Pressable
-              onPress={clearFilters}
-              style={({ pressed }) => [styles.resetBtn, pressed && styles.resetBtnPressed]}
-            >
-              <MaterialCommunityIcons name="backup-restore" size={18} color="#242424" />
-              <Text style={styles.resetText}>모두 해제</Text>
             </Pressable>
           </View>
         </View>
@@ -410,7 +421,7 @@ export default function NoticeScreen() {
     <View style={styles.container}>
       <PageHeader
         title="소음 일정 공지"
-        subtitle="등록된 주변 세대의 소음 일정을 확인해보세요!"
+        subtitle="주변 세대의 소음 일정을 확인해보세요!"
         rightSlot={
           <NavBar
             title={navTitle}
@@ -635,7 +646,16 @@ const styles = StyleSheet.create({
   },
 
   filterRow: { gap: 10 },
+  filterLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   filterLabel: { fontSize: 15, color: '#6B6B6B', fontWeight: '700' },
+  resetIconBtn: {
+    padding: 4,
+  },
+  resetIconBtnPressed: { opacity: 0.6 },
 
   chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   chip: {
@@ -652,6 +672,7 @@ const styles = StyleSheet.create({
   chipPressed: { opacity: 0.9 },
   chipDotWrap: { width: 12, height: 12, borderRadius: 6, marginRight: 8, overflow: 'hidden' },
   chipDot: { width: '100%', height: '100%', borderRadius: 6 },
+  chipIconWrap: { marginRight: 8 },
   chipText: { fontSize: 14, color: '#242424', fontWeight: '600' },
   chipTextActive: { color: '#C9652A' },
 
@@ -686,7 +707,7 @@ const styles = StyleSheet.create({
   },
   dateButtonPressed: { opacity: 0.9 },
   dateText: { fontSize: 14, color: '#242424', fontWeight: '700' },
-  clearX: { marginLeft: 4 },
+  clearX: { marginLeft: 8 },
 
   resetBtn: {
     flexDirection: 'row',
@@ -756,6 +777,7 @@ const styles = StyleSheet.create({
   // ⬇️ 왼쪽 패널 하단 버튼(인라인)
   leftFooter: {
     marginTop: 12,
+    gap: 10,
   },
   fabButtonInline: {
     backgroundColor: '#F77735',
