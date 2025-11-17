@@ -69,6 +69,41 @@ const isRangeOverlap = (selStart, selEnd, noticeStartStr, noticeEndStr) => {
   if (isFinite(s) && isFinite(e) && s > e) [s, e] = [e, s];
   return s <= noticeEnd && e >= noticeStart;
 };
+// 이벤트가 종료되었는지 확인 (endDate + endTime이 현재 시간보다 이전인지)
+const isEventEnded = (endDateStr, endTimeStr) => {
+  if (!endDateStr) return false; // 종료 날짜가 없으면 종료되지 않은 것으로 간주
+  const endDate = strToDate(endDateStr);
+  if (!endDate) return false;
+
+  const now = new Date();
+  const nowDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const eventEndDate = new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate());
+
+  // 날짜 비교
+  if (eventEndDate < nowDate) return true;
+  if (eventEndDate > nowDate) return false;
+
+  // 같은 날짜인 경우 시간 비교
+  if (endTimeStr) {
+    const timeStr = trimTime(endTimeStr);
+    if (timeStr) {
+      const [hours, minutes] = timeStr.split(':').map(v => parseInt(v, 10));
+      if (!isNaN(hours) && !isNaN(minutes)) {
+        const eventEndDateTime = new Date(
+          endDate.getFullYear(),
+          endDate.getMonth(),
+          endDate.getDate(),
+          hours,
+          minutes,
+        );
+        return eventEndDateTime < now;
+      }
+    }
+  }
+
+  // 시간 정보가 없으면 날짜만으로 판단 (당일이면 종료되지 않은 것으로 간주)
+  return false;
+};
 
 export default function NoticeScreen() {
   const { width } = useWindowDimensions();
@@ -132,6 +167,11 @@ export default function NoticeScreen() {
   // 필터링
   const filteredEvents = useMemo(() => {
     return sortedEvents.filter(item => {
+      // 종료된 이벤트 제외 (endDate가 없으면 startDate 사용)
+      const eventEndDate = item.endDate || item.startDate;
+      const eventEndTime = item.endTime || item.startTime;
+      if (isEventEnded(eventEndDate, eventEndTime)) return false;
+
       const passLevel =
         selectedLevels.length === 0 || selectedLevels.includes(normalizeLevelKey(item.noiseLevel));
       const passDate = isRangeOverlap(startDate, endDate, item.startDate, item.endDate);
