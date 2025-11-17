@@ -151,12 +151,6 @@ export default function NotificationSheet({
     onClose?.();
   }, [flushUnreadOnClose, onClose]);
 
-  const onEndReached = () => {
-    if (!loading && pageInfo.hasNext) {
-      load({ reset: false });
-    }
-  };
-
   const EmptyState = () => (
     <View style={styles.emptyWrap}>
       <View style={styles.emptyBadge}>
@@ -235,8 +229,8 @@ export default function NotificationSheet({
                   <Pressable
                     key={tab}
                     onPress={() => {
-                      setActiveTab(tab);                               // 탭 라벨 그대로 상태 저장
-                      setItems([]);                                    // 리스트 비우고
+                      setActiveTab(tab); // 탭 라벨 그대로 상태 저장
+                      setItems([]); // 리스트 비우고
                       setPageInfo({ page: 0, size: 20, hasNext: true }); // 페이지 정보 리셋
                       setError(null);
                     }}
@@ -328,9 +322,7 @@ export default function NotificationSheet({
             style={{ flex: 1 }}
             ListEmptyComponent={!loading ? <EmptyState /> : null}
             ListFooterComponent={<Footer />}
-            onEndReachedThreshold={0.25}
-            onEndReached={onEndReached}
-            // ❌ 당겨서 새로고침(refreshing) 아예 제거 → 로딩 스피너 꼬임 방지
+            // ❌ onEndReached 제거 → 스크롤만으로는 더 로딩 안 함
             extraData={activeTab}
           />
         </View>
@@ -477,7 +469,12 @@ const styles = StyleSheet.create({
 
   /** Empty */
   emptyWrap: { alignItems: 'center', justifyContent: 'center', paddingVertical: 36, gap: 8 },
-  emptyBadge: { backgroundColor: '#F3F3F5', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 },
+  emptyBadge: {
+    backgroundColor: '#F3F3F5',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
   emptyBadgeText: { fontSize: 12, color: '#6E6E73', fontWeight: '700' },
   emptyTitle: { fontSize: 16, fontWeight: '800', color: COLORS.text, marginTop: 2 },
   emptySub: { fontSize: 13, color: COLORS.sub },
