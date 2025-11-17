@@ -29,6 +29,7 @@ function normalizeUnitInfo(raw) {
 
 const useUnitStore = create((set, get) => ({
   unitInfo: null,
+  hydrated: false,
   /**
    * 세대 정보를 상태와 스토리지에 저장
    * @param {object|null} info
@@ -36,7 +37,7 @@ const useUnitStore = create((set, get) => ({
    */
   setUnitInfo: async (info) => {
     const normalized = normalizeUnitInfo(info);
-    set({ unitInfo: normalized });
+    set({ unitInfo: normalized, hydrated: true });
 
     if (normalized) {
       await setItem(STORAGE_KEY, JSON.stringify(normalized));
@@ -52,18 +53,18 @@ const useUnitStore = create((set, get) => ({
     const stored = await getItem(STORAGE_KEY);
 
     if (!stored) {
-      set({ unitInfo: null });
+      set({ unitInfo: null, hydrated: true });
       return null;
     }
 
     try {
       const parsed = JSON.parse(stored);
       const normalized = normalizeUnitInfo(parsed);
-      set({ unitInfo: normalized });
+      set({ unitInfo: normalized, hydrated: true });
       return normalized;
     } catch (error) {
       console.warn('unitInfo 파싱 실패:', error);
-      set({ unitInfo: null });
+      set({ unitInfo: null, hydrated: true });
       await removeItem(STORAGE_KEY);
       return null;
     }
@@ -73,7 +74,7 @@ const useUnitStore = create((set, get) => ({
    * @returns {Promise<void>}
    */
   clearUnitInfo: async () => {
-    set({ unitInfo: null });
+    set({ unitInfo: null, hydrated: true });
     await deactivateCurrentFcmToken();
     await removeItem(STORAGE_KEY);
   },

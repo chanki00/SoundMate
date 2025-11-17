@@ -1,7 +1,7 @@
 // app/_layout.js (수정본)
 import * as Font from 'expo-font';
 import * as Notifications from 'expo-notifications';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useRouter, useSegments } from 'expo-router';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { useCallback, useEffect, useState } from 'react';
 import { Platform, SafeAreaView, View } from 'react-native';
@@ -27,8 +27,10 @@ export default function RootLayout() {
   const router = useRouter();
   const [ready, setReady] = useState(false);
   const unitInfo = useUnitStore(state => state.unitInfo);
+  const hydrated = useUnitStore(state => state.hydrated);
   const loadUnitInfo = useUnitStore(state => state.loadUnitInfo);
   const roomId = unitInfo?.roomId ?? null;
+  const segments = useSegments();
   const enqueueNotification = useNotificationQueueStore(state => state.enqueue);
   const shiftNotification = useNotificationQueueStore(state => state.shift);
   const currentNotification = useNotificationQueueStore(state =>
@@ -199,10 +201,31 @@ export default function RootLayout() {
   }, []);
 
   useEffect(() => {
-    loadUnitInfo().catch(error => {
-      console.warn('세대 정보 로드 실패:', error);
-    });
-  }, [loadUnitInfo]);
+    if (!hydrated) {
+      loadUnitInfo().catch(error => {
+        console.warn('세대 정보 로드 실패:', error);
+      });
+    }
+  }, [hydrated, loadUnitInfo]);
+
+  const hasUnitInfo = Boolean(unitInfo?.building && unitInfo?.unit && unitInfo?.code);
+  const isInRegisterFlow =
+    segments[0] === 'household-register' ||
+    (segments[0] === 'onboarding' && segments[1] === 'register-household');
+
+  useEffect(() => {
+    if (!ready) return;
+    if (!hydrated) return;
+
+    if (!hasUnitInfo && !isInRegisterFlow) {
+      router.replace('/household-register');
+      return;
+    }
+
+    if (hasUnitInfo && isInRegisterFlow) {
+      router.replace('/(tabs)/home');
+    }
+  }, [ready, hydrated, hasUnitInfo, isInRegisterFlow, router]);
 
   // ✅ 앱 시작 시(웹일 때만) FCM 토큰 발급 & 서버 등록
   useEffect(() => {

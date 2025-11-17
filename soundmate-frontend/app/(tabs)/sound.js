@@ -59,11 +59,6 @@ const toUtc = s => {
   // 오프셋 있으면 그대로 파싱→UTC, 없으면 KST로 가정→UTC
   return hasTZ(s) ? dayjs(s).utc() : dayjs.tz(s, 'Asia/Seoul').utc();
 };
-const toLocalKst = s => {
-  if (!s) return dayjs.invalid();
-  // 오프셋 있으면 해당 타임존→KST, 없으면 KST로 가정
-  return hasTZ(s) ? dayjs(s).tz('Asia/Seoul') : dayjs.tz(s, 'Asia/Seoul');
-};
 
 // ===== 키 생성 =====
 const safeKey = (item, idx) =>
@@ -110,19 +105,20 @@ export default function SoundScreen() {
       setFromText(startKst.format('HH:mm'));
       setToText(nowKst.format('HH:mm'));
 
-      const startUtcISO = startKst.utc().toISOString();
-      const endUtcISO = nowKst.utc().add(1, 'second').toISOString();
+      // KST 기준으로 ISO 문자열 생성
+      const startKstISO = startKst.format();
+      const endKstISO = nowKst.add(1, 'second').format();
 
-      console.log('[sound] params(UTC ISO)', { roomId, start: startUtcISO, end: endUtcISO });
+      console.log('[sound] params(KST ISO)', { roomId, start: startKstISO, end: endKstISO });
 
-      const raw = await getNoiseEvents(roomId, startUtcISO, endUtcISO);
+      const raw = await getNoiseEvents(roomId, startKstISO, endKstISO);
 
-      const startUtc = dayjs(startUtcISO);
-      const endUtc = dayjs(endUtcISO);
+      const startTime = dayjs(startKstISO);
+      const endTime = dayjs(endKstISO);
       const filteredEvents = (Array.isArray(raw) ? raw : []).filter(ev => {
-        const tUtc = toUtc(ev?.startedAt);
-        if (!tUtc.isValid()) return false;
-        return !tUtc.isBefore(startUtc) && tUtc.isBefore(endUtc);
+        const t = dayjs.tz(ev?.startedAt, 'Asia/Seoul');
+        if (!t.isValid()) return false;
+        return !t.isBefore(startTime) && t.isBefore(endTime);
       });
 
       setNoiseEvents(filteredEvents);
@@ -144,7 +140,9 @@ export default function SoundScreen() {
   }, [fetchNoiseEvents]);
 
   const formatTime = dateString => {
-    const d = toLocalKst(dateString);
+    console.log('[sound] formatTime', dateString);
+    // KST 기준으로 시간 표시
+    const d = dayjs.tz(dateString, 'Asia/Seoul');
     return d.isValid() ? d.format('HH:mm') : '--:--';
   };
   const formatDb = db => {
@@ -152,7 +150,7 @@ export default function SoundScreen() {
     return Math.round(db);
   };
   const formatDateLabel = isoDate => {
-    const d = toLocalKst(isoDate);
+    const d = dayjs.tz(isoDate, 'Asia/Seoul');
     return d.isValid() ? d.format('M월 D일 (dd)') : '';
   };
 
@@ -189,13 +187,13 @@ export default function SoundScreen() {
   const decoratedData = useMemo(() => {
     if (!Array.isArray(noiseEvents) || noiseEvents.length === 0) return [];
     // 정렬이 필요하면 아래 주석 해제
-    // const sorted = [...noiseEvents].sort((a, b) => toLocalKst(b.startedAt).valueOf() - toLocalKst(a.startedAt).valueOf());
+    // const sorted = [...noiseEvents].sort((a, b) => dayjs.tz(b.startedAt, 'Asia/Seoul').valueOf() - dayjs.tz(a.startedAt, 'Asia/Seoul').valueOf());
     const sorted = noiseEvents;
 
     const out = [];
     let currentDate = null;
     sorted.forEach(ev => {
-      const d = toLocalKst(ev.startedAt).format('YYYY-MM-DD');
+      const d = dayjs.tz(ev.startedAt, 'Asia/Seoul').format('YYYY-MM-DD');
       if (d !== currentDate) {
         currentDate = d;
         out.push({ _type: 'date', date: d });

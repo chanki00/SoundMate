@@ -20,9 +20,6 @@ import { getNotices } from '../../src/api/notice';
 import useUnitStore from '../../src/store/unitStore';
 import { getRoomDisplayLabel } from '../../src/utils/room';
 
-// 내 호수(프로젝트 전역 값으로 교체 권장)
-const MY_ROOM_ID = 2;
-
 // 레벨(LOW 제거)
 const levelMap = {
   VERY_HIGH: { label: '매우 높음', color: '#E53935' },
@@ -367,7 +364,7 @@ export default function NoticeScreen() {
     const displayUnit = item.roomLabel ?? (item.roomId ? `${item.roomId}호` : '전체 공지');
     const displayDate = formatDateRangeText(item.startDate, item.endDate);
     const displayTime = formatTimeRange(item.startTime, item.endTime);
-    const isMyHome = item?.isMyRoom === true || (item?.roomId && item.roomId === MY_ROOM_ID);
+    const isMyHome = item?.isMyRoom === true || (item?.roomId && item.roomId === roomId);
 
     return (
       <ListCard
