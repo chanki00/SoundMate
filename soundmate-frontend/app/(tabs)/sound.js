@@ -172,13 +172,26 @@ export default function SoundScreen() {
   };
 
   const decoratedData = useMemo(() => {
-    if (!Array.isArray(noiseEvents) || noiseEvents.length === 0) return [];
+    // 더미 데이터 생성
+    const dummyEvent = {
+      id: 'dummy-1',
+      startedAt: dayjs().subtract(30, 'minute').format(),
+      endedAt: dayjs().subtract(25, 'minute').format(),
+      avgDb: 65,
+      maxDb: 72,
+      chips: [
+        { text: '대화', percent: 85 },
+        { text: '음악', percent: 15 },
+      ],
+    };
 
-    const sorted = noiseEvents;
+    const events = Array.isArray(noiseEvents) ? noiseEvents : [];
+    // 더미 데이터를 맨 앞에 추가
+    const allEvents = [dummyEvent, ...events];
 
     const out = [];
     let currentDate = null;
-    sorted.forEach(ev => {
+    allEvents.forEach(ev => {
       const d = dayjs.tz(ev.startedAt, 'Asia/Seoul').format('YYYY-MM-DD');
       if (d !== currentDate) {
         currentDate = d;
@@ -305,7 +318,7 @@ export default function SoundScreen() {
           }
           extraData={expanded}
           style={styles.list}
-          contentContainerStyle={styles.body}
+          contentContainerStyle={[styles.body, isMobile && styles.bodyMobile]}
           showsVerticalScrollIndicator={true}
           removeClippedSubviews={false}
           onScroll={handleScroll}
@@ -503,6 +516,9 @@ const styles = StyleSheet.create({
   list: { flex: 1, alignSelf: 'stretch' },
 
   body: { paddingHorizontal: 20, paddingTop: 6, paddingBottom: 24 },
+  bodyMobile: {
+    paddingHorizontal: 12, // 모바일에서 좌우 여백 줄여서 카드 너비 확대
+  },
 
   dateDividerWrap: {
     width: '100%',

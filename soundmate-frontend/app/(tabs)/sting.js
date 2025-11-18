@@ -470,7 +470,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   headerBtn: {
-    marginLeft: 8,
+    marginLeft: 4,
     paddingHorizontal: 8,
     paddingVertical: 6,
     borderRadius: 8,

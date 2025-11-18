@@ -29,6 +29,7 @@ export default function NotificationSheet({
   initialTab = '전체',
   tabs = ['전체', '찌르기 알림', '내 찌르기', '내 소리'],
 }) {
+  const isMobile = SCREEN_W < 420;
   const [isFlushing, setIsFlushing] = useState(false);
   const [activeTab, setActiveTab] = useState(initialTab);
   const [items, setItems] = useState([]);
@@ -226,6 +227,7 @@ export default function NotificationSheet({
               size="sm"
               fullWidth={true}
               customPaddingVertical={6}
+              customFontSize={isMobile ? 11 : undefined}
               activeColor={COLORS.primary}
               activeTextColor="#FFFFFF"
               inactiveColor="#666"
