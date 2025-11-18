@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "soundmate",
+    "name": "SoundMate",
     "slug": "soundmate",
     "version": "1.0.0",
     "orientation": "default",
@@ -55,6 +55,12 @@
         "projectId": "20472a9a-69ba-4e8a-82d8-9fc68bc614a1"
       }
     },
-    "owner": "soundmate"
+    "owner": "soundmate",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/20472a9a-69ba-4e8a-82d8-9fc68bc614a1"
+    }
   }
 }
