@@ -12,6 +12,9 @@
       "distribution": "internal"
     },
     "production": {
+      // ▼▼▼ 여기 추가! ▼▼▼
+      "channel": "production",
+
       "android": {
         "buildType": "apk"
       },
