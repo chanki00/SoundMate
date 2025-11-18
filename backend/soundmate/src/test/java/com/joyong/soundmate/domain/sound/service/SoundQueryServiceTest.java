@@ -148,19 +148,37 @@ class SoundQueryServiceTest {
 
         LocalDateTime base = LocalDateTime.now().withNano(0);
 
-        SoundData earliest = soundDataRepository.save(SoundData.builder()
+        SoundData earliest = SoundData.builder()
                 .room(myRoom)
                 .startedAt(base.minusMinutes(20))
                 .avgdB(60L)
                 .maxdB(70L)
+                .build();
+        earliest.addType(SoundType.builder()
+                .label(SoundLabel.HAMMER)
+                .confidence(80.0)
                 .build());
+        earliest.addType(SoundType.builder()
+                .label(SoundLabel.DOG_BARK)
+                .confidence(70.0)
+                .build());
+        earliest = soundDataRepository.save(earliest);
 
-        SoundData louderWithinWindow = soundDataRepository.save(SoundData.builder()
+        SoundData louderWithinWindow = SoundData.builder()
                 .room(myRoom)
                 .startedAt(earliest.getStartedAt().plusMinutes(2))
                 .avgdB(65L)
                 .maxdB(90L)
+                .build();
+        louderWithinWindow.addType(SoundType.builder()
+                .label(SoundLabel.HAMMER)
+                .confidence(85.0)
                 .build());
+        louderWithinWindow.addType(SoundType.builder()
+                .label(SoundLabel.DOG_BARK)
+                .confidence(75.0)
+                .build());
+        louderWithinWindow = soundDataRepository.save(louderWithinWindow);
 
         SoundData separateCluster = soundDataRepository.save(SoundData.builder()
                 .room(myRoom)
@@ -182,7 +200,77 @@ class SoundQueryServiceTest {
     }
 
     @Test
-    void getMyNoiseEvents_filtersOutLowConfidenceTypes() {
+    void getMyNoiseEvents_keepsEventsWithDifferentConfidenceOrdersWithinWindow() {
+        Apt apt = aptRepository.save(Apt.builder().build());
+        Room myRoom = roomRepository.save(Room.builder()
+                .label("205호")
+                .floor(2L)
+                .stack(2L)
+                .apartment(apt)
+                .build());
+
+        LocalDateTime base = LocalDateTime.now().withNano(0);
+
+        SoundData orderABC = SoundData.builder()
+                .room(myRoom)
+                .startedAt(base.minusMinutes(5))
+                .avgdB(70L)
+                .maxdB(75L)
+                .build();
+        orderABC.addType(SoundType.builder()
+                .label(SoundLabel.HAMMER)
+                .confidence(95.0)
+                .build());
+        orderABC.addType(SoundType.builder()
+                .label(SoundLabel.DOG_BARK)
+                .confidence(90.0)
+                .build());
+        orderABC.addType(SoundType.builder()
+                .label(SoundLabel.PIANO)
+                .confidence(80.0)
+                .build());
+        soundDataRepository.save(orderABC);
+
+        SoundData orderBAC = SoundData.builder()
+                .room(myRoom)
+                .startedAt(orderABC.getStartedAt().plusMinutes(1))
+                .avgdB(72L)
+                .maxdB(78L)
+                .build();
+        orderBAC.addType(SoundType.builder()
+                .label(SoundLabel.DOG_BARK)
+                .confidence(96.0)
+                .build());
+        orderBAC.addType(SoundType.builder()
+                .label(SoundLabel.HAMMER)
+                .confidence(92.0)
+                .build());
+        orderBAC.addType(SoundType.builder()
+                .label(SoundLabel.PIANO)
+                .confidence(70.0)
+                .build());
+        soundDataRepository.save(orderBAC);
+
+        List<NoiseEventResponse> responses = soundQueryService.getMyNoiseEvents(
+                myRoom.getId(),
+                base.minusMinutes(30),
+                base
+        );
+
+        assertThat(responses).hasSize(2);
+        List<List<SoundLabel>> labelOrders = responses.stream()
+                .map(response -> response.types().stream()
+                        .map(type -> type.label())
+                        .toList())
+                .toList();
+        assertThat(labelOrders).containsExactlyInAnyOrder(
+                List.of(SoundLabel.HAMMER, SoundLabel.DOG_BARK, SoundLabel.PIANO),
+                List.of(SoundLabel.DOG_BARK, SoundLabel.HAMMER, SoundLabel.PIANO)
+        );
+    }
+
+    @Test
+    void getMyNoiseEvents_returnsTopThreeTypesSortedByConfidence() {
         Apt apt = aptRepository.save(Apt.builder().build());
         Room myRoom = roomRepository.save(Room.builder()
                 .label("204호")
@@ -210,6 +298,16 @@ class SoundQueryServiceTest {
                 .confidence(40.0)
                 .build());
 
+        event.addType(SoundType.builder()
+                .label(SoundLabel.DOG_BARK)
+                .confidence(80.0)
+                .build());
+
+        event.addType(SoundType.builder()
+                .label(SoundLabel.PIANO)
+                .confidence(10.0)
+                .build());
+
         event = soundDataRepository.save(event);
 
         List<NoiseEventResponse> responses = soundQueryService.getMyNoiseEvents(
@@ -219,8 +317,10 @@ class SoundQueryServiceTest {
         );
 
         assertThat(responses).hasSize(1);
-        assertThat(responses.get(0).types()).hasSize(1);
+        assertThat(responses.get(0).types()).hasSize(3);
         assertThat(responses.get(0).types().get(0).label()).isEqualTo(SoundLabel.HAMMER);
+        assertThat(responses.get(0).types().get(1).label()).isEqualTo(SoundLabel.DOG_BARK);
+        assertThat(responses.get(0).types().get(2).label()).isEqualTo(SoundLabel.CAT_MEOW);
     }
 
     @Test
