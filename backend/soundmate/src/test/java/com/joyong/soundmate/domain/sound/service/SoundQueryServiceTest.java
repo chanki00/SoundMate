@@ -68,7 +68,7 @@ class SoundQueryServiceTest {
                 .build();
         recentEvent.addType(SoundType.builder()
                 .label(SoundLabel.HAMMER)
-                .confidence(80.0)
+                .confidence(95.0)
                 .build());
         recentEvent = soundDataRepository.save(recentEvent);
         log.info("Saved recentEvent id={} start={} avgDb={} maxDb={}",
@@ -134,6 +134,93 @@ class SoundQueryServiceTest {
 
         assertThat(responses.get(1).soundDataId()).isEqualTo(olderEvent.getId());
         assertThat(responses.get(1).types()).isEmpty();
+    }
+
+    @Test
+    void getMyNoiseEvents_groupsEventsWithinThreeMinutesAndSelectsHighestMaxDb() {
+        Apt apt = aptRepository.save(Apt.builder().build());
+        Room myRoom = roomRepository.save(Room.builder()
+                .label("203호")
+                .floor(2L)
+                .stack(2L)
+                .apartment(apt)
+                .build());
+
+        LocalDateTime base = LocalDateTime.now().withNano(0);
+
+        SoundData earliest = soundDataRepository.save(SoundData.builder()
+                .room(myRoom)
+                .startedAt(base.minusMinutes(20))
+                .avgdB(60L)
+                .maxdB(70L)
+                .build());
+
+        SoundData louderWithinWindow = soundDataRepository.save(SoundData.builder()
+                .room(myRoom)
+                .startedAt(earliest.getStartedAt().plusMinutes(2))
+                .avgdB(65L)
+                .maxdB(90L)
+                .build());
+
+        SoundData separateCluster = soundDataRepository.save(SoundData.builder()
+                .room(myRoom)
+                .startedAt(base.minusMinutes(10))
+                .avgdB(90L)
+                .maxdB(95L)
+                .build());
+
+        List<NoiseEventResponse> responses = soundQueryService.getMyNoiseEvents(
+                myRoom.getId(),
+                base.minusMinutes(40),
+                base
+        );
+
+        assertThat(responses).hasSize(2);
+        assertThat(responses.get(0).soundDataId()).isEqualTo(separateCluster.getId());
+        assertThat(responses.get(1).soundDataId()).isEqualTo(louderWithinWindow.getId());
+        assertThat(responses.get(1).soundDataId()).isNotEqualTo(earliest.getId());
+    }
+
+    @Test
+    void getMyNoiseEvents_filtersOutLowConfidenceTypes() {
+        Apt apt = aptRepository.save(Apt.builder().build());
+        Room myRoom = roomRepository.save(Room.builder()
+                .label("204호")
+                .floor(2L)
+                .stack(2L)
+                .apartment(apt)
+                .build());
+
+        LocalDateTime base = LocalDateTime.now().withNano(0);
+
+        SoundData event = SoundData.builder()
+                .room(myRoom)
+                .startedAt(base.minusMinutes(5))
+                .avgdB(80L)
+                .maxdB(85L)
+                .build();
+
+        event.addType(SoundType.builder()
+                .label(SoundLabel.HAMMER)
+                .confidence(95.0)
+                .build());
+
+        event.addType(SoundType.builder()
+                .label(SoundLabel.CAT_MEOW)
+                .confidence(40.0)
+                .build());
+
+        event = soundDataRepository.save(event);
+
+        List<NoiseEventResponse> responses = soundQueryService.getMyNoiseEvents(
+                myRoom.getId(),
+                base.minusMinutes(30),
+                base
+        );
+
+        assertThat(responses).hasSize(1);
+        assertThat(responses.get(0).types()).hasSize(1);
+        assertThat(responses.get(0).types().get(0).label()).isEqualTo(SoundLabel.HAMMER);
     }
 
     @Test
