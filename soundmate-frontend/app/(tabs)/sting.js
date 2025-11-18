@@ -271,7 +271,7 @@ export default function StingScreen() {
         </View>
       )}
 
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView contentContainerStyle={[styles.body, isMobile && styles.bodyMobile]}>
         {rows.map(row => {
           const isOpen = openSet.has(row.id);
           const isSelected = selectedIds.has(row.id);
@@ -470,7 +470,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   headerBtn: {
-    marginLeft: 8,
+    marginLeft: 4,
     paddingHorizontal: 8,
     paddingVertical: 6,
     borderRadius: 8,
@@ -497,6 +497,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 6,
     paddingBottom: 120, // ✅ 하단 바 커진 만큼 공간 확보
+  },
+  bodyMobile: {
+    paddingHorizontal: 12, // 모바일에서 좌우 여백 줄여서 카드 너비 확대
   },
 
   cardWrap: {
