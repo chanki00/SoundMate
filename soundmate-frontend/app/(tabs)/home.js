@@ -4,6 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import React from 'react';
 import { Image, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import NavBar from '../../components/NavBar';
 import { Text } from '../../components/Themed';
 import useUnitStore from '../../src/store/unitStore';
@@ -13,12 +14,17 @@ import { getRoomDisplayLabel } from '../../src/utils/room';
 const LOGO = require('../../assets/images/logo_white.png');
 
 export default function Home() {
+  const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const isWide = width >= 720;
   const isS10 = width < 420; // 갤럭시 S10 (모바일) - 420px 미만
   const isTab = width >= 420; // 갤럭시 탭 (태블릿) - 420px 이상
   const unitInfo = useUnitStore(state => state.unitInfo);
   const navTitle = getRoomDisplayLabel(unitInfo);
+  
+  // 홈 화면에서는 탭바가 숨겨져 있지만, 다른 화면과의 일관성을 위해 여백 확보
+  // SafeArea 하단 여백 + 추가 여백 (홀펀치 디스플레이 대응)
+  const bottomPadding = Math.max(32, insets.bottom + 16);
 
   // 🔧 전체 영역 너비 및 간격 설정
   const contentMaxW = Math.min(width * 0.92, 1080);
@@ -40,7 +46,7 @@ export default function Home() {
       colors={['#F77735', '#E4A148']}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
-      style={styles.gradient}
+      style={[styles.gradient, { paddingBottom: bottomPadding, paddingTop: Math.max(8, insets.top) }]}
     >
       {/* 상단 NavBar */}
       {/* 갤럭시 S10일 때만 네비게이션 바 위치 20px 아래로 */}

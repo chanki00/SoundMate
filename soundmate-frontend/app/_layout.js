@@ -33,9 +33,22 @@ export default function RootLayout() {
   const segments = useSegments();
   const enqueueNotification = useNotificationQueueStore(state => state.enqueue);
   const shiftNotification = useNotificationQueueStore(state => state.shift);
+  const notificationQueue = useNotificationQueueStore(state => state.queue);
   const currentNotification = useNotificationQueueStore(state =>
     state.queue.length ? state.queue[0] : null,
   );
+
+  // 디버깅: 알림 큐 상태 추적
+  useEffect(() => {
+    if (notificationQueue.length > 0) {
+      console.log('[PopUp Debug] Notification queue updated:', {
+        queueLength: notificationQueue.length,
+        currentNotification,
+        visible: !!currentNotification,
+        queue: notificationQueue,
+      });
+    }
+  }, [notificationQueue, currentNotification]);
 
   const formatTimeLabel = useCallback(timestamp => {
     if (!timestamp) {
@@ -76,14 +89,33 @@ export default function RootLayout() {
   const normalizeNotificationPayload = useCallback(
     raw => {
       if (!raw) return null;
+      
+      // 🔍 디버깅: raw payload 전체 구조 확인
+      console.log('[normalizeNotificationPayload] Raw payload structure:', {
+        hasRequest: !!raw?.request,
+        hasNotification: !!raw?.notification,
+        hasContent: !!raw?.content,
+        hasData: !!raw?.data,
+        rawKeys: raw ? Object.keys(raw) : [],
+      });
+
       const content = raw?.request?.content ?? raw?.notification ?? raw?.content ?? {};
+      
+      // Firebase 포그라운드 메시지의 경우 raw.data에 직접 접근
       const mergedData =
-        content?.data ??
         raw?.data ??
+        content?.data ??
         (raw?.request?.content ? raw?.request?.content?.data : undefined) ??
         {};
       const data = ensureObject(mergedData);
 
+      // 🔍 디버깅: data 객체 확인
+      console.log('[normalizeNotificationPayload] Extracted data:', {
+        dataKeys: Object.keys(data),
+        data,
+      });
+
+      // 타입 찾기: 더 많은 경로 확인
       const typeCandidate =
         data?.alarmType ??
         data?.type ??
@@ -91,7 +123,11 @@ export default function RootLayout() {
         data?.alarm_type ??
         content?.data?.alarmType ??
         content?.data?.type ??
-        content?.data?.category;
+        content?.data?.category ??
+        raw?.alarmType ??
+        raw?.type;
+
+      console.log('[normalizeNotificationPayload] Type candidate:', typeCandidate);
 
       const type = typeof typeCandidate === 'string' ? typeCandidate.trim().toUpperCase() : null;
 
@@ -161,12 +197,20 @@ export default function RootLayout() {
         return;
       }
 
+      console.log('[handleAlarmPayload] ✅ Enqueueing notification:', {
+        type: normalized.type,
+        title: normalized.title,
+        message: normalized.message,
+      });
+
       enqueueNotification({
         type: normalized.type,
         title: normalized.title,
         message: normalized.message,
         timeLabel: formatTimeLabel(normalized.timestamp),
       });
+
+      console.log('[handleAlarmPayload] ✅ Notification enqueued successfully');
     },
     [enqueueNotification, formatTimeLabel, normalizeNotificationPayload],
   );
