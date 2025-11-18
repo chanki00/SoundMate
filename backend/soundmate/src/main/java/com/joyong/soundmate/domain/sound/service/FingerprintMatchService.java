@@ -115,7 +115,7 @@ public class FingerprintMatchService {
                 && precision >= MIN_PRECISION
                 && offsetStd <= MAX_OFFSET_STD;
 
-        log.debug("매칭 결과: matched={}, total={}, precision={}, std={}, isMatch={}",
+        log.info("매칭 결과: matched={}, total={}, precision={}, std={}, isMatch={}",
                 matchedCount, totalOffsets, String.format("%.2f", precision),
                 String.format("%.3f", offsetStd), isMatch);
 
@@ -143,7 +143,7 @@ public class FingerprintMatchService {
                         0.33
         );
 
-        log.debug("신뢰도 계산: matched={}, precision={}, distance={}, dbDiff={}, factor={} → {}%",
+        log.info("신뢰도 계산: matched={}, precision={}, distance={}, dbDiff={}, factor={} → {}%",
                 matchedCount,
                 String.format("%.2f", precision),
                 String.format("%.2f", distance),
