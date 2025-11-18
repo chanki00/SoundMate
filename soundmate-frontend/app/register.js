@@ -3,6 +3,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useNavigation } from 'expo-router';
 import React, { useLayoutEffect, useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import BaseButton from '../components/BaseButton';
 import DateTimePicker from '../components/DateTimePicker';
@@ -84,6 +85,7 @@ const getNoiseLevelForAPI = level => {
 };
 
 export default function RegisterScreen() {
+  const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const unitInfo = useUnitStore(state => state.unitInfo);
   const roomId = unitInfo?.roomId ?? null;
@@ -228,7 +230,10 @@ export default function RegisterScreen() {
 
       <ScrollView
         style={styles.content}
-        contentContainerStyle={styles.contentContainer}
+        contentContainerStyle={[
+          styles.contentContainer,
+          { paddingBottom: Math.max(24, insets.bottom + 24) },
+        ]}
         showsVerticalScrollIndicator
       >
         <View style={styles.formWrapper}>

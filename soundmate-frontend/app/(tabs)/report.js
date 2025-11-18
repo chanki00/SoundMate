@@ -10,6 +10,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, G, Path } from 'react-native-svg';
 import NavBar from '../../components/NavBar';
 import PageHeader from '../../components/PageHeader';
@@ -141,6 +142,7 @@ function buildDurationSeries(summary, roomId) {
 }
 
 export default function Report() {
+  const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const screenWidth = width; // 페이징 기준 폭
   const contentWidth = Math.min(width, CONTENT_MAX_WIDTH);
@@ -350,7 +352,10 @@ export default function Report() {
             {/* PAGE 1 */}
             <ScrollView
               style={[styles.page, { width: screenWidth }]}
-              contentContainerStyle={styles.pageContent}
+              contentContainerStyle={[
+                styles.pageContent,
+                { paddingBottom: Math.max(32, insets.bottom + 32) },
+              ]}
               showsVerticalScrollIndicator={false}
               nestedScrollEnabled={true}
             >
@@ -404,7 +409,10 @@ export default function Report() {
             {/* PAGE 2 — 일별 소음 그래프 */}
             <ScrollView
               style={[styles.page, { width: screenWidth }]}
-              contentContainerStyle={styles.pageContent}
+              contentContainerStyle={[
+                styles.pageContent,
+                { paddingBottom: Math.max(32, insets.bottom + 32) },
+              ]}
               showsVerticalScrollIndicator={false}
               nestedScrollEnabled={true}
             >
@@ -421,7 +429,10 @@ export default function Report() {
             {/* PAGE 3 — 소리 유형 분석 (Top3 + 파이) */}
             <ScrollView
               style={[styles.page, { width: screenWidth }]}
-              contentContainerStyle={styles.pageContent}
+              contentContainerStyle={[
+                styles.pageContent,
+                { paddingBottom: Math.max(32, insets.bottom + 32) },
+              ]}
               showsVerticalScrollIndicator={false}
               nestedScrollEnabled={true}
             >

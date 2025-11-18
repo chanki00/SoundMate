@@ -17,6 +17,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ListCard from '../../components/ListCard';
 import NavBar from '../../components/NavBar';
 import PageHeader from '../../components/PageHeader';
@@ -58,6 +59,7 @@ const safeKey = (item, idx) =>
   `${item?.startedAt ?? 't'}-${item?.endedAt ?? 'e'}-${item?.maxDb ?? 'm'}-${item?.avgDb ?? 'a'}-${idx ?? 'i'}`;
 
 export default function SoundScreen() {
+  const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const isMobile = width < 420;
 
@@ -318,7 +320,11 @@ export default function SoundScreen() {
           }
           extraData={expanded}
           style={styles.list}
-          contentContainerStyle={[styles.body, isMobile && styles.bodyMobile]}
+          contentContainerStyle={[
+            styles.body,
+            isMobile && styles.bodyMobile,
+            { paddingBottom: Math.max(24, insets.bottom + 24) },
+          ]}
           showsVerticalScrollIndicator={true}
           removeClippedSubviews={false}
           onScroll={handleScroll}

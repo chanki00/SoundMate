@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { Calendar } from 'react-native-calendars';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ListCard from '../../components/ListCard';
 import NavBar from '../../components/NavBar';
 import PageHeader from '../../components/PageHeader';
@@ -106,6 +107,7 @@ const isEventEnded = (endDateStr, endTimeStr) => {
 };
 
 export default function NoticeScreen() {
+  const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const isWide = width >= 900;
   const isMobile = width < 420;
@@ -529,7 +531,10 @@ export default function NoticeScreen() {
                   <FlatList
                     data={filteredEvents}
                     keyExtractor={(item, index) => (item.noticeId ?? item.id ?? index).toString()}
-                    contentContainerStyle={styles.listContainer}
+                    contentContainerStyle={[
+                      styles.listContainer,
+                      { paddingBottom: Math.max(24, insets.bottom + 24) },
+                    ]}
                     renderItem={renderItem}
                     showsVerticalScrollIndicator
                   />
@@ -553,7 +558,10 @@ export default function NoticeScreen() {
             <FlatList
               data={filteredEvents}
               keyExtractor={(item, index) => (item.noticeId ?? item.id ?? index).toString()}
-              contentContainerStyle={styles.listContainer}
+              contentContainerStyle={[
+                styles.listContainer,
+                { paddingBottom: Math.max(24, insets.bottom + 24) },
+              ]}
               ListHeaderComponent={
                 <View style={isMobile && styles.filterHeaderWrapper}>
                   <FilterPane />
@@ -581,7 +589,10 @@ export default function NoticeScreen() {
                   <Text style={styles.emptyText}>등록된 소음 일정가 없습니다.</Text>
                 </View>
               }
-              contentContainerStyle={styles.listContainer}
+              contentContainerStyle={[
+                styles.listContainer,
+                { paddingBottom: Math.max(24, insets.bottom + 24) },
+              ]}
             />
           )}
         </>

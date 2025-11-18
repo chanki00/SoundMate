@@ -14,6 +14,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ListCard from '../../components/ListCard';
 import NavBar from '../../components/NavBar';
 import PageHeader from '../../components/PageHeader';
@@ -53,6 +54,7 @@ function toTimeLabel(date = new Date()) {
 }
 
 export default function StingScreen() {
+  const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const isMobile = width < 420;
 
@@ -271,7 +273,13 @@ export default function StingScreen() {
         </View>
       )}
 
-      <ScrollView contentContainerStyle={[styles.body, isMobile && styles.bodyMobile]}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.body,
+          isMobile && styles.bodyMobile,
+          { paddingBottom: Math.max(24, insets.bottom + 24) },
+        ]}
+      >
         {rows.map(row => {
           const isOpen = openSet.has(row.id);
           const isSelected = selectedIds.has(row.id);
@@ -409,7 +417,7 @@ export default function StingScreen() {
 
       {/* ✅ 하단 액션바: 1개 이상 선택 시 */}
       {selectedCount > 0 && (
-        <View style={styles.bottomBar}>
+        <View style={[styles.bottomBar, { paddingBottom: Math.max(18, insets.bottom + 18) }]}>
           <Text style={styles.bottomBarText}>{selectedCount}개 선택됨</Text>
 
           <Pressable

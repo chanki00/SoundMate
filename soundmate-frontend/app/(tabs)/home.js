@@ -4,6 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import React from 'react';
 import { Image, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { widthPercentageToDP as wp, heightPercentageToDP as hp } from 'react-native-responsive-screen';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import NavBar from '../../components/NavBar';
 import { Text } from '../../components/Themed';
@@ -22,9 +23,9 @@ export default function Home() {
   const unitInfo = useUnitStore(state => state.unitInfo);
   const navTitle = getRoomDisplayLabel(unitInfo);
   
-  // 홈 화면에서는 탭바가 숨겨져 있지만, 다른 화면과의 일관성을 위해 여백 확보
-  // SafeArea 하단 여백 + 추가 여백 (홀펀치 디스플레이 대응)
-  const bottomPadding = Math.max(32, insets.bottom + 16);
+  // 홈 화면에서는 탭바가 숨겨져 있지만, 마지막 버튼이 잘리지 않도록 최소한의 여백만 추가
+  // 기존 스타일의 paddingBottom: 24를 유지하고, SafeArea 하단 여백만 추가 (홀펀치 디스플레이 대응)
+  const bottomPadding = 24 + (insets.bottom > 0 ? insets.bottom : 0);
 
   // 🔧 전체 영역 너비 및 간격 설정
   const contentMaxW = Math.min(width * 0.92, 1080);
@@ -46,11 +47,20 @@ export default function Home() {
       colors={['#F77735', '#E4A148']}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
-      style={[styles.gradient, { paddingBottom: bottomPadding, paddingTop: Math.max(8, insets.top) }]}
+      style={[
+        styles.gradient,
+        {
+          // 하단: 기존 24px + SafeArea 하단 여백 (홀펀치 디스플레이 대응)
+          paddingBottom: bottomPadding,
+          // 상단: SafeArea 상단 여백은 NavBar의 paddingTop과 겹치지 않도록 처리
+          // NavBar가 상단에 있으므로 gradient 자체의 paddingTop은 최소화
+          paddingTop: 0,
+        },
+      ]}
     >
       {/* 상단 NavBar */}
-      {/* 갤럭시 S10일 때만 네비게이션 바 위치 20px 아래로 */}
-      <View style={{ paddingTop: isS10 ? 20 : 8 }}>
+      {/* SafeArea 상단 여백 + 기존 여백 */}
+      <View style={{ paddingTop: Math.max(isS10 ? 20 : 8, insets.top || (isS10 ? 20 : 8)) }}>
         <NavBar
           title={navTitle}
           showBottomBorder={false}
