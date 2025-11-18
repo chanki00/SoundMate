@@ -154,10 +154,25 @@ export default function NoticeScreen() {
     fetchNotices();
   }, [fetchNotices]);
 
-  // 정렬
+  // 정렬 - 시작일, 시작시간, ID 기준 오름차순 정렬
   const sortedEvents = useMemo(() => {
     const arr = Array.isArray(events) ? [...events] : [];
     arr.sort((a, b) => {
+      const dateA = a.startDate || '';
+      const dateB = b.startDate || '';
+
+      // 날짜 문자열 비교 (YYYY-MM-DD 형식)
+      // 오름차순 정렬 (과거 날짜가 먼저)
+      if (dateA < dateB) return -1;
+      if (dateA > dateB) return 1;
+
+      // 날짜가 같으면 시작 시간으로 정렬 (오름차순)
+      const timeA = a.startTime || '';
+      const timeB = b.startTime || '';
+      if (timeA < timeB) return -1;
+      if (timeA > timeB) return 1;
+
+      // 날짜와 시간이 모두 같으면 ID로 정렬 (오름차순)
       const idA = (a.noticeId ?? a.id ?? '').toString();
       const idB = (b.noticeId ?? b.id ?? '').toString();
       return idA.localeCompare(idB);
@@ -539,14 +554,22 @@ export default function NoticeScreen() {
               data={filteredEvents}
               keyExtractor={(item, index) => (item.noticeId ?? item.id ?? index).toString()}
               contentContainerStyle={styles.listContainer}
-              ListHeaderComponent={<FilterPane />}
+              ListHeaderComponent={
+                <View style={isMobile && styles.filterHeaderWrapper}>
+                  <FilterPane />
+                </View>
+              }
               renderItem={renderItem}
               showsVerticalScrollIndicator
             />
           ) : (
             <FlatList
               data={[]}
-              ListHeaderComponent={<FilterPane />}
+              ListHeaderComponent={
+                <View style={isMobile && styles.filterHeaderWrapper}>
+                  <FilterPane />
+                </View>
+              }
               ListEmptyComponent={
                 <View style={styles.emptyState}>
                   <MaterialCommunityIcons
@@ -686,6 +709,10 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: 'space-between',
     paddingBottom: 16,
+  },
+  // 모바일: 헤더와 필터 박스 사이 여백
+  filterHeaderWrapper: {
+    marginTop: 24,
   },
 
   filterRow: { gap: 10 },

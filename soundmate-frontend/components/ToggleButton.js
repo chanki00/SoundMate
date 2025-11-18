@@ -28,6 +28,7 @@ export default function TogglePillGroup({
   containerColor = '#EBEAE9',
   elevationWhenActive = 1, // 선택시 살짝 높이감
   customPaddingVertical, // 커스텀 세로 패딩 (선택사항)
+  customFontSize, // 커스텀 폰트 크기 (선택사항)
 }) {
   const theme = useTheme();
 
@@ -91,7 +92,7 @@ export default function TogglePillGroup({
                   styles.label,
                   {
                     color: isActive ? ACTIVE_FG : INACTIVE_FG,
-                    fontSize: tokens.font,
+                    fontSize: customFontSize !== undefined ? customFontSize : tokens.font,
                     fontWeight: isActive ? '600' : '500',
                   },
                 ]}
