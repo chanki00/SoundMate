@@ -21,7 +21,7 @@ export default function Home() {
   const isTab = width >= 420; // 갤럭시 탭 (태블릿) - 420px 이상
   const unitInfo = useUnitStore(state => state.unitInfo);
   const navTitle = getRoomDisplayLabel(unitInfo);
-  
+
   // 홈 화면에서는 탭바가 숨겨져 있지만, 다른 화면과의 일관성을 위해 여백 확보
   // SafeArea 하단 여백 + 추가 여백 (홀펀치 디스플레이 대응)
   const bottomPadding = Math.max(32, insets.bottom + 16);
@@ -46,11 +46,14 @@ export default function Home() {
       colors={['#F77735', '#E4A148']}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
-      style={[styles.gradient, { paddingBottom: bottomPadding, paddingTop: Math.max(8, insets.top) }]}
+      style={[
+        styles.gradient,
+        { paddingBottom: bottomPadding, paddingTop: Math.max(8, insets.top) },
+      ]}
     >
       {/* 상단 NavBar */}
       {/* 모바일에서 네비게이션 바 위 패딩 최소화 */}
-      <View style={{ paddingTop: isS10 ? 4 : 8 }}>
+      <View style={{ paddingTop: isS10 ? 1 : 8 }}>
         <NavBar
           title={navTitle}
           showBottomBorder={false}
