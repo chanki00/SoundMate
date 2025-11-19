@@ -141,7 +141,15 @@ export default function NoticeScreen() {
     setError(null);
     try {
       const data = await getNotices(roomId);
-      setEvents(Array.isArray(data) ? data : []);
+      // API 응답이 배열이 아닌 경우 처리 (data.data 또는 data.items 등)
+      const notices = Array.isArray(data) 
+        ? data 
+        : (data?.data && Array.isArray(data.data) 
+          ? data.data 
+          : (data?.items && Array.isArray(data.items) 
+            ? data.items 
+            : []));
+      setEvents(notices);
     } catch (err) {
       setError('공지 정보를 불러오지 못했습니다. 다시 시도해주세요.');
       setEvents([]);
@@ -166,10 +174,10 @@ export default function NoticeScreen() {
       // 데이터 새로고침
       fetchNotices();
 
-      // 주기적으로 데이터 새로고침 (30초마다) - 다른 세대의 이벤트 등록 확인
+      // 주기적으로 데이터 새로고침 (10초마다) - 다른 세대의 이벤트 등록 확인
       const intervalId = setInterval(() => {
         fetchNotices();
-      }, 30000); // 30초마다
+      }, 10000); // 10초마다
 
       return () => {
         clearInterval(intervalId);
@@ -206,10 +214,10 @@ export default function NoticeScreen() {
   // 필터링
   const filteredEvents = useMemo(() => {
     return sortedEvents.filter(item => {
-      // 종료된 이벤트 제외 (endDate가 없으면 startDate 사용)
-      const eventEndDate = item.endDate || item.startDate;
-      const eventEndTime = item.endTime || item.startTime;
-      if (isEventEnded(eventEndDate, eventEndTime)) return false;
+      // 종료된 이벤트도 표시 (필요시 주석 해제)
+      // const eventEndDate = item.endDate || item.startDate;
+      // const eventEndTime = item.endTime || item.startTime;
+      // if (isEventEnded(eventEndDate, eventEndTime)) return false;
 
       const passLevel =
         selectedLevels.length === 0 || selectedLevels.includes(normalizeLevelKey(item.noiseLevel));
