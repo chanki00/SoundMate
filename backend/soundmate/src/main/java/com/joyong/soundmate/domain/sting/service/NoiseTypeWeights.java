@@ -27,7 +27,7 @@ final class NoiseTypeWeights {
             Map.entry(SoundLabel.VIOLIN,           0.90),
             Map.entry(SoundLabel.PIANO,            0.95),
 
-            Map.entry(SoundLabel.DOG_BARK,         0.90),
+            Map.entry(SoundLabel.DOG_BARK,         3.90),
             Map.entry(SoundLabel.CAT_MEOW,         0.85)
     );
 
