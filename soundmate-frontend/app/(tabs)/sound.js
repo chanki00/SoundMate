@@ -172,26 +172,11 @@ export default function SoundScreen() {
   };
 
   const decoratedData = useMemo(() => {
-    // 더미 데이터 생성
-    const dummyEvent = {
-      id: 'dummy-1',
-      startedAt: dayjs().subtract(30, 'minute').format(),
-      endedAt: dayjs().subtract(25, 'minute').format(),
-      avgDb: 65,
-      maxDb: 72,
-      chips: [
-        { text: '대화', percent: 85 },
-        { text: '음악', percent: 15 },
-      ],
-    };
-
     const events = Array.isArray(noiseEvents) ? noiseEvents : [];
-    // 더미 데이터를 맨 앞에 추가
-    const allEvents = [dummyEvent, ...events];
 
     const out = [];
     let currentDate = null;
-    allEvents.forEach(ev => {
+    events.forEach(ev => {
       const d = dayjs.tz(ev.startedAt, 'Asia/Seoul').format('YYYY-MM-DD');
       if (d !== currentDate) {
         currentDate = d;
