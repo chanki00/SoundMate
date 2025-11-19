@@ -20,11 +20,11 @@
 ### 1.1 사용 스택/버전/IDE
 | 대상 | 언어/런타임/빌드 | 웹서버·WAS | IDE/도구 |
 | --- | --- | --- | --- |
-| 백엔드 (`backend/soundmate`) | Java 17 (Temurin 17-jre), Gradle 8.14.3 Wrapper, Spring Boot 3.5.7 | 내장 Tomcat 10.1.x (8080) | TODO(IntelliJ IDEA 또는 VS Code 등 팀 표준 IDE 버전 기입) |
-| AI 추론 (`soundmate`) | Python 3.10-slim 이미지(소스상 Poetry 3.9 호환), FastAPI 0.115, Uvicorn 0.32 | uvicorn (34210) | TODO(PyCharm/VS Code 버전 기입) |
-| 모바일/웹 앱 (`soundmate-frontend`) | Node.js ≥18 (Expo SDK 54, React Native 0.81.5), npm 10+/yarn, Expo CLI ≥ 10, EAS CLI ≥ 16.24.1 | Expo Dev Server / Static Export | TODO(Android Studio & Xcode 버전 기입) |
-| ML 학습 (`soundmate-ml`) | Python 3.12 Conda env (`environment.yml`), TensorFlow ≥2.17, Librosa ≥0.10 | - | TODO(GPU/쿠다 드라이버 버전 기입) |
-| CI/CD | Jenkins + Docker 24.x, Docker Hub Registry | Docker runtime (app-net) | Jenkins 에이전트 OS/버전 기입 필요 |
+| 백엔드 (`backend/soundmate`) | Java 17 (Temurin 17-jre), Gradle 8.14.3 Wrapper, Spring Boot 3.5.7 | 내장 Tomcat 10.1.x (8080) | IntelliJ IDEA 2025.2.4 |
+| AI 추론 (`soundmate`) | Python 3.10-slim 이미지(소스상 Poetry 3.9 호환), FastAPI 0.115, Uvicorn 0.32 | uvicorn (34210) | docker build로 실행, requirements.txt 참조 |
+| 모바일/웹 앱 (`soundmate-frontend`) | Node.js ≥18 (Expo SDK 54, React Native 0.81.5), npm 10+/yarn, Expo CLI ≥ 10, EAS CLI ≥ 16.24.1 | Expo Dev Server / Static Export | vscode (ver 1.106) |
+| ML 학습 (`soundmate-ml`) | Python 3.12 Conda env (`environment.yml`), TensorFlow ≥2.17, Librosa ≥0.10 | - | docker build로 실행, requirements.txt 참조 |
+| CI/CD | Jenkins + Docker 24.x, Docker Hub Registry | Docker runtime (app-net) | Jenkins 2.528.1 |
 
 ### 1.2 빌드 및 환경 변수
 
@@ -139,7 +139,6 @@ python ml/learn.py                    # /data/DL_data 기준 경로에서 학습
   ```bash
   pg_dump -h postgres -U soundmate -d soundmate -F c -f /backup/soundmate_$(date +%Y%m%d).dump
   ```
-- README 업데이트 시 `작성일: TODO(최신 덤프 반영 날짜)` 형태로 날짜와 저장 위치를 명기해 주세요.
 
 ## 4. 시연 시나리오
 1. **단말 등록 (`/household-register`)**  
@@ -165,5 +164,3 @@ python ml/learn.py                    # /data/DL_data 기준 경로에서 학습
 7. **백엔드/AI 검증 (선택)**  
    - IoT 장치 또는 테스트 클라이언트가 FastAPI `/api/ai/noise-classify`에 오디오/소음 정보 업로드 → 모델 추론 후 백엔드 `/api/sound/victim-search` 호출, 피해자 탐색 결과를 확인.  
    - `/api/ai/victim-check`는 분류 없이 핑거프린트만 생성해 백엔드로 전달하는 시나리오입니다.
-
-> IDE 버전, 운영용 DB 정보, 최신 덤프 위치 등 레포에서 확인할 수 없는 항목은 `TODO(...)`로 표기했으니 실 사용 전 팀 기준 정보로 교체해 주세요.
