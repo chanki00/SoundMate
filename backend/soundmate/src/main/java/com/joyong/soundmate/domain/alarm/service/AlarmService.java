@@ -70,6 +70,12 @@ public class AlarmService {
         Long receiverRoomId = a.getReceiver().getId();
         Long senderRoomId = a.getSender().getId();
 
+        if (alarmType == AlarmType.STING) {
+            log.debug("[STING] push skipped in AlarmService; handled by StingAlarmHandler. alarmId={}", a.getAlarmId());
+            statusUpdater.update(a.getAlarmId(), SendStatus.SENT, LocalDateTime.now());
+            return;
+        }
+
         var victimTokens = recipients.resolveTokensForRoom(receiverRoomId);
         if (victimTokens != null && !victimTokens.isEmpty()) {
             sendPushPort.sendDataToTokens(
