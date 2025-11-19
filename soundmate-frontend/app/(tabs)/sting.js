@@ -19,7 +19,7 @@ import NavBar from '../../components/NavBar';
 import PageHeader from '../../components/PageHeader';
 import PopUp from '../../components/PopUp'; // ✅ 공용 모달
 import { Text } from '../../components/Themed';
-import { createMultipleStings, getNoiseRanking } from '../../src/api/sting';
+import { createWarningSting, getNoiseRanking } from '../../src/api/sting';
 import useUnitStore from '../../src/store/unitStore';
 import { getRoomDisplayLabel } from '../../src/utils/room';
 
@@ -178,15 +178,34 @@ export default function StingScreen() {
 
     try {
       setSending(true);
-      await createMultipleStings(payload);
 
-      // ✅ 모달 내용 구성 (전송 대상 요약)
-      setPopupTitle('찌르기 완료');
-      setPopupMsg(`${selectedRows.length}개 방에 알림을 보냈어요.`);
-      setPopupTime(toTimeLabel(new Date()));
-      setPopupVisible(true);
+      // ✅ 병렬 처리: 각 찌르기를 개별 요청으로 동시에 전송
+      const promises = payload.map(item => createWarningSting(item));
+      const results = await Promise.allSettled(promises);
 
-      setSelectedIds(new Set()); // 선택 해제
+      // 성공/실패 개수 계산
+      const successCount = results.filter(r => r.status === 'fulfilled').length;
+      const failCount = results.filter(r => r.status === 'rejected').length;
+
+      if (failCount === 0) {
+        // 모두 성공
+        setPopupTitle('찌르기 완료');
+        setPopupMsg(`${successCount}개 방에 알림을 보냈어요.`);
+        setPopupTime(toTimeLabel(new Date()));
+        setPopupVisible(true);
+        setSelectedIds(new Set()); // 선택 해제
+      } else if (successCount > 0) {
+        // 일부 성공
+        setPopupTitle('찌르기 부분 완료');
+        setPopupMsg(`${successCount}개 방에 알림을 보냈어요. (${failCount}개 실패)`);
+        setPopupTime(toTimeLabel(new Date()));
+        setPopupVisible(true);
+        setSelectedIds(new Set()); // 선택 해제
+      } else {
+        // 모두 실패
+        const firstError = results.find(r => r.status === 'rejected')?.reason;
+        throw firstError || new Error('모든 찌르기 전송이 실패했습니다.');
+      }
     } catch (e) {
       // ❗에러도 모달로 보여주기
       setPopupTitle('전송 실패');
@@ -422,7 +441,7 @@ export default function StingScreen() {
             ) : (
               <>
                 <MaterialCommunityIcons name="send" size={24} color="#FFFFFF" />
-                <Text style={styles.sendBtnText}>한 번에 찌르기</Text>
+                <Text style={styles.sendBtnText}>찌르기 요청</Text>
               </>
             )}
           </Pressable>
