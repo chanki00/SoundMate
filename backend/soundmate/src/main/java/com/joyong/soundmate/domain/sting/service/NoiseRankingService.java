@@ -41,7 +41,7 @@ public class NoiseRankingService {
                 .orElseThrow(() -> new IllegalArgumentException("Room not found: " + myRoomId));
 
         LocalTime from = LocalTime.parse(fromStr);
-        LocalTime to   = LocalTime.parse(toStr);
+        LocalTime to   = LocalTime.parse(toStr).plusMinutes(5);
         LocalDate today = LocalDate.now();
 
         LocalDateTime startOfDay = today.atStartOfDay();
