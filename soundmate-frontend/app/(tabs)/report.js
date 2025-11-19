@@ -1,6 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useLocalSearchParams } from 'expo-router';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -175,13 +176,18 @@ export default function Report() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMap, setErrorMap] = useState({});
 
-  // ▶ 리포트 들어올 때마다 무조건 1페이지로 초기화
-  useEffect(() => {
-    setPage(0);
-    if (pagerRef.current) {
-      pagerRef.current.scrollTo({ x: 0, y: 0, animated: false });
-    }
-  }, []);
+  // 홈에서 진입할 때마다 상태 초기화 및 데이터 새로고침
+  useFocusEffect(
+    useCallback(() => {
+      // 페이지 초기화
+      setPage(0);
+      if (pagerRef.current) {
+        pagerRef.current.scrollTo({ x: 0, y: 0, animated: false });
+      }
+      
+      // 데이터 초기화 및 새로고침은 아래 useEffect에서 처리
+    }, [])
+  );
 
   useEffect(() => {
     let cancelled = false;

@@ -1,7 +1,8 @@
 // app/(tabs)/sting.js
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useFocusEffect } from '@react-navigation/native';
 import { router } from 'expo-router';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -127,9 +128,19 @@ export default function StingScreen() {
     }
   }, [computeWindow, roomId]);
 
-  useEffect(() => {
-    fetchRanking();
-  }, [fetchRanking]);
+  // 홈에서 진입할 때마다 상태 초기화 및 데이터 새로고침
+  useFocusEffect(
+    useCallback(() => {
+      // 상태 초기화
+      setOpenSet(new Set());
+      setSelectedIds(new Set());
+      setPopupVisible(false);
+      setErr('');
+
+      // 데이터 새로고침
+      fetchRanking();
+    }, [fetchRanking]),
+  );
 
   const toggleCard = id => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
