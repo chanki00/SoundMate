@@ -1,12 +1,13 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { router } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { router } from 'expo-router';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
   Modal,
   Pressable,
+  RefreshControl,
   StyleSheet,
   TouchableWithoutFeedback,
   useWindowDimensions,
@@ -115,6 +116,7 @@ export default function NoticeScreen() {
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [refreshing, setRefreshing] = useState(false);
   const unitInfo = useUnitStore(state => state.unitInfo);
   const roomId = unitInfo?.roomId ?? null;
   const navTitle = getRoomDisplayLabel(unitInfo);
@@ -131,32 +133,46 @@ export default function NoticeScreen() {
   const [tempStart, setTempStart] = useState(null);
   const [tempEnd, setTempEnd] = useState(null);
 
-  const fetchNotices = useCallback(async () => {
-    if (!roomId) {
-      setEvents([]);
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await getNotices(roomId);
-      // API 응답이 배열이 아닌 경우 처리 (data.data 또는 data.items 등)
-      const notices = Array.isArray(data) 
-        ? data 
-        : (data?.data && Array.isArray(data.data) 
-          ? data.data 
-          : (data?.items && Array.isArray(data.items) 
-            ? data.items 
-            : []));
-      setEvents(notices);
-    } catch (err) {
-      setError('공지 정보를 불러오지 못했습니다. 다시 시도해주세요.');
-      setEvents([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [roomId]);
+  const fetchNotices = useCallback(
+    async (isRefresh = false) => {
+      if (!roomId) {
+        setEvents([]);
+        setLoading(false);
+        setRefreshing(false);
+        return;
+      }
+      if (isRefresh) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
+      }
+      setError(null);
+      try {
+        const data = await getNotices(roomId);
+        // API 응답이 배열이 아닌 경우 처리 (data.data 또는 data.items 등)
+        const notices = Array.isArray(data)
+          ? data
+          : data?.data && Array.isArray(data.data)
+            ? data.data
+            : data?.items && Array.isArray(data.items)
+              ? data.items
+              : [];
+        setEvents(notices);
+      } catch (err) {
+        setError('공지 정보를 불러오지 못했습니다. 다시 시도해주세요.');
+        setEvents([]);
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [roomId],
+  );
+
+  // 새로고침 핸들러
+  const onRefresh = useCallback(() => {
+    fetchNotices(true);
+  }, [fetchNotices]);
 
   // 홈에서 진입할 때마다 상태 초기화 및 데이터 새로고침
   useFocusEffect(
@@ -170,19 +186,10 @@ export default function NoticeScreen() {
       setTempStart(null);
       setTempEnd(null);
       setError(null);
-      
+
       // 데이터 새로고침
       fetchNotices();
-
-      // 주기적으로 데이터 새로고침 (10초마다) - 다른 세대의 이벤트 등록 확인
-      const intervalId = setInterval(() => {
-        fetchNotices();
-      }, 10000); // 10초마다
-
-      return () => {
-        clearInterval(intervalId);
-      };
-    }, [fetchNotices])
+    }, [fetchNotices]),
   );
 
   // 정렬 - 시작일, 시작시간, ID 기준 오름차순 정렬
@@ -309,6 +316,27 @@ export default function NoticeScreen() {
     }
     return marks;
   }, [tempStart, tempEnd]);
+
+  // 새로고침 버튼 컴포넌트
+  const RefreshButton = () => (
+    <Pressable
+      onPress={onRefresh}
+      disabled={refreshing || loading || !isRoomRegistered}
+      style={({ pressed }) => [
+        styles.refreshButtonTop,
+        (refreshing || loading || !isRoomRegistered) && styles.refreshButtonTopDisabled,
+        pressed && !refreshing && !loading && isRoomRegistered && styles.refreshButtonTopPressed,
+      ]}
+      hitSlop={8}
+      accessibilityLabel="새로고침"
+    >
+      <MaterialCommunityIcons
+        name="refresh"
+        size={20}
+        color={refreshing || loading || !isRoomRegistered ? '#BFBFBF' : '#888888'}
+      />
+    </Pressable>
+  );
 
   // 왼쪽 필터 패널 (버튼 포함)
   const FilterPane = () => (
@@ -556,6 +584,10 @@ export default function NoticeScreen() {
 
               {/* ➡️ 오른쪽 리스트(불필요한 하단 여백 제거) */}
               <View style={styles.rightPane}>
+                {/* 새로고침 버튼 */}
+                <View style={styles.refreshButtonContainer}>
+                  <RefreshButton />
+                </View>
                 {hasEvents ? (
                   <FlatList
                     data={filteredEvents}
@@ -563,6 +595,14 @@ export default function NoticeScreen() {
                     contentContainerStyle={styles.listContainer}
                     renderItem={renderItem}
                     showsVerticalScrollIndicator
+                    refreshControl={
+                      <RefreshControl
+                        refreshing={refreshing}
+                        onRefresh={onRefresh}
+                        colors={['#F77735']}
+                        tintColor="#F77735"
+                      />
+                    }
                   />
                 ) : (
                   <View style={[styles.listContainer, { flex: 1 }]}>
@@ -579,26 +619,50 @@ export default function NoticeScreen() {
                 )}
               </View>
             </View>
-          ) : // 좁은 화면: 필터가 상단에, 버튼은 필터 하단에 자연스럽게 표시됨
+          ) : // 좁은 화면: 필터가 상단에, 새로고침 버튼은 필터 하단에 위치
           hasEvents ? (
             <FlatList
               data={filteredEvents}
               keyExtractor={(item, index) => (item.noticeId ?? item.id ?? index).toString()}
               contentContainerStyle={styles.listContainer}
               ListHeaderComponent={
-                <View style={isMobile && styles.filterHeaderWrapper}>
-                  <FilterPane />
+                <View>
+                  <View style={isMobile && styles.filterHeaderWrapper}>
+                    <FilterPane />
+                  </View>
+                  {/* 새로고침 버튼 - 필터 아래 */}
+                  {isMobile && (
+                    <View style={styles.refreshButtonContainer}>
+                      <RefreshButton />
+                    </View>
+                  )}
                 </View>
               }
               renderItem={renderItem}
               showsVerticalScrollIndicator
+              refreshControl={
+                <RefreshControl
+                  refreshing={refreshing}
+                  onRefresh={onRefresh}
+                  colors={['#F77735']}
+                  tintColor="#F77735"
+                />
+              }
             />
           ) : (
             <FlatList
               data={[]}
               ListHeaderComponent={
-                <View style={isMobile && styles.filterHeaderWrapper}>
-                  <FilterPane />
+                <View>
+                  <View style={isMobile && styles.filterHeaderWrapper}>
+                    <FilterPane />
+                  </View>
+                  {/* 새로고침 버튼 - 필터 아래 */}
+                  {isMobile && (
+                    <View style={styles.refreshButtonContainer}>
+                      <RefreshButton />
+                    </View>
+                  )}
                 </View>
               }
               ListEmptyComponent={
@@ -613,6 +677,14 @@ export default function NoticeScreen() {
                 </View>
               }
               contentContainerStyle={styles.listContainer}
+              refreshControl={
+                <RefreshControl
+                  refreshing={refreshing}
+                  onRefresh={onRefresh}
+                  colors={['#F77735']}
+                  tintColor="#F77735"
+                />
+              }
             />
           )}
         </>
@@ -928,4 +1000,39 @@ const styles = StyleSheet.create({
   modalBtnGhostText: { color: '#242424', fontWeight: '800', fontSize: 14 },
   modalBtnPrimary: { backgroundColor: '#F77735' },
   modalBtnPrimaryText: { color: '#FFFFFF', fontWeight: '800', fontSize: 14 },
+
+  // 새로고침 버튼 (리스트 상단)
+  refreshButtonContainer: {
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    paddingBottom: 12,
+    alignItems: 'flex-end',
+  },
+  refreshButtonTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#FFFFFF',
+    backgroundColor: '#FFFFFF',
+  },
+  refreshButtonTopPressed: {
+    backgroundColor: '#FFF3EB',
+    opacity: 0.9,
+  },
+  refreshButtonTopDisabled: {
+    borderColor: '#BFBFBF',
+    backgroundColor: '#F5F5F5',
+  },
+  refreshButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#F77735',
+  },
+  refreshButtonTextDisabled: {
+    color: '#BFBFBF',
+  },
 });
