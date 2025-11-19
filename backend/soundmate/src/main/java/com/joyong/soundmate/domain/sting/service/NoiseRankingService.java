@@ -242,11 +242,11 @@ public class NoiseRankingService {
 
     private List<NoiseChip> chipsFrom(List<SoundType> types) {
         if (types == null || types.isEmpty()) return List.of();
-        // confidence 합을 100%로 정규화, 상위 3개
+        // confidence 합을 100%로 정규화, 상위 2개 (프론트 칩 최대 2개 표기)
         List<SoundType> sorted = types.stream()
                 .sorted(Comparator.comparingDouble(
                         (SoundType st) -> Optional.ofNullable(st.getConfidence()).orElse(0.0)).reversed())
-                .limit(3)
+                .limit(2)
                 .toList();
 
         double sum = sorted.stream()
