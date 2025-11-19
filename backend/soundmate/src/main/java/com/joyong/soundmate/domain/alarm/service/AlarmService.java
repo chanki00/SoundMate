@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.time.LocalDateTime;
 import java.util.Collection;
@@ -32,6 +33,7 @@ public class AlarmService {
     private final ResolveRecipientsPort recipients;
     private final ApplicationEventPublisher eventPublisher;
     private final AlarmStatusUpdater statusUpdater;
+    private final ObjectMapper objectMapper;
 
     @Transactional
     public int markRead(Long alarmId, Long myRoomId) {
@@ -68,6 +70,20 @@ public class AlarmService {
         Long receiverRoomId = a.getReceiver().getId();
         Long senderRoomId = a.getSender().getId();
 
+        var victimTokens = recipients.resolveTokensForRoom(receiverRoomId);
+        if (victimTokens != null && !victimTokens.isEmpty()) {
+            sendPushPort.sendDataToTokens(
+                    victimTokens,
+                    Map.of("payload", safeJson(Map.of(
+                            "alarmType", a.getType().name(),
+                            "senderRoomId", String.valueOf(senderRoomId),
+                            "receiverRoomId", String.valueOf(receiverRoomId),
+                            "body", "이웃이 나를 찔렀습니다."
+                    )))
+            );
+        }
+
+
         // SELF_WARNING 타입 처리: 자기 자신에게만 푸시 전송
         if (alarmType == AlarmType.SELF_WARNING) {
             var tokens = recipients.resolveTokensForRoom(receiverRoomId);
@@ -90,4 +106,9 @@ public class AlarmService {
         // 상태 업데이트
         statusUpdater.update(a.getAlarmId(), SendStatus.SENT, LocalDateTime.now());
     }
+    private String safeJson(Object o) {
+        try { return objectMapper.writeValueAsString(o); }
+        catch (Exception e) { return "{}"; }
+    }
+
 }
