@@ -11,8 +11,9 @@ import java.util.List;
 public interface SoundDataRepository extends JpaRepository<SoundData, Long> {
     // 우리집 제외, 구간 시간내의 소음
     @Query("""
-    select sd
+    select distinct sd
     from SoundData sd
+    left join fetch sd.types st
     where sd.room.id <> :homeId
       and sd.startedAt between :start and :end
     """)
