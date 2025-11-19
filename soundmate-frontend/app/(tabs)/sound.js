@@ -4,6 +4,7 @@ import dayjs from 'dayjs';
 import 'dayjs/locale/ko';
 import timezone from 'dayjs/plugin/timezone';
 import utc from 'dayjs/plugin/utc';
+import { useFocusEffect } from '@react-navigation/native';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -119,9 +120,53 @@ export default function SoundScreen() {
   const selectedFilterLabel =
     TIME_FILTER_OPTIONS.find(opt => opt.value === timeFilter)?.label || '1시간 전';
 
-  useEffect(() => {
-    fetchNoiseEvents();
-  }, [fetchNoiseEvents]);
+  // 홈에서 진입할 때마다 상태 초기화 및 데이터 새로고침
+  useFocusEffect(
+    useCallback(() => {
+      // 상태 초기화
+      setTimeFilter(1);
+      setExpanded({});
+      setShowTimeFilter(false);
+      setShowToTop(false);
+      setErr('');
+      
+      // 스크롤 위치 초기화
+      if (listRef.current) {
+        listRef.current.scrollToOffset({ offset: 0, animated: false });
+      }
+      
+      // timeFilter가 1로 초기화된 후 데이터 새로고침을 위해
+      // 별도로 1시간 필터로 데이터를 불러옴
+      if (roomId) {
+        const refreshData = async () => {
+          try {
+            setIsLoading(true);
+            setErr('');
+
+            const nowKst = dayjs();
+            const startKst = nowKst.subtract(1, 'hour');
+
+            setFromText(startKst.format('HH:mm'));
+            setToText(nowKst.format('HH:mm'));
+
+            const startKstISO = startKst.format();
+            const endKstISO = nowKst.add(1, 'second').format();
+
+            const raw = await getNoiseEvents(roomId, startKstISO, endKstISO);
+            const events = Array.isArray(raw) ? raw : [];
+
+            setNoiseEvents(events);
+          } catch (error) {
+            setErr('소리 이벤트를 불러오는데 실패했습니다.');
+            setNoiseEvents([]);
+          } finally {
+            setIsLoading(false);
+          }
+        };
+        refreshData();
+      }
+    }, [roomId])
+  );
 
   const formatTime = dateString => {
     const d = dayjs.tz(dateString, 'Asia/Seoul');

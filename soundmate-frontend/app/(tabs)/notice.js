@@ -1,6 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -149,9 +150,32 @@ export default function NoticeScreen() {
     }
   }, [roomId]);
 
-  useEffect(() => {
-    fetchNotices();
-  }, [fetchNotices]);
+  // 홈에서 진입할 때마다 상태 초기화 및 데이터 새로고침
+  useFocusEffect(
+    useCallback(() => {
+      // 필터 상태 초기화
+      setSelectedLevels([]);
+      setStartDate(null);
+      setEndDate(null);
+      setSelectedQuick(null);
+      setRangeModalOpen(false);
+      setTempStart(null);
+      setTempEnd(null);
+      setError(null);
+      
+      // 데이터 새로고침
+      fetchNotices();
+
+      // 주기적으로 데이터 새로고침 (30초마다) - 다른 세대의 이벤트 등록 확인
+      const intervalId = setInterval(() => {
+        fetchNotices();
+      }, 30000); // 30초마다
+
+      return () => {
+        clearInterval(intervalId);
+      };
+    }, [fetchNotices])
+  );
 
   // 정렬 - 시작일, 시작시간, ID 기준 오름차순 정렬
   const sortedEvents = useMemo(() => {
