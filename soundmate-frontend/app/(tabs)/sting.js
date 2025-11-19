@@ -43,13 +43,16 @@ function toHHmm(date) {
   return `${hh}:${mm}`;
 }
 
-// 모달 타임 라벨 예: "Nov.10.2025 1:16 PM"
+// 모달 타임 라벨 예: "2025년 11월 10일 오후 1:16"
 function toTimeLabel(date = new Date()) {
-  const m = date.toLocaleString('en-US', { month: 'short' });
-  const d = String(date.getDate());
-  const y = date.getFullYear();
-  const t = date.toLocaleString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
-  return `${m}.${d}.${y} ${t}`;
+  return date.toLocaleString('ko-KR', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  });
 }
 
 export default function StingScreen() {
