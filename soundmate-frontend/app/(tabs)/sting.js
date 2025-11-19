@@ -1,7 +1,8 @@
 // app/(tabs)/sting.js
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useFocusEffect } from '@react-navigation/native';
 import { router } from 'expo-router';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -43,13 +44,16 @@ function toHHmm(date) {
   return `${hh}:${mm}`;
 }
 
-// 모달 타임 라벨 예: "Nov.10.2025 1:16 PM"
+// 모달 타임 라벨 예: "2025년 11월 10일 오후 1:16"
 function toTimeLabel(date = new Date()) {
-  const m = date.toLocaleString('en-US', { month: 'short' });
-  const d = String(date.getDate());
-  const y = date.getFullYear();
-  const t = date.toLocaleString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
-  return `${m}.${d}.${y} ${t}`;
+  return date.toLocaleString('ko-KR', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  });
 }
 
 export default function StingScreen() {
@@ -124,9 +128,19 @@ export default function StingScreen() {
     }
   }, [computeWindow, roomId]);
 
-  useEffect(() => {
-    fetchRanking();
-  }, [fetchRanking]);
+  // 홈에서 진입할 때마다 상태 초기화 및 데이터 새로고침
+  useFocusEffect(
+    useCallback(() => {
+      // 상태 초기화
+      setOpenSet(new Set());
+      setSelectedIds(new Set());
+      setPopupVisible(false);
+      setErr('');
+
+      // 데이터 새로고침
+      fetchRanking();
+    }, [fetchRanking]),
+  );
 
   const toggleCard = id => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
@@ -178,17 +192,24 @@ export default function StingScreen() {
 
     try {
       setSending(true);
-      await createMultipleStings(payload);
+      const result = await createMultipleStings(payload);
+      const successCount = Array.isArray(result) ? result.length : 0;
+      const failCount = Math.max(0, payload.length - successCount);
 
-      // ✅ 모달 내용 구성 (전송 대상 요약)
-      setPopupTitle('찌르기 완료');
-      setPopupMsg(`${selectedRows.length}개 방에 알림을 보냈어요.`);
+      if (successCount === 0) {
+        throw new Error('찌르기 전송이 실패했습니다.');
+      }
+
+      setPopupTitle(failCount > 0 ? '찌르기 부분 완료' : '찌르기 완료');
+      setPopupMsg(
+        failCount > 0
+          ? `${successCount}개 방에 알림을 보냈어요. (${failCount}개 실패)`
+          : `${successCount}개 방에 알림을 보냈어요.`,
+      );
       setPopupTime(toTimeLabel(new Date()));
       setPopupVisible(true);
-
-      setSelectedIds(new Set()); // 선택 해제
+      setSelectedIds(new Set());
     } catch (e) {
-      // ❗에러도 모달로 보여주기
       setPopupTitle('전송 실패');
       setPopupMsg(e?.message || '찌르기 전송 중 문제가 발생했어요.');
       setPopupTime(toTimeLabel(new Date()));
@@ -271,7 +292,7 @@ export default function StingScreen() {
         </View>
       )}
 
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView contentContainerStyle={[styles.body, isMobile && styles.bodyMobile]}>
         {rows.map(row => {
           const isOpen = openSet.has(row.id);
           const isSelected = selectedIds.has(row.id);
@@ -422,7 +443,7 @@ export default function StingScreen() {
             ) : (
               <>
                 <MaterialCommunityIcons name="send" size={24} color="#FFFFFF" />
-                <Text style={styles.sendBtnText}>한 번에 찌르기</Text>
+                <Text style={styles.sendBtnText}>찌르기 요청</Text>
               </>
             )}
           </Pressable>
@@ -449,7 +470,7 @@ export default function StingScreen() {
 
 /* ============ styles ============ */
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: COLORS.bg },
+  screen: { flex: 1, backgroundColor: '#FFFFFF' },
 
   centerTime: {
     flexDirection: 'row',
@@ -470,7 +491,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   headerBtn: {
-    marginLeft: 8,
+    marginLeft: 4,
     paddingHorizontal: 8,
     paddingVertical: 6,
     borderRadius: 8,
@@ -497,6 +518,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 6,
     paddingBottom: 120, // ✅ 하단 바 커진 만큼 공간 확보
+  },
+  bodyMobile: {
+    paddingHorizontal: 12, // 모바일에서 좌우 여백 줄여서 카드 너비 확대
   },
 
   cardWrap: {

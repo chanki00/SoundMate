@@ -66,11 +66,9 @@ export async function getStoredFcmToken() {
 
 export async function syncFcmToken(roomId, token) {
   if (!roomId && roomId !== 0) {
-    console.warn('syncFcmToken: roomId가 없어 동기화를 건너뜁니다.');
     return null;
   }
   if (!token) {
-    console.warn('syncFcmToken: token이 없어 동기화를 건너뜁니다.');
     return null;
   }
 
@@ -102,7 +100,7 @@ export async function deactivateCurrentFcmToken() {
   try {
     await disableFcmToken(stored);
   } catch (error) {
-    console.warn('FCM 토큰 비활성화 실패 (무시됨):', error?.message || error);
+    // Ignored
   } finally {
     await clearStoredFcmToken();
   }

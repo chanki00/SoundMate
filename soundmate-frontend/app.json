@@ -1,15 +1,15 @@
 {
   "expo": {
-    "name": "soundmate",
+    "name": "SoundMate",
     "slug": "soundmate",
     "version": "1.0.0",
     "orientation": "default",
-    "icon": "./assets/images/icon_logo.png",
+    "icon": "./assets/images/logo_soundmate.png",
     "scheme": "soundmate",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "splash": {
-      "image": "./assets/images/splash-icon.png",
+      "image": "./assets/images/logo_soundmate_w.png",
       "resizeMode": "contain",
       "backgroundColor": "#ffffff"
     },
@@ -20,7 +20,7 @@
       "googleServicesFile": "./google-services.json",
       "useNextNotificationsApi": true,
       "adaptiveIcon": {
-        "foregroundImage": "./assets/images/adaptive-icon.png",
+        "foregroundImage": "./assets/images/logo_soundmate.png",
         "backgroundColor": "#ffffff"
       },
       "edgeToEdgeEnabled": true,
@@ -55,6 +55,12 @@
         "projectId": "20472a9a-69ba-4e8a-82d8-9fc68bc614a1"
       }
     },
-    "owner": "soundmate"
+    "owner": "soundmate",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/20472a9a-69ba-4e8a-82d8-9fc68bc614a1"
+    }
   }
 }

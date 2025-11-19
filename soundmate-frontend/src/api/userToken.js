@@ -15,22 +15,14 @@ import { syncFcmToken } from './fcmTokens';
 export async function issueRegistrationCode(roomNumber) {
   try {
     const normalizedRoomNumber = String(roomNumber ?? '').trim();
-    console.log('등록 코드 발급 시작:', { room_number: normalizedRoomNumber });
 
     if (!normalizedRoomNumber || !/^\d+$/.test(normalizedRoomNumber)) {
       throw new Error('유효하지 않은 호수입니다.');
     }
 
     const requestData = { room_number: normalizedRoomNumber };
-    console.log('등록 코드 발급 요청 데이터:', requestData);
 
     const response = await axiosInstance.post('/api/room/user-token/issue', requestData);
-
-    console.log('등록 코드 발급 응답:', {
-      status: response.status,
-      data: response.data,
-      headers: response.headers,
-    });
 
     let registrationCode = null;
 
@@ -45,33 +37,15 @@ export async function issueRegistrationCode(roomNumber) {
     } else if (response.data?.data?.code) {
       registrationCode = response.data.data.code;
     } else {
-      console.warn('예상하지 못한 응답 형식:', response.data);
       registrationCode = String(response.data);
     }
 
     if (!registrationCode || typeof registrationCode !== 'string') {
-      console.error('등록 코드 추출 실패. 응답 데이터:', response.data);
       throw new Error('등록 코드를 받지 못했습니다. 서버 응답을 확인해주세요.');
     }
 
-    if (registrationCode.length !== 8 || !/^\d+$/.test(registrationCode)) {
-      console.warn('등록 코드 형식이 예상과 다릅니다:', registrationCode);
-    }
-
-    console.log('등록 코드 추출 성공:', registrationCode);
     return registrationCode;
   } catch (error) {
-    console.error('등록 코드 발급 실패:', {
-      message: error.message,
-      code: error.code,
-      response: error.response?.data,
-      status: error.response?.status,
-      config: {
-        url: error.config?.url,
-        method: error.config?.method,
-        data: error.config?.data,
-      },
-    });
 
     if (error.response) {
       const status = error.response.status;
@@ -120,18 +94,12 @@ export async function registerDevice(params, legacyOverride) {
   }
 
   try {
-    console.log('디바이스 등록 시작:', { registrationCode });
-
     // 1) FCM 토큰 확보(override 우선)
     let deviceToken = deviceTokenOverride;
-    if (deviceToken) {
-      console.log('✅ 전달받은 디바이스 토큰 사용:', (deviceToken ?? '').substring(0, 20) + '...');
-    } else {
+    if (!deviceToken) {
       try {
         deviceToken = await getDeviceToken();
-        console.log('✅ 디바이스 토큰 획득 성공:', (deviceToken ?? '').substring(0, 20) + '...');
       } catch (tokenError) {
-        console.error('❌ FCM 토큰 가져오기 실패:', tokenError);
         const error = new Error(
           tokenError.details || tokenError.message || 'FCM 토큰을 가져올 수 없습니다.',
         );
@@ -146,7 +114,6 @@ export async function registerDevice(params, legacyOverride) {
       os: Device.osName?.toLowerCase() || Platform.OS.toLowerCase(),
       appVersion: Constants.expoConfig?.version || '1.0.0',
     };
-    console.log('디바이스 정보:', deviceInfo);
 
     // 3) 서버 등록
     const requestData = {
@@ -154,13 +121,8 @@ export async function registerDevice(params, legacyOverride) {
       deviceToken,
       deviceInfo,
     };
-    console.log('API 요청 데이터:', {
-      ...requestData,
-      deviceToken: (deviceToken ?? '').substring(0, 20) + '...',
-    });
 
     const response = await axiosInstance.post('/api/room/user-token/register', requestData);
-    console.log('디바이스 등록 성공:', response.data);
 
     // 4) 응답 정규화 + 토큰 동기화
     const normalizedRoomInfo = normalizeRegistrationResponse(response?.data, {
@@ -172,15 +134,8 @@ export async function registerDevice(params, legacyOverride) {
       try {
         await syncFcmToken(normalizedRoomInfo.roomId, deviceToken);
       } catch (syncError) {
-        console.error('FCM 토큰 동기화 실패:', {
-          message: syncError.message,
-          status: syncError.response?.status,
-          data: syncError.response?.data,
-        });
         throw syncError;
       }
-    } else {
-      console.warn('roomId를 확인할 수 없어 FCM 토큰을 동기화하지 못했습니다.');
     }
 
     return {
@@ -191,12 +146,6 @@ export async function registerDevice(params, legacyOverride) {
       deviceToken,
     };
   } catch (error) {
-    console.error('디바이스 등록 실패:', {
-      message: error.message,
-      status: error.response?.status,
-      data: error.response?.data,
-      requestData: error.config?.data,
-    });
     throw error;
   }
 }
@@ -255,7 +204,6 @@ async function getDeviceToken() {
       const token = await getFcmTokenForWeb();
 
       if (token) {
-        console.log('✅ 웹 FCM 토큰 획득 성공:', (token ?? '').substring(0, 20) + '...');
         return token;
       }
 
@@ -264,11 +212,6 @@ async function getDeviceToken() {
       error.details = '알림 권한이 거부되었거나 브라우저가 FCM을 지원하지 않습니다.';
       throw error;
     } catch (error) {
-      console.error('❌ 웹 FCM 토큰 가져오기 실패:', {
-        message: error.message,
-        code: error.code,
-        stack: error.stack,
-      });
 
       if (error.code === 'FCM_TOKEN_ERROR') throw error;
 
@@ -322,16 +265,8 @@ async function getDeviceToken() {
       throw error;
     }
 
-    console.log('🔑 device push token type:', type); // Android: 'fcm'
-    console.log('✅ FCM token:', (nativeToken ?? '').substring(0, 20) + '...');
     return nativeToken;
   } catch (error) {
-    console.error('❌ 네이티브 FCM 토큰 가져오기 실패:', {
-      message: error.message,
-      code: error.code,
-      details: error.details,
-      stack: error.stack,
-    });
 
     if (error.code) throw error;
 

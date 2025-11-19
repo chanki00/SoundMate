@@ -63,7 +63,6 @@ const useUnitStore = create((set, get) => ({
       set({ unitInfo: normalized, hydrated: true });
       return normalized;
     } catch (error) {
-      console.warn('unitInfo 파싱 실패:', error);
       set({ unitInfo: null, hydrated: true });
       await removeItem(STORAGE_KEY);
       return null;

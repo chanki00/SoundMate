@@ -4,6 +4,7 @@ import dayjs from 'dayjs';
 import 'dayjs/locale/ko';
 import timezone from 'dayjs/plugin/timezone';
 import utc from 'dayjs/plugin/utc';
+import { useFocusEffect } from '@react-navigation/native';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -103,15 +104,11 @@ export default function SoundScreen() {
       const startKstISO = startKst.format();
       const endKstISO = nowKst.add(1, 'second').format();
 
-      console.log('[sound] params', { roomId, start: startKstISO, end: endKstISO });
-
       const raw = await getNoiseEvents(roomId, startKstISO, endKstISO);
       const events = Array.isArray(raw) ? raw : [];
 
-      console.log('[sound] events count:', events.length);
       setNoiseEvents(events);
     } catch (error) {
-      console.error('소리 이벤트 조회 실패:', error);
       setErr('소리 이벤트를 불러오는데 실패했습니다.');
       setNoiseEvents([]);
       Alert.alert('오류', '소리 이벤트를 불러오는데 실패했습니다.');
@@ -123,9 +120,53 @@ export default function SoundScreen() {
   const selectedFilterLabel =
     TIME_FILTER_OPTIONS.find(opt => opt.value === timeFilter)?.label || '1시간 전';
 
-  useEffect(() => {
-    fetchNoiseEvents();
-  }, [fetchNoiseEvents]);
+  // 홈에서 진입할 때마다 상태 초기화 및 데이터 새로고침
+  useFocusEffect(
+    useCallback(() => {
+      // 상태 초기화
+      setTimeFilter(1);
+      setExpanded({});
+      setShowTimeFilter(false);
+      setShowToTop(false);
+      setErr('');
+      
+      // 스크롤 위치 초기화
+      if (listRef.current) {
+        listRef.current.scrollToOffset({ offset: 0, animated: false });
+      }
+      
+      // timeFilter가 1로 초기화된 후 데이터 새로고침을 위해
+      // 별도로 1시간 필터로 데이터를 불러옴
+      if (roomId) {
+        const refreshData = async () => {
+          try {
+            setIsLoading(true);
+            setErr('');
+
+            const nowKst = dayjs();
+            const startKst = nowKst.subtract(1, 'hour');
+
+            setFromText(startKst.format('HH:mm'));
+            setToText(nowKst.format('HH:mm'));
+
+            const startKstISO = startKst.format();
+            const endKstISO = nowKst.add(1, 'second').format();
+
+            const raw = await getNoiseEvents(roomId, startKstISO, endKstISO);
+            const events = Array.isArray(raw) ? raw : [];
+
+            setNoiseEvents(events);
+          } catch (error) {
+            setErr('소리 이벤트를 불러오는데 실패했습니다.');
+            setNoiseEvents([]);
+          } finally {
+            setIsLoading(false);
+          }
+        };
+        refreshData();
+      }
+    }, [roomId])
+  );
 
   const formatTime = dateString => {
     const d = dayjs.tz(dateString, 'Asia/Seoul');
@@ -172,13 +213,11 @@ export default function SoundScreen() {
   };
 
   const decoratedData = useMemo(() => {
-    if (!Array.isArray(noiseEvents) || noiseEvents.length === 0) return [];
-
-    const sorted = noiseEvents;
+    const events = Array.isArray(noiseEvents) ? noiseEvents : [];
 
     const out = [];
     let currentDate = null;
-    sorted.forEach(ev => {
+    events.forEach(ev => {
       const d = dayjs.tz(ev.startedAt, 'Asia/Seoul').format('YYYY-MM-DD');
       if (d !== currentDate) {
         currentDate = d;
@@ -305,7 +344,7 @@ export default function SoundScreen() {
           }
           extraData={expanded}
           style={styles.list}
-          contentContainerStyle={styles.body}
+          contentContainerStyle={[styles.body, isMobile && styles.bodyMobile]}
           showsVerticalScrollIndicator={true}
           removeClippedSubviews={false}
           onScroll={handleScroll}
@@ -453,7 +492,7 @@ export default function SoundScreen() {
 
 /* ============ styles ============ */
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: COLORS.bg, position: 'relative' },
+  screen: { flex: 1, backgroundColor: '#FFFFFF', position: 'relative' },
 
   centerTime: {
     flexDirection: 'row',
@@ -503,6 +542,9 @@ const styles = StyleSheet.create({
   list: { flex: 1, alignSelf: 'stretch' },
 
   body: { paddingHorizontal: 20, paddingTop: 6, paddingBottom: 24 },
+  bodyMobile: {
+    paddingHorizontal: 12, // 모바일에서 좌우 여백 줄여서 카드 너비 확대
+  },
 
   dateDividerWrap: {
     width: '100%',

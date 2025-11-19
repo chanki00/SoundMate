@@ -8,6 +8,7 @@ import BaseButton from '../components/BaseButton';
 import DateTimePicker from '../components/DateTimePicker';
 import NavBar from '../components/NavBar';
 import PageHeader from '../components/PageHeader';
+import PopUp from '../components/PopUp';
 import { Text } from '../components/Themed';
 
 import { createNotice } from '../src/api/notice';
@@ -112,6 +113,9 @@ export default function RegisterScreen() {
   const [showEndTimePicker, setShowEndTimePicker] = useState(false);
 
   const [isLoading, setIsLoading] = useState(false);
+  const [popupVisible, setPopupVisible] = useState(false);
+  const [popupTitle, setPopupTitle] = useState('');
+  const [popupMessage, setPopupMessage] = useState('');
 
   // 하단 탭바 숨김
   useLayoutEffect(() => {
@@ -160,15 +164,19 @@ export default function RegisterScreen() {
       noiseLevel: getNoiseLevelForAPI(noiseLevel), // 'NORMAL'|'HIGH'|'VERYHIGH'
     };
 
-    // (선택) 시간 허용 범위 예시
+    // 시간 허용 범위 체크 (09:00 ~ 21:00)
     const MIN_ALLOWED_TIME = '09:00';
     const MAX_ALLOWED_TIME = '21:00';
     if (startHm < MIN_ALLOWED_TIME || startHm > MAX_ALLOWED_TIME) {
-      showAlert('입력 오류', '이벤트 시작 시간은 09:00~21:00 사이여야 합니다.');
+      setPopupTitle('입력 오류');
+      setPopupMessage('예정된 이벤트는 오전 9시 - 오후 9시 사이만 등록 가능합니다.');
+      setPopupVisible(true);
       return;
     }
     if (endHm < MIN_ALLOWED_TIME || endHm > MAX_ALLOWED_TIME) {
-      showAlert('입력 오류', '이벤트 종료 시간은 09:00~21:00 사이여야 합니다.');
+      setPopupTitle('입력 오류');
+      setPopupMessage('예정된 이벤트는 오전 9시 - 오후 9시 사이만 등록 가능합니다.');
+      setPopupVisible(true);
       return;
     }
     if (payload.startDate === payload.endDate && startHm >= endHm) {
@@ -181,15 +189,11 @@ export default function RegisterScreen() {
 
     try {
       setIsLoading(true);
-      console.log('[register] payload:', payload);
-      console.log('[register] payload JSON:', JSON.stringify(payload));
 
       const res = await createNotice(payload);
-      console.log('등록 성공:', res);
 
       showAlert('등록 완료', '이벤트 등록이 완료되었습니다.', () => router.replace('/notice'));
     } catch (error) {
-      console.error('등록 실패:', error);
       const msg = error?.response?.data?.message || error?.message || '이벤트 등록에 실패했습니다.';
       showAlert('등록 실패', msg);
     } finally {
@@ -197,20 +201,24 @@ export default function RegisterScreen() {
     }
   };
 
+  const isMobile = Platform.OS === 'ios' || Platform.OS === 'android';
+
   return (
     <View style={styles.container}>
       <PageHeader
         title="소음 이벤트 등록"
         subtitle="예정된 소음 일정을 공유해 주세요."
         rightSlot={
-          <NavBar
-            title={navTitle}
-            showBottomBorder={false}
-            onPressBell={() => {}}
-            onPressReport={() => {}}
-            bgColor="transparent"
-            myRoomId={roomId ?? undefined}
-          />
+          !isMobile ? (
+            <NavBar
+              title={navTitle}
+              showBottomBorder={false}
+              onPressBell={() => {}}
+              onPressReport={() => {}}
+              bgColor="transparent"
+              myRoomId={roomId ?? undefined}
+            />
+          ) : null
         }
       />
 
@@ -261,9 +269,19 @@ export default function RegisterScreen() {
               </View>
               <View style={styles.dateTimeItem}>
                 <Text style={styles.dateTimeLabel}>종료 날짜</Text>
-                <Pressable style={styles.dateTimeInput} onPress={() => setShowEndDatePicker(true)}>
-                  <MaterialCommunityIcons name="calendar-outline" size={20} color="#6B6B6B" />
-                  <Text style={styles.dateTimeText}>{formatDateLabel(endDate)}</Text>
+                <Pressable
+                  style={[styles.dateTimeInput, !startDate && styles.dateTimeInputDisabled]}
+                  onPress={() => setShowEndDatePicker(true)}
+                  disabled={!startDate}
+                >
+                  <MaterialCommunityIcons
+                    name="calendar-outline"
+                    size={20}
+                    color={!startDate ? '#CCCCCC' : '#6B6B6B'}
+                  />
+                  <Text style={[styles.dateTimeText, !startDate && styles.dateTimeTextDisabled]}>
+                    {formatDateLabel(endDate)}
+                  </Text>
                 </Pressable>
               </View>
             </View>
@@ -284,12 +302,25 @@ export default function RegisterScreen() {
               </View>
               <View style={styles.dateTimeItem}>
                 <Text style={styles.dateTimeLabel}>종료 시간</Text>
-                <Pressable style={styles.dateTimeInput} onPress={() => setShowEndTimePicker(true)}>
-                  <MaterialCommunityIcons name="clock-outline" size={20} color="#6B6B6B" />
-                  <Text style={styles.dateTimeText}>{formatTimeLabel(endTime)}</Text>
+                <Pressable
+                  style={[styles.dateTimeInput, !startTime && styles.dateTimeInputDisabled]}
+                  onPress={() => setShowEndTimePicker(true)}
+                  disabled={!startTime}
+                >
+                  <MaterialCommunityIcons
+                    name="clock-outline"
+                    size={20}
+                    color={!startTime ? '#CCCCCC' : '#6B6B6B'}
+                  />
+                  <Text style={[styles.dateTimeText, !startTime && styles.dateTimeTextDisabled]}>
+                    {formatTimeLabel(endTime)}
+                  </Text>
                 </Pressable>
               </View>
             </View>
+            <Text style={styles.timeHelperText}>
+              예정된 이벤트는 오전 9시 - 오후 9시 사이만 등록 가능합니다.
+            </Text>
           </View>
 
           {/* DateTimePicker 모달 (UI 숨김) */}
@@ -324,6 +355,8 @@ export default function RegisterScreen() {
                 setEndTime(t);
                 setShowEndTimePicker(false);
               }}
+              minStartDate={new Date()}
+              minEndDate={startDate || new Date()}
             />
           </View>
 
@@ -379,6 +412,19 @@ export default function RegisterScreen() {
           </View>
         </View>
       </ScrollView>
+
+      {/* PopUp 알림 */}
+      <PopUp
+        visible={popupVisible}
+        onClose={() => setPopupVisible(false)}
+        onConfirm={() => setPopupVisible(false)}
+        title={popupTitle}
+        message={popupMessage}
+        confirmText="확인"
+        cancelText=""
+        timeLabel=""
+        disableBackdropClose={false}
+      />
     </View>
   );
 }
@@ -417,6 +463,11 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
   },
   dateTimeText: { fontSize: 14, color: '#6B6B6B', flex: 1 },
+  dateTimeTextDisabled: { color: '#CCCCCC' },
+  dateTimeInputDisabled: {
+    backgroundColor: '#F5F5F5',
+    borderColor: '#E0E0E0',
+  },
   dateTimePickerContainer: { marginBottom: 32, height: 0, overflow: 'hidden' },
   noiseChip: {
     flexDirection: 'row',
@@ -435,4 +486,10 @@ const styles = StyleSheet.create({
   buttonContainer: { flexDirection: 'row', gap: 12, marginTop: 36, marginBottom: 8 },
   cancelButton: { flex: 1 },
   registerButton: { flex: 1 },
+  timeHelperText: {
+    fontSize: 12,
+    color: '#6B6B6B',
+    marginTop: 8,
+    paddingHorizontal: 4,
+  },
 });

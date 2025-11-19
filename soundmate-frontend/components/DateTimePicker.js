@@ -36,6 +36,14 @@ export default function DateTimePickerComponent({
   onEndTimeModalChange,
   // UI를 표시하지 않고 모달만 제공하는 모드
   hideUI = false,
+  // 날짜 제한
+  minStartDate,
+  minEndDate,
+  // 시간 제한 (0-23)
+  minTime = 0,
+  maxTime = 23,
+  // 종료 시간 최소값 (시작 시간 이후)
+  minEndTime,
 }) {
   const [internalShowStartDateModal, setInternalShowStartDateModal] = useState(false);
   const [internalShowEndDateModal, setInternalShowEndDateModal] = useState(false);
@@ -83,13 +91,15 @@ export default function DateTimePickerComponent({
   };
 
   // Web용 input
-  const renderWebInput = (type, label, value, onChange) => {
+  const renderWebInput = (type, label, value, onChange, minDate, minHour, maxHour) => {
     if (Platform.OS !== 'web') return null;
 
     if (type === 'startDate' || type === 'endDate') {
+      const minDateStr = minDate ? formatDate(minDate) : '';
       return React.createElement('input', {
         type: 'date',
         value: value ? formatDate(value) : '',
+        min: minDateStr,
         onChange: (e) => {
           if (e.target.value) {
             onChange(new Date(e.target.value));
@@ -113,8 +123,6 @@ export default function DateTimePickerComponent({
       },
       style: webInputStyle,
       step: 3600,
-      min: '09:00',
-      max: '21:00',
     });
   };
 
@@ -135,19 +143,19 @@ export default function DateTimePickerComponent({
   );
 
   /** 날짜 휠 */
-  const DateWheelPicker = ({ visible, onClose, value, onChange, title }) => {
+  const DateWheelPicker = ({ visible, onClose, value, onChange, title, minDate }) => {
     const currentYear = new Date().getFullYear();
-    const minYear = 2025;
+    const minYear = minDate ? minDate.getFullYear() : 2025;
     const maxYear = Math.max(currentYear, minYear) + 50;
 
     const initialYear = value ? Math.max(value.getFullYear(), minYear) : Math.max(currentYear, minYear);
 
     const [selectedYear, setSelectedYear] = useState(initialYear);
     const [selectedMonth, setSelectedMonth] = useState(
-      value ? value.getMonth() + 1 : new Date().getMonth() + 1,
+      value ? value.getMonth() + 1 : (minDate ? minDate.getMonth() + 1 : new Date().getMonth() + 1),
     );
     const [selectedDay, setSelectedDay] = useState(
-      value ? value.getDate() : new Date().getDate(),
+      value ? value.getDate() : (minDate ? minDate.getDate() : new Date().getDate()),
     );
 
     const years = Array.from({ length: maxYear - minYear + 1 }, (_, i) => minYear + i);
@@ -184,6 +192,17 @@ export default function DateTimePickerComponent({
 
     const handleConfirm = () => {
       const date = new Date(selectedYear, selectedMonth - 1, selectedDay);
+      // minDate 체크
+      if (minDate) {
+        const minDateOnly = new Date(minDate.getFullYear(), minDate.getMonth(), minDate.getDate());
+        const selectedDateOnly = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+        if (selectedDateOnly < minDateOnly) {
+          // 최소 날짜보다 이전이면 최소 날짜로 설정
+          onChange(minDate);
+          onClose();
+          return;
+        }
+      }
       onChange(date);
       onClose();
     };
@@ -265,22 +284,28 @@ export default function DateTimePickerComponent({
                   decelerationRate="fast"
                   onMomentumScrollEnd={onYearScrollEnd}
                 >
-                  {years.map((year, index) => (
-                    <TouchableOpacity
-                      key={year}
-                      style={styles.wheelItem}
-                      onPress={() => handleYearPress(year, index)}
-                    >
-                      <Text
-                        style={[
-                          styles.wheelItemText,
-                          year === selectedYear && styles.wheelItemTextSelected,
-                        ]}
+                  {years.map((year, index) => {
+                    // minDate 체크: 해당 연도가 minDate보다 이전이면 비활성화
+                    const isDisabled = minDate && year < minDate.getFullYear();
+                    return (
+                      <TouchableOpacity
+                        key={year}
+                        style={[styles.wheelItem, isDisabled && styles.wheelItemDisabled]}
+                        onPress={() => !isDisabled && handleYearPress(year, index)}
+                        disabled={isDisabled}
                       >
-                        {year}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
+                        <Text
+                          style={[
+                            styles.wheelItemText,
+                            year === selectedYear && styles.wheelItemTextSelected,
+                            isDisabled && styles.wheelItemTextDisabled,
+                          ]}
+                        >
+                          {year}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
                 </ScrollView>
               </View>
 
@@ -299,22 +324,31 @@ export default function DateTimePickerComponent({
                   decelerationRate="fast"
                   onMomentumScrollEnd={onMonthScrollEnd}
                 >
-                  {months.map((month, index) => (
-                    <TouchableOpacity
-                      key={month}
-                      style={styles.wheelItem}
-                      onPress={() => handleMonthPress(month, index)}
-                    >
-                      <Text
-                        style={[
-                          styles.wheelItemText,
-                          month === selectedMonth && styles.wheelItemTextSelected,
-                        ]}
+                  {months.map((month, index) => {
+                    // minDate 체크: 선택된 연도가 minDate 연도와 같고, 월이 minDate보다 이전이면 비활성화
+                    const isDisabled =
+                      minDate &&
+                      selectedYear === minDate.getFullYear() &&
+                      month < minDate.getMonth() + 1;
+                    return (
+                      <TouchableOpacity
+                        key={month}
+                        style={[styles.wheelItem, isDisabled && styles.wheelItemDisabled]}
+                        onPress={() => !isDisabled && handleMonthPress(month, index)}
+                        disabled={isDisabled}
                       >
-                        {String(month).padStart(2, '0')}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
+                        <Text
+                          style={[
+                            styles.wheelItemText,
+                            month === selectedMonth && styles.wheelItemTextSelected,
+                            isDisabled && styles.wheelItemTextDisabled,
+                          ]}
+                        >
+                          {String(month).padStart(2, '0')}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
                 </ScrollView>
               </View>
 
@@ -333,22 +367,32 @@ export default function DateTimePickerComponent({
                   decelerationRate="fast"
                   onMomentumScrollEnd={onDayScrollEnd}
                 >
-                  {days.map((day, index) => (
-                    <TouchableOpacity
-                      key={day}
-                      style={styles.wheelItem}
-                      onPress={() => handleDayPress(day, index)}
-                    >
-                      <Text
-                        style={[
-                          styles.wheelItemText,
-                          day === selectedDay && styles.wheelItemTextSelected,
-                        ]}
+                  {days.map((day, index) => {
+                    // minDate 체크: 선택된 연도/월이 minDate와 같고, 일이 minDate보다 이전이면 비활성화
+                    const isDisabled =
+                      minDate &&
+                      selectedYear === minDate.getFullYear() &&
+                      selectedMonth === minDate.getMonth() + 1 &&
+                      day < minDate.getDate();
+                    return (
+                      <TouchableOpacity
+                        key={day}
+                        style={[styles.wheelItem, isDisabled && styles.wheelItemDisabled]}
+                        onPress={() => !isDisabled && handleDayPress(day, index)}
+                        disabled={isDisabled}
                       >
-                        {String(day).padStart(2, '0')}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
+                        <Text
+                          style={[
+                            styles.wheelItemText,
+                            day === selectedDay && styles.wheelItemTextSelected,
+                            isDisabled && styles.wheelItemTextDisabled,
+                          ]}
+                        >
+                          {String(day).padStart(2, '0')}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
                 </ScrollView>
               </View>
             </View>
@@ -359,7 +403,7 @@ export default function DateTimePickerComponent({
   };
 
   /** 시간 휠 */
-  const TimeWheelPicker = ({ visible, onClose, value, onChange, title }) => {
+  const TimeWheelPicker = ({ visible, onClose, value, onChange, title, minHour = 0, maxHour = 23, isEndTime = false, startTimeValue = null }) => {
     const get12HourFormat = (hour24) => {
       if (hour24 === 0) return { hour12: 12, isPM: false };
       if (hour24 < 12) return { hour12: hour24, isPM: false };
@@ -367,7 +411,17 @@ export default function DateTimePickerComponent({
       return { hour12: hour24 - 12, isPM: true };
     };
 
-    const initialTime = value ? get12HourFormat(value.getHours()) : { hour12: 12, isPM: false };
+    // 초기값 설정 (제한 없이 자유롭게)
+    const getInitialHour = () => {
+      if (value) {
+        const hour24 = value.getHours();
+        return get12HourFormat(hour24);
+      }
+      // 기본값 12시
+      return { hour12: 12, isPM: false };
+    };
+
+    const initialTime = getInitialHour();
 
     const [selectedHour12, setSelectedHour12] = useState(initialTime.hour12);
     const [selectedAmPm, setSelectedAmPm] = useState(initialTime.isPM ? 'PM' : 'AM');
@@ -396,6 +450,14 @@ export default function DateTimePickerComponent({
       let hour24 = selectedHour12;
       if (selectedAmPm === 'PM' && selectedHour12 !== 12) hour24 = selectedHour12 + 12;
       else if (selectedAmPm === 'AM' && selectedHour12 === 12) hour24 = 0;
+
+      // 종료 시간인 경우 시작 시간 이후만 선택 가능
+      if (isEndTime && startTimeValue) {
+        const startHour24 = startTimeValue.getHours();
+        if (hour24 < startHour24) {
+          hour24 = startHour24;
+        }
+      }
 
       const date = new Date();
       date.setHours(hour24);
@@ -469,22 +531,39 @@ export default function DateTimePickerComponent({
                   decelerationRate="fast"
                   onMomentumScrollEnd={onAmPmScrollEnd}
                 >
-                  {amPmOptions.map((val, index) => (
-                    <TouchableOpacity
-                      key={val}
-                      style={styles.wheelItem}
-                      onPress={() => handleAmPmPress(val, index)}
-                    >
-                      <Text
-                        style={[
-                          styles.wheelItemText,
-                          val === selectedAmPm && styles.wheelItemTextSelected,
-                        ]}
+                  {amPmOptions.map((val, index) => {
+                    // 종료 시간인 경우 시작 시간에 따라 AM/PM 비활성화
+                    let isDisabled = false;
+                    if (isEndTime && startTimeValue) {
+                      const startHour24 = startTimeValue.getHours();
+                      // AM: 0-11시, PM: 12-23시
+                      if (val === 'AM' && startHour24 >= 12) {
+                        isDisabled = true;
+                      } else if (val === 'PM' && startHour24 < 12) {
+                        // PM이지만 시작 시간이 12시 이전이면 비활성화하지 않음 (같은 날짜가 아닐 수 있음)
+                        // 실제로는 시간 선택에서 처리
+                      }
+                    }
+                    
+                    return (
+                      <TouchableOpacity
+                        key={val}
+                        style={[styles.wheelItem, isDisabled && styles.wheelItemDisabled]}
+                        onPress={() => !isDisabled && handleAmPmPress(val, index)}
+                        disabled={isDisabled}
                       >
-                        {val}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
+                        <Text
+                          style={[
+                            styles.wheelItemText,
+                            val === selectedAmPm && styles.wheelItemTextSelected,
+                            isDisabled && styles.wheelItemTextDisabled,
+                          ]}
+                        >
+                          {val}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
                 </ScrollView>
               </View>
 
@@ -503,22 +582,38 @@ export default function DateTimePickerComponent({
                   decelerationRate="fast"
                   onMomentumScrollEnd={onHourScrollEnd}
                 >
-                  {hours12.map((hour, index) => (
-                    <TouchableOpacity
-                      key={hour}
-                      style={styles.wheelItem}
-                      onPress={() => handleHourPress(hour, index)}
-                    >
-                      <Text
-                        style={[
-                          styles.wheelItemText,
-                          hour === selectedHour12 && styles.wheelItemTextSelected,
-                        ]}
+                  {hours12.map((hour, index) => {
+                    // 24시간 형식으로 변환
+                    let hour24 = hour;
+                    if (selectedAmPm === 'PM' && hour !== 12) hour24 = hour + 12;
+                    else if (selectedAmPm === 'AM' && hour === 12) hour24 = 0;
+                    
+                    // 종료 시간인 경우 시작 시간 이전은 비활성화
+                    let isDisabled = false;
+                    if (isEndTime && startTimeValue) {
+                      const startHour24 = startTimeValue.getHours();
+                      isDisabled = hour24 < startHour24;
+                    }
+                    
+                    return (
+                      <TouchableOpacity
+                        key={hour}
+                        style={[styles.wheelItem, isDisabled && styles.wheelItemDisabled]}
+                        onPress={() => !isDisabled && handleHourPress(hour, index)}
+                        disabled={isDisabled}
                       >
-                        {String(hour).padStart(2, '0')}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
+                        <Text
+                          style={[
+                            styles.wheelItemText,
+                            hour === selectedHour12 && styles.wheelItemTextSelected,
+                            isDisabled && styles.wheelItemTextDisabled,
+                          ]}
+                        >
+                          {String(hour).padStart(2, '0')}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
                 </ScrollView>
               </View>
             </View>
@@ -541,6 +636,7 @@ export default function DateTimePickerComponent({
             setShowStartDateModal(false);
           }}
           title="시작 날짜 선택"
+          minDate={minStartDate}
         />
         <DateWheelPicker
           visible={showEndDateModal}
@@ -551,6 +647,7 @@ export default function DateTimePickerComponent({
             setShowEndDateModal(false);
           }}
           title="종료 날짜 선택"
+          minDate={minEndDate}
         />
         <TimeWheelPicker
           visible={showStartTimeModal}
@@ -561,6 +658,8 @@ export default function DateTimePickerComponent({
             setShowStartTimeModal(false);
           }}
           title="시작 시간 선택"
+          minHour={minTime}
+          maxHour={maxTime}
         />
         <TimeWheelPicker
           visible={showEndTimeModal}
@@ -571,6 +670,10 @@ export default function DateTimePickerComponent({
             setShowEndTimeModal(false);
           }}
           title="종료 시간 선택"
+          minHour={minTime}
+          maxHour={maxTime}
+          isEndTime={true}
+          startTimeValue={startTime}
         />
       </>
     );
@@ -582,7 +685,7 @@ export default function DateTimePickerComponent({
       <View style={styles.fieldContainer}>
         <Text style={styles.fieldLabel}>시작 날짜</Text>
         {Platform.OS === 'web'
-          ? renderWebInput('startDate', '시작 날짜', startDate, onStartDateChange)
+          ? renderWebInput('startDate', '시작 날짜', startDate, onStartDateChange, minStartDate)
           : (
             <>
               {renderDatePickerButton(startDate, () => setShowStartDateModal(true), 'YYYY-MM-DD')}
@@ -592,6 +695,7 @@ export default function DateTimePickerComponent({
                 value={startDate || new Date()}
                 onChange={onStartDateChange}
                 title="시작 날짜 선택"
+                minDate={minStartDate}
               />
             </>
           )}
@@ -601,7 +705,7 @@ export default function DateTimePickerComponent({
       <View style={styles.fieldContainer}>
         <Text style={styles.fieldLabel}>종료 날짜</Text>
         {Platform.OS === 'web'
-          ? renderWebInput('endDate', '종료 날짜', endDate, onEndDateChange)
+          ? renderWebInput('endDate', '종료 날짜', endDate, onEndDateChange, minEndDate)
           : (
             <>
               {renderDatePickerButton(endDate, () => setShowEndDateModal(true), 'YYYY-MM-DD')}
@@ -611,6 +715,7 @@ export default function DateTimePickerComponent({
                 value={endDate || new Date()}
                 onChange={onEndDateChange}
                 title="종료 날짜 선택"
+                minDate={minEndDate}
               />
             </>
           )}
@@ -620,7 +725,7 @@ export default function DateTimePickerComponent({
       <View style={styles.fieldContainer}>
         <Text style={styles.fieldLabel}>시작 시간</Text>
         {Platform.OS === 'web'
-          ? renderWebInput('startTime', '시작 시간', startTime, onStartTimeChange)
+          ? renderWebInput('startTime', '시작 시간', startTime, onStartTimeChange, null, minTime, maxTime)
           : (
             <>
               {renderTimePickerButton(startTime, () => setShowStartTimeModal(true), 'HH:MM')}
@@ -630,6 +735,8 @@ export default function DateTimePickerComponent({
                 value={startTime || new Date()}
                 onChange={onStartTimeChange}
                 title="시작 시간 선택"
+                minHour={minTime}
+                maxHour={maxTime}
               />
             </>
           )}
@@ -639,7 +746,7 @@ export default function DateTimePickerComponent({
       <View style={styles.fieldContainer}>
         <Text style={styles.fieldLabel}>종료 시간</Text>
         {Platform.OS === 'web'
-          ? renderWebInput('endTime', '종료 시간', endTime, onEndTimeChange)
+          ? renderWebInput('endTime', '종료 시간', endTime, onEndTimeChange, null, minTime, maxTime)
           : (
             <>
               {renderTimePickerButton(endTime, () => setShowEndTimeModal(true), 'HH:MM')}
@@ -649,6 +756,10 @@ export default function DateTimePickerComponent({
                 value={endTime || new Date()}
                 onChange={onEndTimeChange}
                 title="종료 시간 선택"
+                minHour={minTime}
+                maxHour={maxTime}
+                isEndTime={true}
+                startTimeValue={startTime}
               />
             </>
           )}
@@ -770,6 +881,12 @@ const styles = StyleSheet.create({
     color: '#FF6600',
     fontWeight: '600',
     fontSize: 20,
+  },
+  wheelItemDisabled: {
+    opacity: 0.3,
+  },
+  wheelItemTextDisabled: {
+    color: '#CCC',
   },
   // 가운데 선택 영역 (고정)
   wheelIndicator: {

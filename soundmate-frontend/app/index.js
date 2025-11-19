@@ -33,7 +33,6 @@ async function setupWebFcm({ resetTokenOnce = false } = {}) {
   // 브라우저 지원 여부
   const supported = await isSupported().catch(() => false);
   if (!supported) {
-    console.warn('This browser does not fully support Web Push/Service Worker.');
     return;
   }
 
@@ -41,7 +40,6 @@ async function setupWebFcm({ resetTokenOnce = false } = {}) {
   if (Notification.permission !== 'granted') {
     const perm = await Notification.requestPermission();
     if (perm !== 'granted') {
-      console.warn('Push notification permission not granted by user.');
       return;
     }
   }
@@ -56,13 +54,12 @@ async function setupWebFcm({ resetTokenOnce = false } = {}) {
   // (선택) 개발 중 기존 토큰 1회 삭제 후 재발급하고 싶을 때 true로
   if (resetTokenOnce) {
     try {
-      const ok = await deleteToken(messaging, {
+      await deleteToken(messaging, {
         vapidKey: VAPID_PUBLIC_KEY,
         serviceWorkerRegistration: swReg,
       });
-      console.log('🔄 Deleted old web FCM token:', ok);
     } catch (e) {
-      console.warn('Delete token failed (ignored):', e);
+      // Ignored
     }
   }
 
@@ -75,8 +72,6 @@ async function setupWebFcm({ resetTokenOnce = false } = {}) {
   if (!token) {
     throw new Error('No registration token returned from FCM.');
   }
-
-  console.log('🌐 Web FCM token:', token);
   // TODO: 필요 시 여기서 서버로 토큰 전송/저장 로직 호출
 }
 
@@ -93,14 +88,14 @@ export default function Index() {
   useEffect(() => {
     // 1) 웹에서만 FCM 준비
     //    resetTokenOnce: 개발 중 1회 토큰 리셋 원하면 true로 바꿨다가 다시 false로
-    setupWebFcm({ resetTokenOnce: false }).catch(err => {
-      console.error('웹 FCM 초기화 실패:', err);
+    setupWebFcm({ resetTokenOnce: false }).catch(() => {
+      // Ignored
     });
 
     // 2) 기존 등록 상태 체크 (당신 로직 유지)
     if (!hydrated) {
-      loadUnitInfo().catch(error => {
-        console.error('등록 상태 확인 실패:', error);
+      loadUnitInfo().catch(() => {
+        // Ignored
       });
     }
   }, [hydrated, loadUnitInfo]);

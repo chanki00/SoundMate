@@ -94,7 +94,7 @@ export default function PopUp({
             </Pressable>
 
           {/* Time label */}
-          <Text style={styles.time}>{timeLabel}</Text>
+          {timeLabel ? <Text style={styles.time}>{timeLabel}</Text> : null}
 
           {/* Icon */}
           <View style={styles.iconWrap}>
@@ -107,19 +107,21 @@ export default function PopUp({
 
           {/* ✅ 버튼 텍스트 정상 출력 */}
           <View style={styles.actions}>
-            <BaseButton
-              variant="secondary"
-              bgTone="light"
-              onPress={onClose}
-              style={{ flex: 1, marginRight: 10 }}
-            >
-              {cancelText}
-            </BaseButton>
+            {cancelText ? (
+              <BaseButton
+                variant="secondary"
+                bgTone="light"
+                onPress={onClose}
+                style={{ flex: 1, marginRight: 10 }}
+              >
+                {cancelText}
+              </BaseButton>
+            ) : null}
 
             <BaseButton
               variant="primary"
               onPress={onConfirm}
-              style={{ flex: 1, marginLeft: 10 }}
+              style={cancelText ? { flex: 1, marginLeft: 10 } : { flex: 1 }}
             >
               {confirmText}
             </BaseButton>

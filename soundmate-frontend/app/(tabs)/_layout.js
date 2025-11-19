@@ -77,25 +77,29 @@ function CustomTabBar({ state, descriptors, navigation }) {
               paddingVertical: 6,
             }}
           >
-            {/* 아이콘 + 라벨 가로 정렬 */}
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              {icon}
-              <Text
-                style={{
-                  marginLeft: 8,           // 아이콘-라벨 간격 조금 더 확보
-                  fontSize: LABEL_SIZE,
-                  lineHeight: LABEL_SIZE + 3,
-                  color: tint,
-                  fontWeight: focused ? '600' : '500', // ✅ 강조 효과
-                  includeFontPadding: false,
-                }}
-                allowFontScaling={false}
-                numberOfLines={1}
-                ellipsizeMode="tail"
-              >
-                {labelText}
-              </Text>
-            </View>
+            {/* 모바일: 아이콘만, 데스크톱: 아이콘 + 라벨 */}
+            {isS10 ? (
+              icon
+            ) : (
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                {icon}
+                <Text
+                  style={{
+                    marginLeft: 8,           // 아이콘-라벨 간격 조금 더 확보
+                    fontSize: LABEL_SIZE,
+                    lineHeight: LABEL_SIZE + 3,
+                    color: tint,
+                    fontWeight: focused ? '600' : '500', // ✅ 강조 효과
+                    includeFontPadding: false,
+                  }}
+                  allowFontScaling={false}
+                  numberOfLines={1}
+                  ellipsizeMode="tail"
+                >
+                  {labelText}
+                </Text>
+              </View>
+            )}
           </Pressable>
         );
       })}

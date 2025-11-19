@@ -1,6 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useLocalSearchParams } from 'expo-router';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -14,6 +15,7 @@ import Svg, { Circle, G, Path } from 'react-native-svg';
 import NavBar from '../../components/NavBar';
 import PageHeader from '../../components/PageHeader';
 import { Text } from '../../components/Themed';
+import TogglePillGroup from '../../components/ToggleButton';
 import {
   getWeeklyAvgDbDaily,
   getWeeklyData,
@@ -149,7 +151,7 @@ export default function Report() {
   const [page, setPage] = useState(0);
 
   // ▶ 양옆 넘김 버튼을 컨텐츠 영역 기준으로 살짝 안쪽에 배치
-  const navSideMargin = Math.max(10, (screenWidth - contentWidth) / 3.5 );
+  const navSideMargin = Math.max(10, (screenWidth - contentWidth) / 3.5);
 
   const { roomId: roomIdParam } = useLocalSearchParams();
   const unitInfo = useUnitStore(state => state.unitInfo);
@@ -174,19 +176,23 @@ export default function Report() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMap, setErrorMap] = useState({});
 
-  // ▶ 리포트 들어올 때마다 무조건 1페이지로 초기화
-  useEffect(() => {
-    setPage(0);
-    if (pagerRef.current) {
-      pagerRef.current.scrollTo({ x: 0, y: 0, animated: false });
-    }
-  }, []);
+  // 홈에서 진입할 때마다 상태 초기화 및 데이터 새로고침
+  useFocusEffect(
+    useCallback(() => {
+      // 페이지 초기화
+      setPage(0);
+      if (pagerRef.current) {
+        pagerRef.current.scrollTo({ x: 0, y: 0, animated: false });
+      }
+      
+      // 데이터 초기화 및 새로고침은 아래 useEffect에서 처리
+    }, [])
+  );
 
   useEffect(() => {
     let cancelled = false;
     const fetchReportApis = async () => {
       if (!roomId) {
-        console.warn('[ReportAPI] roomId가 정의되지 않아 호출을 건너뜁니다.');
         return;
       }
 
@@ -229,10 +235,8 @@ export default function Report() {
         const key = requests[idx][0];
         if (result.status === 'fulfilled') {
           setters[key]?.(result.value);
-          console.log(`[ReportAPI] ${key} 응답`, result.value);
         } else {
           nextErrors[key] = true;
-          console.error(`[ReportAPI] ${key} 호출 실패`, result.reason);
         }
       });
       setErrorMap(nextErrors);
@@ -246,27 +250,15 @@ export default function Report() {
     };
   }, [roomId]);
 
-  // 1페이지용 더미 데이터
-  const dummy = {
-    period: FALLBACK_PERIOD,
-    summary: FALLBACK_SUMMARY,
-    stats: [
-      { label: '최대음', value: 81, unit: 'dB' },
-      { label: '주 평균', value: 50, unit: 'dB' },
-      { label: '찔린 횟수', value: 7, unit: '회' },
-      { label: '찌른 횟수', value: 10, unit: '회' },
-    ],
-  };
-
-  const summaryText = weeklySummaryLine?.summary || dummy.summary;
+  const summaryText = weeklySummaryLine?.summary || FALLBACK_SUMMARY;
   const stats = weeklyData
     ? [
-        { label: '최대음', value: weeklyData.weeklyMaxDb, unit: 'dB' },
-        { label: '주 평균', value: weeklyData.weeklyAvgDb, unit: 'dB' },
+        { label: '최대 dB', value: weeklyData.weeklyMaxDb, unit: 'dB' },
+        { label: '평균 dB', value: weeklyData.weeklyAvgDb, unit: 'dB' },
         { label: '찔린 횟수', value: weeklyData.stungCount, unit: '회' },
         { label: '찌른 횟수', value: weeklyData.stingCount, unit: '회' },
       ]
-    : dummy.stats;
+    : [];
 
   const dailySeries = useMemo(() => {
     const avgSeries = buildWeeklyDailySeries(weeklyAvgDbDaily, roomId);
@@ -298,8 +290,10 @@ export default function Report() {
     errorMap.weeklyAvgDbDaily && errorMap.weeklyMaxDbDaily && errorMap.weeklyDurationDaily,
   );
 
-  // 4개 타일이 항상 한 줄로 들어가도록 폭 계산
-  const tileWidth = Math.max(140, Math.floor((contentWidth - SIDE_PAD * 2 - TILE_GAP * 3) / 4));
+  // 타일 폭 계산: 모바일은 2x2 그리드, 데스크톱은 4개 한 줄
+  const tileWidth = isMobile
+    ? Math.max(140, Math.floor((contentWidth - SIDE_PAD * 2 - TILE_GAP) / 2))
+    : Math.max(140, Math.floor((contentWidth - SIDE_PAD * 2 - TILE_GAP * 3) / 4));
 
   const goTo = next => {
     const target = Math.max(0, Math.min(2, next)); // 0~2 (총 3페이지)
@@ -341,9 +335,7 @@ export default function Report() {
         // ✅ 처음 로딩 중 화면
         <View style={styles.initialLoadingWrap}>
           <ActivityIndicator size="large" color={COLORS.brand} />
-          <Text style={styles.initialLoadingText}>
-            주간 리포트를 불러오는 중입니다...
-          </Text>
+          <Text style={styles.initialLoadingText}>주간 리포트를 불러오는 중입니다...</Text>
         </View>
       ) : (
         <>
@@ -359,7 +351,12 @@ export default function Report() {
             }}
           >
             {/* PAGE 1 */}
-            <View style={[styles.page, { width: screenWidth }]}>
+            <ScrollView
+              style={[styles.page, { width: screenWidth }]}
+              contentContainerStyle={styles.pageContent}
+              showsVerticalScrollIndicator={false}
+              nestedScrollEnabled={true}
+            >
               <View style={[styles.centerWrap, { width: contentWidth }]}>
                 {/* 🔸 상단 infoCard — 1페이지만 렌더 */}
                 <View style={styles.infoCard}>
@@ -371,7 +368,9 @@ export default function Report() {
                 </View>
 
                 {/* 결과 요약 */}
-                <View style={[styles.summaryWrap, { paddingHorizontal: SIDE_PAD, marginBottom: 28 }]}>
+                <View
+                  style={[styles.summaryWrap, { paddingHorizontal: SIDE_PAD, marginBottom: 28 }]}
+                >
                   <View style={styles.summaryIcon}>
                     <MaterialCommunityIcons name="chart-line" size={30} color={COLORS.brand} />
                   </View>
@@ -386,17 +385,32 @@ export default function Report() {
                   <Text style={styles.sectionTitle}>우리 집 소리 이벤트</Text>
                 </View>
 
-                {/* 타일 4개 (한 줄) */}
-                <View style={[styles.tilesRow, { paddingHorizontal: SIDE_PAD, columnGap: TILE_GAP }]}>
+                {/* 타일 4개 (모바일: 2x2 그리드, 데스크톱: 한 줄) */}
+                <View
+                  style={[
+                    styles.tilesRow,
+                    {
+                      paddingHorizontal: SIDE_PAD,
+                      columnGap: TILE_GAP,
+                      rowGap: isMobile ? TILE_GAP : 0,
+                      flexWrap: isMobile ? 'wrap' : 'nowrap',
+                    },
+                  ]}
+                >
                   {stats.map(s => (
                     <StatTile key={s.label} style={{ width: tileWidth }} {...s} />
                   ))}
                 </View>
               </View>
-            </View>
+            </ScrollView>
 
             {/* PAGE 2 — 일별 소음 그래프 */}
-            <View style={[styles.page, { width: screenWidth }]}>
+            <ScrollView
+              style={[styles.page, { width: screenWidth }]}
+              contentContainerStyle={styles.pageContent}
+              showsVerticalScrollIndicator={false}
+              nestedScrollEnabled={true}
+            >
               <View style={[styles.centerWrap, { width: contentWidth }]}>
                 <DailyNoiseSection
                   contentWidth={contentWidth}
@@ -405,10 +419,15 @@ export default function Report() {
                   error={chartError}
                 />
               </View>
-            </View>
+            </ScrollView>
 
             {/* PAGE 3 — 소리 유형 분석 (Top3 + 파이) */}
-            <View style={[styles.page, { width: screenWidth }]}>
+            <ScrollView
+              style={[styles.page, { width: screenWidth }]}
+              contentContainerStyle={styles.pageContent}
+              showsVerticalScrollIndicator={false}
+              nestedScrollEnabled={true}
+            >
               <View style={[styles.centerWrap, { width: contentWidth }]}>
                 <NoiseTypeSection
                   data={weeklyNoiseType}
@@ -417,11 +436,11 @@ export default function Report() {
                   contentWidth={contentWidth}
                 />
               </View>
-            </View>
+            </ScrollView>
           </ScrollView>
 
-          {/* ◀ / ▶ 플로팅 버튼 (페이지 전환) */}
-          {page > 0 && (
+          {/* ◀ / ▶ 플로팅 버튼 (페이지 전환) - 모바일에서는 숨김 */}
+          {!isMobile && page > 0 && (
             <View
               pointerEvents="box-none"
               style={[styles.navFloatWrap, { left: navSideMargin, right: undefined }]}
@@ -435,7 +454,7 @@ export default function Report() {
               </Pressable>
             </View>
           )}
-          {page < 2 && (
+          {!isMobile && page < 2 && (
             <View
               pointerEvents="box-none"
               style={[styles.navFloatWrap, { right: navSideMargin, left: undefined }]}
@@ -479,6 +498,9 @@ function StatTile({ label, value, unit, style }) {
 
 /* ---------- 리포트2 섹션 ---------- */
 function DailyNoiseSection({ contentWidth, series, loading, error }) {
+  const { width } = useWindowDimensions();
+  const isMobile = width < 420;
+
   const metricOptions = useMemo(() => {
     if (!series) {
       return [];
@@ -491,7 +513,7 @@ function DailyNoiseSection({ contentWidth, series, loading, error }) {
       options.push({ key: 'max', label: '최대 dB' });
     }
     if (series.duration) {
-      options.push({ key: 'duration', label: '소리 지속 시간(분)' });
+      options.push({ key: 'duration', label: '지속 시간(분)' });
     }
     return options;
   }, [series]);
@@ -512,8 +534,8 @@ function DailyNoiseSection({ contentWidth, series, loading, error }) {
   const activeSeries = series?.[metric];
 
   const chartWidth = Math.min(contentWidth - SIDE_PAD * 2, 820);
-  const chartHeight = 170;
-  const paddingH = 8;
+  const chartHeight = 200;
+  const paddingH = 2; // 축과 그래프 간격 더 줄임 (x축 값 간격 줄이기)
   const paddingV = 12;
 
   if (loading && !series) {
@@ -542,26 +564,20 @@ function DailyNoiseSection({ contentWidth, series, loading, error }) {
     return (
       <View style={{ paddingHorizontal: SIDE_PAD, gap: 8 }}>
         <Text style={styles.sectionTitle}>일별 소음 그래프</Text>
-        <Text style={[styles.summaryText, { color: COLORS.sub }]}>
-          표시할 데이터가 없습니다.
-        </Text>
+        <Text style={[styles.summaryText, { color: COLORS.sub }]}>표시할 데이터가 없습니다.</Text>
       </View>
     );
   }
 
   const myValues = activeSeries.my || [];
   const buildingValues = activeSeries.building || [];
-  const numericValues = [...myValues, ...buildingValues].filter(
-    value => typeof value === 'number',
-  );
+  const numericValues = [...myValues, ...buildingValues].filter(value => typeof value === 'number');
 
   if (!numericValues.length) {
     return (
       <View style={{ paddingHorizontal: SIDE_PAD, gap: 8 }}>
         <Text style={styles.sectionTitle}>일별 소음 그래프</Text>
-        <Text style={[styles.summaryText, { color: COLORS.sub }]}>
-          집계된 값이 없습니다.
-        </Text>
+        <Text style={[styles.summaryText, { color: COLORS.sub }]}>집계된 값이 없습니다.</Text>
       </View>
     );
   }
@@ -585,8 +601,7 @@ function DailyNoiseSection({ contentWidth, series, loading, error }) {
   const yTicks = Array.from(new Set(rawTicks)).sort((a, b) => a - b);
 
   const labels = series.dayLabels || [];
-  const xStep =
-    myValues.length > 1 ? (chartWidth - paddingH * 2) / (myValues.length - 1) : 0;
+  const xStep = myValues.length > 1 ? (chartWidth - paddingH * 2) / (myValues.length - 1) : 0;
 
   const mapY = value => {
     const h = chartHeight - paddingV * 2;
@@ -706,10 +721,7 @@ function DailyNoiseSection({ contentWidth, series, loading, error }) {
 
   return (
     // ✅ 바깥 영역 터치 시 선택 해제
-    <Pressable
-      onPress={() => setSelectedPoint(null)}
-      style={{ paddingHorizontal: SIDE_PAD }}
-    >
+    <Pressable onPress={() => setSelectedPoint(null)} style={{ paddingHorizontal: SIDE_PAD }}>
       <View style={{ gap: 12 }}>
         {/* 타이틀/서브타이틀 */}
         <Text style={styles.sectionTitle}>일별 소음 그래프</Text>
@@ -720,29 +732,27 @@ function DailyNoiseSection({ contentWidth, series, loading, error }) {
         {/* 세그먼트 탭 */}
         <View
           style={{
-            flexDirection: 'row',
-            gap: 8,
             marginTop: 4,
             alignSelf: 'center',
+            paddingHorizontal: isMobile ? SIDE_PAD : 0,
           }}
         >
-          {metricOptions.map(t => {
-            const active = metric === t.key;
-            return (
-              <Pressable
-                key={t.key}
-                onPress={() => {
-                  setMetric(t.key);
-                  setSelectedPoint(null);
-                }}
-                style={[styles.seg, active && styles.segActive]}
-              >
-                <Text style={[styles.segText, active && styles.segTextActive]}>
-                  {t.label}
-                </Text>
-              </Pressable>
-            );
-          })}
+          <TogglePillGroup
+            options={metricOptions.map(opt => ({ label: opt.label, value: opt.key }))}
+            value={metric}
+            onValueChange={value => {
+              setMetric(value);
+              setSelectedPoint(null);
+            }}
+            size="sm"
+            fullWidth={true}
+            activeColor="#FFFFFF"
+            activeTextColor={COLORS.border}
+            inactiveColor="#FFFFFF"
+            inactiveBackgroundColor="#EBEAE9"
+            containerColor="#EBEAE9"
+            style={{ alignSelf: 'center', minWidth: isMobile ? 320 : 400 }}
+          />
         </View>
 
         {/* 범례 */}
@@ -752,6 +762,7 @@ function DailyNoiseSection({ contentWidth, series, loading, error }) {
             alignItems: 'center',
             gap: 20,
             marginTop: 4,
+            alignSelf: 'center', // 차트와 중앙 정렬
           }}
         >
           <Legend color={COLORS.brand} label="우리 집" />
@@ -759,224 +770,199 @@ function DailyNoiseSection({ contentWidth, series, loading, error }) {
         </View>
 
         {/* 차트 영역 */}
-        <Pressable
-          onPress={() => setSelectedPoint(null)}
-          style={{
-            height: chartHeight,
-            width: chartWidth,
-            marginTop: 8,
-            alignSelf: 'flex-start',
-            marginLeft: 12, // 그래프를 살짝 오른쪽으로
-          }}
-        >
-          {/* ✅ Y축 눈금 & 가이드라인 (10의 자리 단위로 표시) */}
-          {yTicks.map((v, idx) => {
-            const y = mapY(v);
-            return (
-              <View
-                key={`yt-${idx}`}
-                style={{
-                  position: 'absolute',
-                  left: 0,
-                  right: 0,
-                  top: y,
-                }}
-              >
-                {/* 가로 라인 */}
-                <View
-                  style={{
-                    position: 'absolute',
-                    left: paddingH + 4,
-                    right: 0,
-                    height: 1,
-                    backgroundColor: COLORS.axis,
-                    opacity: 0.5,
-                  }}
-                />
-                {/* 값 라벨: 그래프 왼쪽 바깥 */}
-                <Text
-                  style={{
-                    position: 'absolute',
-                    left: -26,
-                    top: -10,
-                    fontSize: 11,
-                    color: COLORS.sub,
-                    backgroundColor: 'transparent',
-                  }}
-                >
-                  {v}
-                </Text>
-              </View>
-            );
-          })}
-
-          {/* x축 */}
-          <View
-            style={[
-              styles.hLine,
-              { top: chartHeight - 1, left: paddingH + 4, right: 0 },
-            ]}
-          />
-
-          {/* 선분 */}
-          {lineSegments(pointsMy).map(({ point, nextPoint, index }) => (
-            <LineSeg
-              key={`m-${index}`}
-              a={point}
-              b={nextPoint}
-              color={COLORS.brand}
-            />
-          ))}
-          {lineSegments(pointsBuilding).map(({ point, nextPoint, index }) => (
-            <LineSeg
-              key={`b-${index}`}
-              a={point}
-              b={nextPoint}
-              color={COLORS.blue}
-            />
-          ))}
-
-          {/* 포인트 (터치 가능) */}
-          {[pointsMy, pointsBuilding].map((arr, idxSeries) =>
-            arr.map((p, i) => {
-              if (!p) return null;
-              const seriesKey = idxSeries === 0 ? 'my' : 'building';
-              const value =
-                seriesKey === 'my' ? myValues[i] : buildingValues[i];
-              const isActive =
-                selectedPoint &&
-                selectedPoint.series === seriesKey &&
-                selectedPoint.index === i;
-
-              return (
-                <Pressable
-                  key={`${idxSeries}-${i}`}
-                  onPress={e => {
-                    e.stopPropagation?.();
-                    setSelectedPoint(prev => {
-                      // 같은 포인트 다시 누르면 해제
-                      if (
-                        prev &&
-                        prev.series === seriesKey &&
-                        prev.index === i
-                      ) {
-                        return null;
-                      }
-                      return {
-                        series: seriesKey,
-                        index: i,
-                        value,
-                        x: p.x,
-                        y: p.y,
-                      };
-                    });
-                  }}
-                  style={{
-                    position: 'absolute',
-                    left: p.x - 12,
-                    top: p.y - 12,
-                    width: 24,
-                    height: 24,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                  hitSlop={4}
-                >
-                  <View
-                    style={{
-                      width: isActive ? 10 : 6,
-                      height: isActive ? 10 : 6,
-                      borderRadius: 999,
-                      backgroundColor:
-                        idxSeries === 0 ? COLORS.brand : COLORS.blue,
-                      borderWidth: isActive ? 2 : 0,
-                      borderColor: '#FFFFFF',
-                    }}
-                  />
-                </Pressable>
-              );
-            }),
-          )}
-
-          {/* ✅ 포인트 근처 툴팁 */}
-          {renderTooltip()}
-        </Pressable>
-
-        {/* 요일 pill */}
-        {(() => {
-          const count = labels.length || myValues.length;
-          const pillW =
-            count > 0
-              ? Math.min(72, Math.max(44, chartWidth / count - 8))
-              : 60;
-          const pillH = 34;
-          const yTop = 4;
-
-          return (
-            <View
-              style={{
-                width: chartWidth,
-                height: pillH + yTop,
-                alignSelf: 'flex-start',
-                marginTop: 4,
-                marginLeft: 12,
-              }}
-            >
-              {Array.from({ length: count }).map((_, i) => {
-                const baseX = paddingH + xStep * i;
-                const centerX = Number.isFinite(baseX)
-                  ? baseX
-                  : chartWidth / 2;
-                return (
-                  <View
-                    key={`${labels[i] || `D${i + 1}`}-${i}`}
-                    style={[
-                      styles.dayPill,
-                      {
-                        position: 'absolute',
-                        left: centerX - pillW / 2,
-                        top: yTop,
-                        width: pillW,
-                        height: pillH,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={{
-                        color: COLORS.border,
-                        fontWeight: '600',
-                        fontSize: 14,
-                      }}
-                    >
-                      {labels[i] || `D${i + 1}`}
-                    </Text>
-                  </View>
-                );
-              })}
-            </View>
-          );
-        })()}
-
-        {/* 하단 구분선 */}
         <View
           style={{
-            height: 1,
-            backgroundColor: COLORS.axis,
             marginTop: 8,
-            width: chartWidth,
-            alignSelf: 'flex-start',
-            marginLeft: 12,
+            alignSelf: 'center',
+            marginHorizontal: isMobile ? 0 : 12,
+            paddingLeft: 30, // Y축 라벨을 위한 왼쪽 여백
+            paddingRight: 8, // 오른쪽 여백 추가
           }}
-        />
+        >
+          <Pressable
+            onPress={() => setSelectedPoint(null)}
+            style={{
+              height: chartHeight,
+              width: chartWidth,
+            }}
+          >
+            {/* ✅ Y축 눈금 & 가이드라인 (10의 자리 단위로 표시) */}
+            {yTicks.map((v, idx) => {
+              const y = mapY(v);
+              return (
+                <View
+                  key={`yt-${idx}`}
+                  style={{
+                    position: 'absolute',
+                    left: 0,
+                    right: 0,
+                    top: y,
+                  }}
+                >
+                  {/* 가로 라인 */}
+                  <View
+                    style={{
+                      position: 'absolute',
+                      left: paddingH + 4,
+                      right: 0,
+                      height: 1,
+                      backgroundColor: COLORS.axis,
+                      opacity: 0.5,
+                    }}
+                  />
+                  {/* 값 라벨: 그래프 왼쪽 바깥 */}
+                  <Text
+                    style={{
+                      position: 'absolute',
+                      left: -26,
+                      top: -10,
+                      fontSize: 11,
+                      color: COLORS.sub,
+                      backgroundColor: 'transparent',
+                    }}
+                  >
+                    {v}
+                  </Text>
+                </View>
+              );
+            })}
+
+            {/* x축 */}
+            <View style={[styles.hLine, { top: chartHeight - 1, left: paddingH + 4, right: 0 }]} />
+
+            {/* 선분 */}
+            {lineSegments(pointsMy).map(({ point, nextPoint, index }) => (
+              <LineSeg key={`m-${index}`} a={point} b={nextPoint} color={COLORS.brand} />
+            ))}
+            {lineSegments(pointsBuilding).map(({ point, nextPoint, index }) => (
+              <LineSeg key={`b-${index}`} a={point} b={nextPoint} color={COLORS.blue} />
+            ))}
+
+            {/* 포인트 (터치 가능) */}
+            {[pointsMy, pointsBuilding].map((arr, idxSeries) =>
+              arr.map((p, i) => {
+                if (!p) return null;
+                const seriesKey = idxSeries === 0 ? 'my' : 'building';
+                const value = seriesKey === 'my' ? myValues[i] : buildingValues[i];
+                const isActive =
+                  selectedPoint && selectedPoint.series === seriesKey && selectedPoint.index === i;
+
+                return (
+                  <Pressable
+                    key={`${idxSeries}-${i}`}
+                    onPress={e => {
+                      e.stopPropagation?.();
+                      setSelectedPoint(prev => {
+                        // 같은 포인트 다시 누르면 해제
+                        if (prev && prev.series === seriesKey && prev.index === i) {
+                          return null;
+                        }
+                        return {
+                          series: seriesKey,
+                          index: i,
+                          value,
+                          x: p.x,
+                          y: p.y,
+                        };
+                      });
+                    }}
+                    style={{
+                      position: 'absolute',
+                      left: p.x - 12,
+                      top: p.y - 12,
+                      width: 24,
+                      height: 24,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                    hitSlop={4}
+                  >
+                    <View
+                      style={{
+                        width: isActive ? 10 : 6,
+                        height: isActive ? 10 : 6,
+                        borderRadius: 999,
+                        backgroundColor: idxSeries === 0 ? COLORS.brand : COLORS.blue,
+                        borderWidth: isActive ? 2 : 0,
+                        borderColor: '#FFFFFF',
+                      }}
+                    />
+                  </Pressable>
+                );
+              }),
+            )}
+
+            {/* ✅ 포인트 근처 툴팁 */}
+            {renderTooltip()}
+          </Pressable>
+
+          {/* 요일 pill */}
+          {(() => {
+            const count = labels.length || myValues.length;
+            const pillW = count > 0 ? Math.min(72, Math.max(36, chartWidth / count - 10)) : 60; // 간격 줄임 (20 -> 10)
+            const pillH = 28;
+            const yTop = 2;
+
+            return (
+              <View
+                style={{
+                  width: chartWidth,
+                  height: pillH + yTop,
+                  marginTop: 2,
+                }}
+              >
+                {Array.from({ length: count }).map((_, i) => {
+                  const baseX = paddingH + xStep * i;
+                  const centerX = Number.isFinite(baseX) ? baseX : chartWidth / 2;
+                  const labelText = labels[i] || `D${i + 1}`;
+                  const displayLabel = isMobile && labelText.length > 0 ? labelText[0] : labelText;
+                  return (
+                    <View
+                      key={`${labels[i] || `D${i + 1}`}-${i}`}
+                      style={[
+                        styles.dayPill,
+                        {
+                          position: 'absolute',
+                          left: centerX - pillW / 2,
+                          top: yTop,
+                          width: pillW,
+                          height: pillH,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={{
+                          color: COLORS.border,
+                          fontWeight: '600',
+                          fontSize: 14,
+                          textAlign: 'center',
+                        }}
+                      >
+                        {displayLabel}
+                      </Text>
+                    </View>
+                  );
+                })}
+              </View>
+            );
+          })()}
+
+          {/* 하단 구분선 */}
+          <View
+            style={{
+              height: 1,
+              backgroundColor: COLORS.axis,
+              marginTop: 8,
+              width: chartWidth,
+            }}
+          />
+        </View>
       </View>
     </Pressable>
   );
 }
-
-
-
 
 function Legend({ color, label }) {
   return (
@@ -1234,10 +1220,11 @@ const styles = StyleSheet.create({
   // 각 페이지 래퍼 — 헤더에서 조금 떨어져 가운데 쪽 배치
   page: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'flex-start',
+  },
+  pageContent: {
     paddingTop: 32,
     paddingBottom: 32,
+    alignItems: 'center',
   },
 
   centerWrap: {
@@ -1298,23 +1285,25 @@ const styles = StyleSheet.create({
     marginBottom: 0,
   },
 
-  // 4개 타일 한 줄 (1페이지)
+  // 4개 타일 (1페이지) - 모바일: 2x2 그리드, 데스크톱: 한 줄
   tilesRow: {
     flexDirection: 'row',
-    flexWrap: 'nowrap',
+    flexWrap: 'nowrap', // 인라인 스타일로 모바일일 때 'wrap'으로 오버라이드
     justifyContent: 'space-between',
     alignItems: 'stretch',
   },
   tile: {
     backgroundColor: COLORS.tileBg,
     borderRadius: 22,
-    paddingVertical: 16,
+    paddingVertical: 32,
     paddingHorizontal: 18,
     shadowColor: '#000',
     shadowOpacity: 0.04,
     shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 },
     elevation: 2,
+    flexDirection: 'column',
+    justifyContent: 'space-between',
   },
   // ⬇️ 데시벨 타일 폰트는 유지
   pill: {
@@ -1325,18 +1314,18 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: COLORS.border,
     backgroundColor: '#FFFFFF',
-    marginBottom: 10,
+    marginBottom: 32,
   },
   pillText: { fontSize: 14, color: COLORS.border, fontWeight: '600' },
 
-  valueRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 6 },
+  valueRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, alignSelf: 'flex-end' },
   valueText: { fontSize: 34, fontWeight: '900', color: COLORS.text },
   unitText: { fontSize: 14, color: COLORS.sub, marginBottom: 3 },
 
   // 좌/우 네비 버튼 — 더 크고, 약간 안쪽으로
   navFloatWrap: {
     position: 'absolute',
-    top: '50%',
+    top: '45%',
     transform: [{ translateY: -32 }],
   },
   navBtn: {
@@ -1400,11 +1389,9 @@ const styles = StyleSheet.create({
   },
 
   dayPill: {
-    paddingVertical: 6,
+    paddingVertical: 4,
     paddingHorizontal: 11,
     borderRadius: 18,
-    borderWidth: 1,
-    borderColor: COLORS.axis,
     backgroundColor: '#FFFFFF',
   },
 

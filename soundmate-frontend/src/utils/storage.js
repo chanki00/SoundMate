@@ -8,7 +8,7 @@ let webStorage = null;
 try {
   AsyncStorage = require('@react-native-async-storage/async-storage').default;
 } catch (error) {
-  console.warn('AsyncStorage를 로드할 수 없습니다:', error);
+  // Ignored
 }
 
 // 브라우저 환경에서 localStorage 사용
@@ -18,7 +18,7 @@ if (typeof window !== 'undefined') {
       webStorage = window.localStorage;
     }
   } catch (error) {
-    console.warn('localStorage에 접근할 수 없습니다:', error);
+    // Ignored
   }
 }
 
@@ -39,7 +39,6 @@ export async function getItem(key) {
       return memoryStorage[key] || null;
     }
   } catch (error) {
-    console.warn(`Storage getItem 실패 (${key}):`, error);
     // 메모리 저장소에서 가져오기
     return memoryStorage[key] || null;
   }
@@ -57,10 +56,8 @@ export async function setItem(key, value) {
     } else {
       // 메모리 저장소에 저장
       memoryStorage[key] = value;
-      console.warn('AsyncStorage를 사용할 수 없어 메모리에 저장합니다:', key);
     }
   } catch (error) {
-    console.warn(`Storage setItem 실패 (${key}):`, error);
     // 메모리 저장소에 저장
     memoryStorage[key] = value;
   }
@@ -79,7 +76,6 @@ export async function removeItem(key) {
       delete memoryStorage[key];
     }
   } catch (error) {
-    console.warn(`Storage removeItem 실패 (${key}):`, error);
     delete memoryStorage[key];
   }
 }
