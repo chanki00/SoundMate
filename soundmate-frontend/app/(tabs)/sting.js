@@ -19,7 +19,7 @@ import NavBar from '../../components/NavBar';
 import PageHeader from '../../components/PageHeader';
 import PopUp from '../../components/PopUp'; // ✅ 공용 모달
 import { Text } from '../../components/Themed';
-import { createWarningSting, getNoiseRanking } from '../../src/api/sting';
+import { createMultipleStings, getNoiseRanking } from '../../src/api/sting';
 import useUnitStore from '../../src/store/unitStore';
 import { getRoomDisplayLabel } from '../../src/utils/room';
 
@@ -181,36 +181,24 @@ export default function StingScreen() {
 
     try {
       setSending(true);
+      const result = await createMultipleStings(payload);
+      const successCount = Array.isArray(result) ? result.length : 0;
+      const failCount = Math.max(0, payload.length - successCount);
 
-      // ✅ 병렬 처리: 각 찌르기를 개별 요청으로 동시에 전송
-      const promises = payload.map(item => createWarningSting(item));
-      const results = await Promise.allSettled(promises);
-
-      // 성공/실패 개수 계산
-      const successCount = results.filter(r => r.status === 'fulfilled').length;
-      const failCount = results.filter(r => r.status === 'rejected').length;
-
-      if (failCount === 0) {
-        // 모두 성공
-        setPopupTitle('찌르기 완료');
-        setPopupMsg(`${successCount}개 방에 알림을 보냈어요.`);
-        setPopupTime(toTimeLabel(new Date()));
-        setPopupVisible(true);
-        setSelectedIds(new Set()); // 선택 해제
-      } else if (successCount > 0) {
-        // 일부 성공
-        setPopupTitle('찌르기 부분 완료');
-        setPopupMsg(`${successCount}개 방에 알림을 보냈어요. (${failCount}개 실패)`);
-        setPopupTime(toTimeLabel(new Date()));
-        setPopupVisible(true);
-        setSelectedIds(new Set()); // 선택 해제
-      } else {
-        // 모두 실패
-        const firstError = results.find(r => r.status === 'rejected')?.reason;
-        throw firstError || new Error('모든 찌르기 전송이 실패했습니다.');
+      if (successCount === 0) {
+        throw new Error('찌르기 전송이 실패했습니다.');
       }
+
+      setPopupTitle(failCount > 0 ? '찌르기 부분 완료' : '찌르기 완료');
+      setPopupMsg(
+        failCount > 0
+          ? `${successCount}개 방에 알림을 보냈어요. (${failCount}개 실패)`
+          : `${successCount}개 방에 알림을 보냈어요.`,
+      );
+      setPopupTime(toTimeLabel(new Date()));
+      setPopupVisible(true);
+      setSelectedIds(new Set());
     } catch (e) {
-      // ❗에러도 모달로 보여주기
       setPopupTitle('전송 실패');
       setPopupMsg(e?.message || '찌르기 전송 중 문제가 발생했어요.');
       setPopupTime(toTimeLabel(new Date()));
