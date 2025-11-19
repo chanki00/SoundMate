@@ -49,8 +49,8 @@ export default function Home() {
       style={[styles.gradient, { paddingBottom: bottomPadding, paddingTop: Math.max(8, insets.top) }]}
     >
       {/* 상단 NavBar */}
-      {/* 갤럭시 S10일 때만 네비게이션 바 위치 20px 아래로 */}
-      <View style={{ paddingTop: isS10 ? 20 : 8 }}>
+      {/* 모바일에서 네비게이션 바 위 패딩 최소화 */}
+      <View style={{ paddingTop: isS10 ? 4 : 8 }}>
         <NavBar
           title={navTitle}
           showBottomBorder={false}
