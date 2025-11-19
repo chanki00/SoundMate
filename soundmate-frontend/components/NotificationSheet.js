@@ -97,7 +97,6 @@ export default function NotificationSheet({
         hasNext,
       });
     } catch (e) {
-      console.warn('[getAlarmList] error', e);
       setError('알림을 불러오는 중 문제가 발생했어요.');
     } finally {
       setLoading(false);
@@ -131,7 +130,6 @@ export default function NotificationSheet({
       // 현재 리스트에도 반영
       setItems(prev => prev.map(it => (it.unread ? { ...it, unread: false, read: true } : it)));
     } catch (e) {
-      console.warn('[flushUnreadOnClose] failed', e);
     } finally {
       setIsFlushing(false);
     }

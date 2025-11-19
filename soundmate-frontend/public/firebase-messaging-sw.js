@@ -31,9 +31,6 @@ function showNotificationFromPayload(payload) {
 self.showNotificationFromPayload = showNotificationFromPayload;
 
 messaging.onBackgroundMessage(payload => {
-  // 디버그 로그
-  console.log('[SW] onBackgroundMessage', payload);
-
   showNotificationFromPayload(payload);
 });
 

@@ -62,8 +62,6 @@ export const createNotice = async data => {
   if (!payload.startDate || !payload.endDate) throw new Error('날짜를 선택하세요.');
   if (!payload.startTime || !payload.endTime) throw new Error('시간을 선택하세요.');
 
-  console.log('[notice] 최종 payload:', payload);
-
   return await postRequest('/api/notice', payload, {
     headers: { 'Content-Type': 'application/json' },
   });

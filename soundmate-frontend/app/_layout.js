@@ -38,17 +38,6 @@ export default function RootLayout() {
     state.queue.length ? state.queue[0] : null,
   );
 
-  // 디버깅: 알림 큐 상태 추적
-  useEffect(() => {
-    if (notificationQueue.length > 0) {
-      console.log('[PopUp Debug] Notification queue updated:', {
-        queueLength: notificationQueue.length,
-        currentNotification,
-        visible: !!currentNotification,
-        queue: notificationQueue,
-      });
-    }
-  }, [notificationQueue, currentNotification]);
 
   const formatTimeLabel = useCallback(timestamp => {
     if (!timestamp) {
@@ -89,15 +78,6 @@ export default function RootLayout() {
   const normalizeNotificationPayload = useCallback(
     raw => {
       if (!raw) return null;
-      
-      // 🔍 디버깅: raw payload 전체 구조 확인
-      console.log('[normalizeNotificationPayload] Raw payload structure:', {
-        hasRequest: !!raw?.request,
-        hasNotification: !!raw?.notification,
-        hasContent: !!raw?.content,
-        hasData: !!raw?.data,
-        rawKeys: raw ? Object.keys(raw) : [],
-      });
 
       const content = raw?.request?.content ?? raw?.notification ?? raw?.content ?? {};
       
@@ -108,12 +88,6 @@ export default function RootLayout() {
         (raw?.request?.content ? raw?.request?.content?.data : undefined) ??
         {};
       const data = ensureObject(mergedData);
-
-      // 🔍 디버깅: data 객체 확인
-      console.log('[normalizeNotificationPayload] Extracted data:', {
-        dataKeys: Object.keys(data),
-        data,
-      });
 
       // 타입 찾기: 더 많은 경로 확인
       const typeCandidate =
@@ -126,8 +100,6 @@ export default function RootLayout() {
         content?.data?.category ??
         raw?.alarmType ??
         raw?.type;
-
-      console.log('[normalizeNotificationPayload] Type candidate:', typeCandidate);
 
       const type = typeof typeCandidate === 'string' ? typeCandidate.trim().toUpperCase() : null;
 
@@ -178,30 +150,17 @@ export default function RootLayout() {
 
   const handleAlarmPayload = useCallback(
     raw => {
-      console.log('[handleAlarmPayload] raw payload:', raw);
       const normalized = normalizeNotificationPayload(raw);
-      console.log('[handleAlarmPayload] normalized payload:', normalized);
       if (!normalized) {
-        console.log('[handleAlarmPayload] normalized payload is empty, skip popup.');
         return;
       }
       if (!normalized.type) {
-        console.log('[handleAlarmPayload] notification type missing, skip popup.');
         return;
       }
       const importantTypes = ['SELF_WARNING', 'STING'];
       if (!importantTypes.includes(normalized.type)) {
-        console.log(
-          `[handleAlarmPayload] notification type ${normalized.type} not handled, skip popup.`,
-        );
         return;
       }
-
-      console.log('[handleAlarmPayload] ✅ Enqueueing notification:', {
-        type: normalized.type,
-        title: normalized.title,
-        message: normalized.message,
-      });
 
       enqueueNotification({
         type: normalized.type,
@@ -209,8 +168,6 @@ export default function RootLayout() {
         message: normalized.message,
         timeLabel: formatTimeLabel(normalized.timestamp),
       });
-
-      console.log('[handleAlarmPayload] ✅ Notification enqueued successfully');
     },
     [enqueueNotification, formatTimeLabel, normalizeNotificationPayload],
   );
@@ -239,15 +196,15 @@ export default function RootLayout() {
       try {
         await ScreenOrientation.unlockAsync(); // 시스템/manifest 기본 동작 따름 (orientation=default)
       } catch (e) {
-        console.warn('unlockAsync failed', e);
+        // Ignored
       }
     })();
   }, []);
 
   useEffect(() => {
     if (!hydrated) {
-      loadUnitInfo().catch(error => {
-        console.warn('세대 정보 로드 실패:', error);
+      loadUnitInfo().catch(() => {
+        // Ignored
       });
     }
   }, [hydrated, loadUnitInfo]);
@@ -276,7 +233,6 @@ export default function RootLayout() {
     if (!ready) return;
     if (Platform.OS !== 'web') return;
     if (!roomId) {
-      console.log('웹 FCM: roomId가 없어 토큰 등록을 건너뜁니다.');
       return;
     }
 
@@ -285,19 +241,14 @@ export default function RootLayout() {
       try {
         const token = await getFcmTokenForWeb();
         if (token) {
-          console.log('✅ Web FCM Token:', token);
           await syncFcmToken(roomId, token);
-        } else {
-          console.log('⚠️ 알림 권한 거부 or 미지원 브라우저');
         }
 
-        // (선택) 웹 포그라운드 메시지 로그
         unsub = listenForegroundMessages(payload => {
-          console.log('🔔 웹 포그라운드 메시지:', payload);
           handleAlarmPayload(payload);
         });
       } catch (e) {
-        console.warn('웹 FCM 초기화 실패:', e);
+        // Ignored
       }
     })();
 

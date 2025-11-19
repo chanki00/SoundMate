@@ -189,15 +189,11 @@ export default function RegisterScreen() {
 
     try {
       setIsLoading(true);
-      console.log('[register] payload:', payload);
-      console.log('[register] payload JSON:', JSON.stringify(payload));
 
       const res = await createNotice(payload);
-      console.log('등록 성공:', res);
 
       showAlert('등록 완료', '이벤트 등록이 완료되었습니다.', () => router.replace('/notice'));
     } catch (error) {
-      console.error('등록 실패:', error);
       const msg = error?.response?.data?.message || error?.message || '이벤트 등록에 실패했습니다.';
       showAlert('등록 실패', msg);
     } finally {

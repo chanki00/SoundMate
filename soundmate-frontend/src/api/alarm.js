@@ -192,10 +192,6 @@ export const getAlarmList = async (tabLabel, myRoomId, options = {}) => {
 
     // ✅ 알림이 아예 없어서 404/204를 주는 경우 → 그냥 빈 리스트로 처리
     if (status === 404 || status === 204) {
-      console.warn('[getAlarmList] no alarms, treating as empty list', {
-        url,
-        status,
-      });
       return {
         items: [],
         page,
@@ -207,11 +203,6 @@ export const getAlarmList = async (tabLabel, myRoomId, options = {}) => {
     }
 
     // 그 외 진짜 서버 에러는 그대로 위로 던짐
-    console.warn('[getAlarmList] API error', {
-      url,
-      status,
-      data: error?.response?.data,
-    });
     throw error;
   }
 };

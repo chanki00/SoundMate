@@ -10,9 +10,6 @@ if (BASE_URL.endsWith('/api')) {
   BASE_URL = BASE_URL.slice(0, -4);
 }
 
-console.log('API Base URL:', BASE_URL);
-console.log('Environment variable:', process.env.EXPO_PUBLIC_API_BASE_URL);
-
 const instance = axios.create({
   baseURL: BASE_URL,
   timeout: 10000,
@@ -21,16 +18,9 @@ const instance = axios.create({
   },
 });
 
-// 요청 인터셉터: 실제 요청 URL 로깅
+// 요청 인터셉터
 instance.interceptors.request.use(
   config => {
-    const fullUrl = `${config.baseURL}${config.url}`;
-    console.log('API Request:', {
-      method: config.method?.toUpperCase(),
-      url: config.url,
-      baseURL: config.baseURL,
-      fullURL: fullUrl,
-    });
     return config;
   },
   error => {
@@ -42,16 +32,6 @@ instance.interceptors.request.use(
 instance.interceptors.response.use(
   response => response,
   error => {
-    // 에러 로깅 (필요시 추가 처리)
-    const fullUrl = error.config ? `${error.config.baseURL}${error.config.url}` : 'unknown';
-    console.error('API Error:', {
-      url: error.config?.url,
-      baseURL: error.config?.baseURL,
-      fullURL: fullUrl,
-      method: error.config?.method,
-      status: error.response?.status,
-      data: error.response?.data,
-    });
     return Promise.reject(error);
   },
 );

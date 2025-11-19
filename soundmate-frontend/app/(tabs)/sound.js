@@ -103,15 +103,11 @@ export default function SoundScreen() {
       const startKstISO = startKst.format();
       const endKstISO = nowKst.add(1, 'second').format();
 
-      console.log('[sound] params', { roomId, start: startKstISO, end: endKstISO });
-
       const raw = await getNoiseEvents(roomId, startKstISO, endKstISO);
       const events = Array.isArray(raw) ? raw : [];
 
-      console.log('[sound] events count:', events.length);
       setNoiseEvents(events);
     } catch (error) {
-      console.error('소리 이벤트 조회 실패:', error);
       setErr('소리 이벤트를 불러오는데 실패했습니다.');
       setNoiseEvents([]);
       Alert.alert('오류', '소리 이벤트를 불러오는데 실패했습니다.');

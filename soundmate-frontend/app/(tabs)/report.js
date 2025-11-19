@@ -187,7 +187,6 @@ export default function Report() {
     let cancelled = false;
     const fetchReportApis = async () => {
       if (!roomId) {
-        console.warn('[ReportAPI] roomId가 정의되지 않아 호출을 건너뜁니다.');
         return;
       }
 
@@ -230,10 +229,8 @@ export default function Report() {
         const key = requests[idx][0];
         if (result.status === 'fulfilled') {
           setters[key]?.(result.value);
-          console.log(`[ReportAPI] ${key} 응답`, result.value);
         } else {
           nextErrors[key] = true;
-          console.error(`[ReportAPI] ${key} 호출 실패`, result.reason);
         }
       });
       setErrorMap(nextErrors);

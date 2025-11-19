@@ -84,7 +84,6 @@ export default function HouseholdRegisterScreen() {
       setStep(2);
       setShowKeypad(true);
     } catch (error) {
-      console.error('등록 코드 발급 실패:', error);
 
       let errorMessage = '등록 코드 발급에 실패했습니다. 다시 시도해주세요.';
 
@@ -167,7 +166,6 @@ export default function HouseholdRegisterScreen() {
       // 3. 인덱스로 이동 (AsyncStorage 확인 후 자동으로 홈 화면 표시)
       router.replace('/');
     } catch (error) {
-      console.error('등록 실패:', error);
 
       // 에러 메시지 표시
       let errorMessage = '등록에 실패했습니다. 다시 시도해주세요.';
@@ -218,7 +216,6 @@ export default function HouseholdRegisterScreen() {
 
         if (status === 400) {
           // 400 에러의 경우 서버가 보낸 상세 메시지 표시
-          console.error('400 에러 상세:', data);
           if (data?.message) {
             errorMessage = data.message;
           } else if (data?.error) {

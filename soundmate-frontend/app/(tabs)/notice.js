@@ -142,7 +142,6 @@ export default function NoticeScreen() {
       const data = await getNotices(roomId);
       setEvents(Array.isArray(data) ? data : []);
     } catch (err) {
-      console.error('Failed to fetch notices', err);
       setError('공지 정보를 불러오지 못했습니다. 다시 시도해주세요.');
       setEvents([]);
     } finally {

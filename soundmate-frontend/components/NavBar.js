@@ -52,7 +52,6 @@ export default function NavBar({
       setUnreadCount(Number(data?.unreadCount ?? 0));
     } catch (e) {
       // 실패 시 조용히 무시(표식만 미노출)
-      // console.log(e);
     }
   }, [resolvedRoomId]);
 

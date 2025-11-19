@@ -60,9 +60,7 @@ export async function getFcmTokenForWeb() {
   try {
     await deleteToken(messaging, { serviceWorkerRegistration: activeRegistration });
   } catch (error) {
-    if (error && error.code !== 'messaging/token-unsubscribe-failed') {
-      console.log('[FCM] deleteToken ignored:', error?.message ?? error);
-    }
+    // Ignored
   }
 
   // FCM 토큰 발급
