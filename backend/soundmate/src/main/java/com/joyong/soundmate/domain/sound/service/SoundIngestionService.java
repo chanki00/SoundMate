@@ -1,3 +1,4 @@
+// SoundIngestionService.java
 package com.joyong.soundmate.domain.sound.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -54,9 +55,12 @@ public class SoundIngestionService {
         Long id = soundDataRepository.save(soundData).getId();
 
 
-        long max = soundData.getMaxdB() == null ? 0L : soundData.getMaxdB();
-        long avg = soundData.getAvgdB() == null ? 0L : soundData.getAvgdB();
-        if (max >= SELF_ALERT_DB || avg >= SELF_ALERT_DB) {
+        // 요청에서 받은 실제 값으로 자가 경고 조건 확인
+        if ((req.maxDb() != null && req.maxDb() >= SELF_ALERT_DB) ||
+                (req.avgDb() != null && req.avgDb() >= SELF_ALERT_DB)) {
+
+            long max = req.maxDb() != null ? req.maxDb() : 0L;
+            long avg = req.avgDb() != null ? req.avgDb() : 0L;
 
             // 프론트로 넘길 최소 페이로드 (선택)
             String body = toJsonOrEmpty(Map.of(
