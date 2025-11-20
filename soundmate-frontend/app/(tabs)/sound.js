@@ -1,11 +1,11 @@
 // app/(tabs)/sound.js
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useFocusEffect } from '@react-navigation/native';
 import dayjs from 'dayjs';
 import 'dayjs/locale/ko';
 import timezone from 'dayjs/plugin/timezone';
 import utc from 'dayjs/plugin/utc';
-import { useFocusEffect } from '@react-navigation/native';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -129,12 +129,12 @@ export default function SoundScreen() {
       setShowTimeFilter(false);
       setShowToTop(false);
       setErr('');
-      
+
       // 스크롤 위치 초기화
       if (listRef.current) {
         listRef.current.scrollToOffset({ offset: 0, animated: false });
       }
-      
+
       // timeFilter가 1로 초기화된 후 데이터 새로고침을 위해
       // 별도로 1시간 필터로 데이터를 불러옴
       if (roomId) {
@@ -165,7 +165,7 @@ export default function SoundScreen() {
         };
         refreshData();
       }
-    }, [roomId])
+    }, [roomId]),
   );
 
   const formatTime = dateString => {
@@ -379,22 +379,26 @@ export default function SoundScreen() {
                   <View style={{ flex: 1 }}>
                     {/* 상단 정보 (시간 / 평균 / 최대) */}
                     <View style={styles.inline}>
-                      <View style={[
-                        styles.filledPill,
-                        { marginRight: 8 },
-                        isMobile && styles.filledPillMobile
-                      ]}>
+                      <View
+                        style={[
+                          styles.filledPill,
+                          { marginRight: 8 },
+                          isMobile && styles.filledPillMobile,
+                        ]}
+                      >
                         <Text style={styles.filledPillText}>시간</Text>
                       </View>
                       <Text style={[styles.mainNum, isMobile && styles.mainNumMobile]}>
                         {formatTime(item.startedAt)}
                       </Text>
 
-                      <View style={[
-                        styles.filledPill,
-                        { marginLeft: isMobile ? 8 : 18, marginRight: 8 },
-                        isMobile && styles.filledPillMobile
-                      ]}>
+                      <View
+                        style={[
+                          styles.filledPill,
+                          { marginLeft: isMobile ? 8 : 18, marginRight: 8 },
+                          isMobile && styles.filledPillMobile,
+                        ]}
+                      >
                         <Text style={styles.filledPillText}>평균</Text>
                       </View>
                       <Text style={[styles.mainNum, isMobile && styles.mainNumMobile]}>
@@ -402,11 +406,13 @@ export default function SoundScreen() {
                       </Text>
                       <Text style={[styles.mainUnit, isMobile && styles.mainUnitMobile]}>dB</Text>
 
-                      <View style={[
-                        styles.filledPill,
-                        { marginLeft: isMobile ? 8 : 18, marginRight: 8 },
-                        isMobile && styles.filledPillMobile
-                      ]}>
+                      <View
+                        style={[
+                          styles.filledPill,
+                          { marginLeft: isMobile ? 8 : 18, marginRight: 8 },
+                          isMobile && styles.filledPillMobile,
+                        ]}
+                      >
                         <Text style={styles.filledPillText}>최대</Text>
                       </View>
                       <Text style={[styles.mainNum, isMobile && styles.mainNumMobile]}>
@@ -440,9 +446,7 @@ export default function SoundScreen() {
                         </View>
                       ) : (
                         <View style={{ marginTop: 10 }}>
-                          <Text style={{ color: COLORS.sub, fontSize: 14 }}>
-                            소음 정보 없음
-                          </Text>
+                          <Text style={{ color: COLORS.sub, fontSize: 14 }}>소음 정보 없음</Text>
                         </View>
                       ))}
                   </View>

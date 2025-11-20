@@ -2,7 +2,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useNavigation } from 'expo-router';
 import React, { useLayoutEffect, useState } from 'react';
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import BaseButton from '../components/BaseButton';
 import DateTimePicker from '../components/DateTimePicker';
@@ -89,16 +89,6 @@ export default function RegisterScreen() {
   const roomId = unitInfo?.roomId ?? null;
   const navTitle = getRoomDisplayLabel(unitInfo);
 
-  const showAlert = (title, message, onConfirm) => {
-    if (Platform.OS === 'web') {
-      window.alert(`${title ? `${title}\n` : ''}${message ?? ''}`);
-      onConfirm?.();
-    } else {
-      const buttons = onConfirm ? [{ text: '확인', onPress: onConfirm }] : [{ text: '확인' }];
-      Alert.alert(title, message, buttons);
-    }
-  };
-
   // 상태
   const [eventType, setEventType] = useState('repair');
   const [noiseLevel, setNoiseLevel] = useState('normal');
@@ -129,27 +119,37 @@ export default function RegisterScreen() {
   const handleRegister = async () => {
     // 1) 입력 유효성
     if (!startDate || !endDate) {
-      showAlert('입력 오류', '시작 날짜와 종료 날짜를 선택해주세요.');
+      setPopupTitle('입력 오류');
+      setPopupMessage('시작 날짜와 종료 날짜를 선택해주세요.');
+      setPopupVisible(true);
       return;
     }
     if (!startTime || !endTime) {
-      showAlert('입력 오류', '시작 시간과 종료 시간을 선택해주세요.');
+      setPopupTitle('입력 오류');
+      setPopupMessage('시작 시간과 종료 시간을 선택해주세요.');
+      setPopupVisible(true);
       return;
     }
     if (startDate > endDate) {
-      showAlert('입력 오류', '시작 날짜는 종료 날짜보다 이전이어야 합니다.');
+      setPopupTitle('입력 오류');
+      setPopupMessage('시작 날짜는 종료 날짜보다 이전이어야 합니다.');
+      setPopupVisible(true);
       return;
     }
 
     const startHm = toHm(startTime);
     const endHm = toHm(endTime);
     if (!startHm || !endHm) {
-      showAlert('입력 오류', '시간 형식이 올바르지 않습니다. (예: 09:00)');
+      setPopupTitle('입력 오류');
+      setPopupMessage('시간 형식이 올바르지 않습니다. (예: 09:00)');
+      setPopupVisible(true);
       return;
     }
 
     if (!roomId) {
-      showAlert('세대 정보 없음', '세대 정보를 먼저 등록해주세요.');
+      setPopupTitle('세대 정보 없음');
+      setPopupMessage('세대 정보를 먼저 등록해주세요.');
+      setPopupVisible(true);
       return;
     }
 
@@ -180,10 +180,9 @@ export default function RegisterScreen() {
       return;
     }
     if (payload.startDate === payload.endDate && startHm >= endHm) {
-      showAlert(
-        '입력 오류',
-        '같은 날짜에서는 시작 시간이 종료 시간보다 빠르거나 같을 수 없습니다.',
-      );
+      setPopupTitle('입력 오류');
+      setPopupMessage('같은 날짜에서는 시작 시간이 종료 시간보다 빠르거나 같을 수 없습니다.');
+      setPopupVisible(true);
       return;
     }
 
@@ -192,10 +191,16 @@ export default function RegisterScreen() {
 
       const res = await createNotice(payload);
 
-      showAlert('등록 완료', '이벤트 등록이 완료되었습니다.', () => router.replace('/notice'));
+      // 성공 팝업 표시
+      setPopupTitle('등록 완료');
+      setPopupMessage('이벤트 등록이 완료되었습니다.');
+      setPopupVisible(true);
     } catch (error) {
       const msg = error?.response?.data?.message || error?.message || '이벤트 등록에 실패했습니다.';
-      showAlert('등록 실패', msg);
+      // 실패 팝업 표시
+      setPopupTitle('등록 실패');
+      setPopupMessage(msg);
+      setPopupVisible(true);
     } finally {
       setIsLoading(false);
     }
@@ -416,8 +421,20 @@ export default function RegisterScreen() {
       {/* PopUp 알림 */}
       <PopUp
         visible={popupVisible}
-        onClose={() => setPopupVisible(false)}
-        onConfirm={() => setPopupVisible(false)}
+        onClose={() => {
+          setPopupVisible(false);
+          // 등록 완료 팝업인 경우 notice 페이지로 이동
+          if (popupTitle === '등록 완료') {
+            router.replace('/notice');
+          }
+        }}
+        onConfirm={() => {
+          setPopupVisible(false);
+          // 등록 완료 팝업인 경우 notice 페이지로 이동
+          if (popupTitle === '등록 완료') {
+            router.replace('/notice');
+          }
+        }}
         title={popupTitle}
         message={popupMessage}
         confirmText="확인"
